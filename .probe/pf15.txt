@@ -1,0 +1,35 @@
+== pelisforte ==
+search -> 200 fichas: 20
+ ficha: https://www2.pelisforte.se/pelicula/animales-fantasticos-3-2022-1656559908
+ ficha -> 200 len 157678
+  iframe: <iframe src="https://mp4.nu/?h=YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsMDJYVVh4SGNNSi9qdDgvOFEvN2RjbFRQamNtZHNVVENnd0VUQUlmemkxWTUvNjJDQlJpd01Jb01sb2dOS3dacjNweTFoUGZRbGRKWm1TdWE3amVsRFd4V1BvY1lyNStTNkg4TzhjeTg1MjdnPT0" data-src="https://mp4.nu/?h=YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsMDJYVVh4SGNNSi9qdDgvOFEvN2RjbFRQamNtZHNVVENnd0VUQUlmemkxWTUvNjJDQlJpd01Jb01sb2dO
+  iframe: <iframe data-src="https://mp4.nu/?h=YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsMUtsTTRCWE1jSmIvSkV1V09NNmpzbU5QZ2g5VXFmUW95cm1ETERIUGNwVTdhS2NUWHF6UHc1eHZCSmY0bUszOENacmRHSkFwY0dsL3NTeHo4SjBFL3FMNTljWVl5SUV4NmFlZ0UxaXRnMVBRPT0" frameborder="0" scrolling="no" allow="autoplay; encrypted-media" allowfullscreen="">
+  iframe: <iframe data-src="https://mp4.nu/?h=YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsMEpxRmphcmkwTS9rbDExTEs4WkEwOXZ6YjZmSElVdm1nNGVtd0FGNzFuYmpqcTk4bUdCOHBZcVJ3dVBsRWRnOEZLUktGbHo0VG1qelZxMGJqR1lZek1FTUVycE0zLys4TldaZUV5b2N5eHJnPT0" frameborder="0" scrolling="no" allow="autoplay; encrypted-media" allowfullscreen="">
+  data-*: https://mp4.nu/?h=YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsMDJYVVh4SGNNSi9qdDgvOFEvN2RjbFRQamNtZHNVVENnd0VUQUlmemkxWTUvNjJDQlJpd01Jb01sb2dOS3dacjNweTFoUGZRbGRKWm1TdWE3amVsRFd4V1BvY1lyNStTNkg4TzhjeTg1MjdnPT0
+  data-*: https://mp4.nu/?h=YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsMUtsTTRCWE1jSmIvSkV1V09NNmpzbU5QZ2g5VXFmUW95cm1ETERIUGNwVTdhS2NUWHF6UHc1eHZCSmY0bUszOENacmRHSkFwY0dsL3NTeHo4SjBFL3FMNTljWVl5SUV4NmFlZ0UxaXRnMVBRPT0
+  data-*: https://mp4.nu/?h=YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsMEpxRmphcmkwTS9rbDExTEs4WkEwOXZ6YjZmSElVdm1nNGVtd0FGNzFuYmpqcTk4bUdCOHBZcVJ3dVBsRWRnOEZLUktGbHo0VG1qelZxMGJqR1lZek1FTUVycE0zLys4TldaZUV5b2N5eHJnPT0
+ mp4.nu hashes: 4
+  mp4.nu                 -> 200 loc= len=2418 <!DOCTYPE html> <html>    <head>       <meta charset="UTF-8">       <meta name="viewport" content="width=device-width, initial-scale=1.0">       <title>Player</title>       <meta name="robots" content="noindex,nofollow">       <style>          html,          b
+  r.php                  -> 302 loc=https://byseraguci.com/e/tse927kxyjui/AFSDUM-18LA_2.mp4 len=0 
+  r.php destino          -> 200 loc= len=1605 <!doctype html> <html lang="en">   <head>     <meta charset="utf-8" />     <link rel="icon" type="image/svg+xml" href="/assets/images/logo.svg" />     <meta name="viewport" content="width=device-width, initial-scale=1" />     <title>Byse Frontend</title>     <script>       (function () {         try {           var path = '';           if (typeof window !== 
+
+== lamovie ==
+ficha -> 404 len 43174
+   data-src="https://cvt-s2.agl003.com/o/s/114ceb8fd4b175d08f041c62576b2f82.js"
+  ctx: ie'; 		if(! window.siteConfig?.player){     		window.siteConfig.player = {}    		} 		window.siteConfig.player.prior = ["vimeos", "goodstream", "voe",]; 		window.siteConfig.player.lamovie = true; 		window.siteConfig.player.showPlayerName = false; 		window.siteConfig.defaultAvatar 
+  player+type            -> 200 loc= len=260 {"error":false,"message":"ok","data":{"error":true,"message":"Invalid ID","embeds":[{"url":"https:\/\/lamovie.org\/embed.html?v=1","server":"Online","lang":"Latino","quality":"Full HD","subtitle":0,"size":null,"format":null,"resolution":null}],"downloads":[]}}
+  player+slug            -> 200 loc= len=260 {"error":false,"message":"ok","data":{"error":true,"message":"Invalid ID","embeds":[{"url":"https:\/\/lamovie.org\/embed.html?v=1","server":"Online","lang":"Latino","quality":"Full HD","subtitle":0,"size":null,"format":null,"resolution":null}],"downloads":[]}}
+  single/movies          -> 200 loc= len=30 {"error":true,"message":"404"}
+
+== pelisjuanita ==
+search(q) -> 200 len 8462 {"items":[{"backdrop_path":"/kVd3a9YeLGkoeR50jGEXM6EqseS.jpg","catalog_item_id":587,"featured":false,"kind":"movie","likes_count":0,"poster_path":"/rXhgHQmtjTIQOEDU8E2TbUFMjWM.jpg","quality":null,"rat
+  claves: ['items', 'pagination', 'q'] items: 19
+  item claves: ['backdrop_path', 'catalog_item_id', 'featured', 'kind', 'likes_count', 'poster_path', 'quality', 'rating_avg', 'ratings_count', 'runtime', 'slug', 'title', 'tmdb_id', 'url', 'views_7d', 'views_total', 'vote_average', 'year']
+  item: {"backdrop_path": "/kVd3a9YeLGkoeR50jGEXM6EqseS.jpg", "catalog_item_id": 587, "featured": false, "kind": "movie", "likes_count": 0, "poster_path": "/rXhgHQmtjTIQOEDU8E2TbUFMjWM.jpg", "quality": null, "rating_avg": 0.0, "ratings_count": 0, "runtime": 140, "slug": "spider-man-a-traves-del-spider-verso-2023", "title": "Spider-Man: A través del Spider-Verso", "tmdb_id": 569094, "url": "/pelicula/spider-man-a-traves-del-spider-verso-2023"}
+  content -> 200 len 51070 {"cast":[{"name":"Shameik Moore","person_id":14969,"profile_url":"https://image.tmdb.org/t/p/w185/ovUKfVOwJ7CadEHaG3NDsfA5xRq.jpg","role":"Miles Morales (voice)","slug":"shameik-moore","url":"/actor/shameik-moore"},{"name":"Hailee Steinfeld","person_id":14971,"profile_url":"https://image.tmdb.org/t/p/w185/qDInsG0cxWNxS1X4t59TBZ5S6x5.jpg","role":"Gwen Stacy (voice)","slug":"hailee-steinfeld","url":"/actor/hailee-steinfeld"},{"name":"Brian Tyree Henry","person_id":5465,"profile_url":"https://image
+search(query) -> 200 114 {"items":[],"pagination":{"has_next":false,"has_prev":false,"limit":24,"page":1,"total":0,"total_pages":1},"q":""}
+
+== cinehdplus ==
+search -> 200 tabs: 0
+
+DONE
