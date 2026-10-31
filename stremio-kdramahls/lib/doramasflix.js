@@ -27,6 +27,7 @@ const API = process.env.DFX_API || 'https://doramasflix-api.dracot16.workers.dev
 const SOURCE = 'DoramasFlix';
 
 const metaCache = new Cache(30 * 60 * 1000, 300);
+const epUrlCache = new Cache(30 * 60 * 1000, 500); // `${slug}:${SxE}` -> URL real
 const searchCache = new Cache(10 * 60 * 1000, 200);
 let baseState = { url: BASES[0], at: 0 };
 
@@ -155,6 +156,20 @@ function scanEpisodeLinks(text, slug) {
   return [...out.values()];
 }
 
+/** Map `SxE` -> ruta real del enlace (/episodios/slug-SxE). */
+function scanEpisodeUrls(text, slug) {
+  const out = new Map();
+  const re = /\/(?:[a-z]{2}\/)?episodios\/([a-z0-9][a-z0-9\-]*)-(\d{1,2})x(\d{1,3})(\/?)/gi;
+  let m;
+  // eslint-disable-next-line no-cond-assign
+  while ((m = re.exec(String(text || ''))) !== null) {
+    if (slug && m[1].toLowerCase() !== String(slug).toLowerCase()) continue;
+    const key = `${Number(m[2])}x${Number(m[3])}`;
+    if (!out.has(key)) out.set(key, m[0]);
+  }
+  return out;
+}
+
 function scanSeasonLinks(text, slug) {
   const out = new Set();
   const re = /\/temporadas\/([a-z0-9][a-z0-9\-]*)-(\d{1,2})(?![0-9])/gi;
@@ -271,6 +286,11 @@ async function getMeta(slug, opts = {}) {
       if (n > 0) eps = Array.from({ length: n }, (_, i) => ({ s: 1, e: i + 1 }));
     }
     if (!eps.length) throw new Error(`Sin episodios: ${slug}`);
+
+    // Guardar las URLs reales de los episodios que aparezcan enlazados
+    for (const [k, path] of scanEpisodeUrls(haystack, slug)) {
+      epUrlCache.set(`dfxurl:${slug}:${k}`, absoluteUrl(path, detailUrl) || `${b}${path}`);
+    }
 
     const bySeason = new Map();
     for (const x of eps) {
@@ -393,10 +413,13 @@ async function getStreams(slug, season, episode, opts = {}) {
   const b = await base();
   const epUrl = `${b}/episodios/${slug}-${Number(season)}x${Number(episode)}`;
   const referer = `${b}/doramas/${slug}`;
-  // El sitio puede exigir la barra final: se prueban ambas variantes.
+  // El sitio puede exigir la barra final y, sobre todo, la ruta real del
+  // enlace (a veces no es /episodios/<slug>-<s>x<e>). Se prueban en orden.
+  const realUrl = epUrlCache.get(`dfxurl:${slug}:${Number(season)}x${Number(episode)}`);
+  const candidates = [...new Set([realUrl, epUrl, `${epUrl}/`].filter(Boolean))];
   let page = null;
   let lastErr = null;
-  for (const u of [epUrl, `${epUrl}/`]) {
+  for (const u of candidates) {
     try {
       // eslint-disable-next-line no-await-in-loop
       page = await getPage(u, { referer, timeoutMs: 15000 });
@@ -415,6 +438,7 @@ async function getStreams(slug, season, episode, opts = {}) {
   const audio = langOf(slug);
   const diag = {
     page: epUrl,
+    tried: candidates,
     finalUrl: page.url,
     pageChars: html.length,
     direct: direct.length,
@@ -462,6 +486,7 @@ module.exports = {
   getStreams,
   countryOf,
   scanEpisodeLinks,
+  scanEpisodeUrls,
   scanSeasonLinks,
   extractEmbedLinks,
   pickArt,
