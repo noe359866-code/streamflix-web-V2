@@ -1,0 +1,130 @@
+[
+ {
+  "name": "VIDARA page",
+  "status": 200,
+  "len": 34581
+ },
+ {
+  "name": "VIDARA POST /api/stream [\"filecode\",\"device\",\"codecs\"]",
+  "status": 200,
+  "json": [
+   "default_sub_lang",
+   "filecode",
+   "streaming_url",
+   "subtitles",
+   "thumbnail",
+   "title",
+   "vast_ads",
+   "vast_provider"
+  ],
+  "text": "{\"default_sub_lang\":\"English\",\"filecode\":\"if12iyKLfAjFy\",\"streaming_url\":\"https://s14-s1001604.97bf1.com/hls/vIsb7maxiw4oiHsBU81qzXBCPv3mZa1e/master.m3u8?token=c21d362f8a6803854b86fa20ca5b49cd-1793494544-20.161.69.35-79de582e492ea96d8c2a623cdf53294cbb7f3a09c78e0d6b35caccbd0ec6dba0\",\"subtitles\":null,\"thumbnail\":\"https://m696yefd.s1q2105.com/thumbnail/DeJSGqto2r/if12iyKLfAjFy.jpg\",\"title\":\"Black Clover 2Nd Season Episodio 1\",\"vast_ads\":\"\",\"vast_provider\":\"\"} ",
+  "m3u8": [
+   "https://s14-s1001604.97bf1.com/hls/vIsb7maxiw4oiHsBU81qzXBCPv3mZa1e/master.m3u8?token=c21d362f8a6803854b86fa20ca5b49cd-1793494544-20.161.69.35-79de582e492ea96d8c2a623cdf53294cbb7f3a09c78e0d6b35caccbd0ec6dba0"
+  ],
+  "mp4": []
+ },
+ {
+  "name": "VIDARA POST /api/stream [\"filecode\",\"device\"]",
+  "status": 200,
+  "json": [
+   "default_sub_lang",
+   "filecode",
+   "streaming_url",
+   "subtitles",
+   "thumbnail",
+   "title",
+   "vast_ads",
+   "vast_provider"
+  ],
+  "text": "{\"default_sub_lang\":\"English\",\"filecode\":\"if12iyKLfAjFy\",\"streaming_url\":\"https://s14-s1001604.97bf1.com/hls/vIsb7maxiw4oiHsBU81qzXBCPv3mZa1e/master.m3u8?token=4c047b6bed6511c9bf25335bd938333b-1793494544-20.161.69.35-af42a850035e3936c23479487ff649e3ee36f8cf0f59ab968b5b57ff4aa2f831\",\"subtitles\":null,\"thumbnail\":\"https://m696yefd.s1q2105.com/thumbnail/DeJSGqto2r/if12iyKLfAjFy.jpg\",\"title\":\"Black Clover 2Nd Season Episodio 1\",\"vast_ads\":\"\",\"vast_provider\":\"\"} ",
+  "m3u8": [
+   "https://s14-s1001604.97bf1.com/hls/vIsb7maxiw4oiHsBU81qzXBCPv3mZa1e/master.m3u8?token=4c047b6bed6511c9bf25335bd938333b-1793494544-20.161.69.35-af42a850035e3936c23479487ff649e3ee36f8cf0f59ab968b5b57ff4aa2f831"
+  ],
+  "mp4": []
+ },
+ {
+  "name": "VIDARA POST /api/stream [\"filecode\"]",
+  "status": 200,
+  "json": [
+   "default_sub_lang",
+   "filecode",
+   "streaming_url",
+   "subtitles",
+   "thumbnail",
+   "title",
+   "vast_ads",
+   "vast_provider"
+  ],
+  "text": "{\"default_sub_lang\":\"English\",\"filecode\":\"if12iyKLfAjFy\",\"streaming_url\":\"https://s14-s1001604.97bf1.com/hls/vIsb7maxiw4oiHsBU81qzXBCPv3mZa1e/master.m3u8?token=4a7ab396f7e8c0e25efc39d8baf1381c-1793494545-20.161.69.35-a5dff857899465cf6b859d3e09791d94c2e80991d80a15992ef07d6c3b234ea3\",\"subtitles\":null,\"thumbnail\":\"https://m696yefd.s1q2105.com/thumbnail/DeJSGqto2r/if12iyKLfAjFy.jpg\",\"title\":\"Black Clover 2Nd Season Episodio 1\",\"vast_ads\":\"\",\"vast_provider\":\"\"} ",
+  "m3u8": [
+   "https://s14-s1001604.97bf1.com/hls/vIsb7maxiw4oiHsBU81qzXBCPv3mZa1e/master.m3u8?token=4a7ab396f7e8c0e25efc39d8baf1381c-1793494545-20.161.69.35-a5dff857899465cf6b859d3e09791d94c2e80991d80a15992ef07d6c3b234ea3"
+  ],
+  "mp4": []
+ },
+ {
+  "name": "VIDARA MIRROR POST",
+  "status": 200,
+  "text": "{\"default_sub_lang\":\"English\",\"filecode\":\"if12iyKLfAjFy\",\"streaming_url\":\"https://s14-s1001604.97bf1.com/hls/vIsb7maxiw4oiHsBU81qzXBCPv3mZa1e/master.m3u8?token=f3881ccfce597afbad3fa19e62c3623f-1793494545-20.161.69.35-380c117c7b38d0c4bb2b360163a9019b5f743bf12aadfca19a38a2269ba1ae8d\",\"subtitles\":null,\"thumbnail\":\"https://m696yefd.s1q2105.com/thumbnail/DeJSGqto2r/if12iyKLfAjFy.jpg\",\"title\":\"Black Clover 2Nd Season Episodio 1\",\"vast_ads\":\"\",\"vast_provider\":\"\"} ",
+  "m3u8": [
+   "https://s14-s1001604.97bf1.com/hls/vIsb7maxiw4oiHsBU81qzXBCPv3mZa1e/master.m3u8?token=f3881ccfce597afbad3fa19e62c3623f-1793494545-20.161.69.35-380c117c7b38d0c4bb2b360163a9019b5f743bf12aadfca19a38a2269ba1ae8d"
+  ],
+  "mp4": []
+ },
+ {
+  "name": "BYSE POST embed/playback",
+  "status": 405,
+  "text": "{\"error\":\"method not allowed\"} ",
+  "m3u8": [],
+  "mp4": []
+ },
+ {
+  "name": "BYSE POST playback",
+  "status": 405,
+  "text": "{\"error\":\"method not allowed\"} ",
+  "m3u8": [],
+  "mp4": []
+ },
+ {
+  "name": "BYSE POST form playback",
+  "status": 405,
+  "text": "{\"error\":\"method not allowed\"} ",
+  "m3u8": [],
+  "mp4": []
+ },
+ {
+  "name": "BYSE frontend",
+  "scripts": [
+   "src=\"/assets/index-DocunfmE.js\"",
+   "src=\"https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092\""
+  ],
+  "apiHints": [],
+  "first": "<!doctype html> <html lang=\"en\"> <head> <meta charset=\"utf-8\" /> <link rel=\"icon\" type=\"image/svg+xml\" href=\"/assets/images/logo.svg\" /> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" /> <title>Byse Frontend</title> <script> (function () { try { var path = ''; if (typeof window "
+ },
+ {
+  "name": "ABYSS",
+  "len": 9948,
+  "m3u8": [],
+  "mp4": [],
+  "unpacked": {
+   "len": 0,
+   "m3u8": [],
+   "mp4": []
+  },
+  "scripts": [
+   "<script src=\"https://iamcdn.net/player/jwplayer.min.js\">",
+   "<script src=\"https://iamcdn.net/player/jwpsrv.js\">",
+   "<script src=\"https://iamcdn.net/player/jwplayer.core.controls.html5.js\">",
+   "<script src=\"https://iamcdn.net/player/stretch-plugin-settings.min.js\">",
+   "<script src=\"https://iamcdn.net/player-v2/danmu/app.js\">",
+   "<script>"
+  ],
+  "vars": [
+   "var script = document.createElement('script')",
+   "var urls = [\"https://decafeligiblyhad.com/2020443\", \"https://decafeligiblyhad.com/2020443\"].map(url => ({ url, sort: Math.random() ",
+   "var createElm = document.createElement(\"a\")",
+   "var isFristLoad = true",
+   "var player = jwplayer()"
+  ],
+  "first": "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><title>Black Clover 2Nd Season Episodio 1.mp4</title><style>#overlay, html {background: #000;}#overlay,#playback {bottom: 0;position: absolute}#overlay, svg {cursor: pointer}* {margin: 0;padding: 0}html {color: #fff;overflow: hidden}body {height: 100vh;}#overlay {width: 100%;height: auto;z-index: 100000;background: #00000000;top: 0;}#playback {pointer-events: none;width: 100%;height: 100%; display: flex;justify-content: center;align-items: center;}#playback svg {width: 50%;hei"
+ }
+]
