@@ -1,0 +1,70 @@
+################# CINEHDPLUS goto completo
+voe -> 200 (8016 chars)
+BODY:
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>Anonimizador</title>
+<meta http-equiv="cache-control" content="no-cache" />
+<meta name="referrer" content="no-referrer" />
+<meta http-equiv="expires" content="0" />
+<meta name="referrer" content="never" />
+<meta http-equiv="expires" content="Tue, 01 Jan 1980 1:00:00 GMT" />
+<meta http-equiv="pragma" content="no-cache" />
+<meta name="robots" content="noindex,nofollow" />
+<style>
+			.loading-bx{position: fixed;left: 0;top: 0;width: 100%;height: 100%;z-index: 999;background-color: #131926;font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;white-space: nowrap;font-size: 0;text-align: center;}
+			.loading-bx:before,.ld-cn{display: inline-block;vertical-align: middle;}
+			.loading-bx:before{height: 100%;width: 1px;margin-left: -1px;content: '';}
+			.ld-tx{color: #8DA0BC;font-size: calc(.5rem + .5vw + .5vh);display: block;margin-top: calc(1.5rem + 1vh);padding: 1rem;margin-bottom: .5rem;word-wrap:break-word;white-space: normal;line-height: 1.5;font-weight: 300;}
+			.ld-dot>i{display: inline-block;width: calc(.2rem + .2vw + .2vh);height: calc(.2rem + .2vw + .2vh);margin: .2rem;border-radius: 50%;background-color: #007AFF;}
+			.ld-dot>i:nth-last-child(1) {animation: dot .7s .1s infinite linear;}
+			.ld-dot>i:nth-last-child(2) {animation: dot .7s .2s infinite linear;}
+			.ld-dot>i:nth-last-child(3) {animation: dot .7s .3s infinite linear;}
+			@keyframes dot {
+				0% {transform: translate(0,0);}
+				50% {transform: translate(0,1rem);opacity: .2;}
+				100% {transform: translate(0,0);opacity: 1;}
+			}
+		</style>
+</head>
+<body>
+<div class="loading-bx">
+<div class="ld-cn">
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" preserveAspectRatio="xMidYMid" style="margin:auto;display:block" viewBox="0 0 100 100"><g><animateTransform attributeName="transform" begin="-0.1s" calcMode="spline" dur="1s" keySplines="0.5 0 0.5 1" keyTimes="0;1" repeatCount="indefinite" type="rotate" values="360 50 50;0 50 50"/><circle fill="none" cx="50" cy="50" r="39.891" stroke="#6994b7" stroke-dasharray="0 300" stroke-width="14.4"><animate attributeName="stroke-dasharray" begin="-0.046s" calcMode="linear" dur="1s" keySplines="0 0.4 0.6 1;0.4 0 1 0.6" keyTimes="0;0.5;1" repeatCount="indefinite" values="15 300;55.1413599195142 300;15 300"/></circle><circle fill="none" cx="50" cy="50" r="39.891" stroke="#eee" stroke-dasharray="0 300" stroke-width="7.2"><animate attributeName="stroke-dasharray" begin="-0.046s" calcMode="linear" dur="1s" keySplines="0 0.4 0.6 1;0.4 0 1 0.6" keyTimes="0;0.5;1" repeatCount="indefinite" values="15 300;55.1413599195142 300;15 300"/></circle><circle fill="none" cx="50" cy="50" r="32.771" stroke="#000" stroke-dasharray="0 300" stroke-width="1"><animate attributeName="stroke-dasharray" begin="-0.046s" calcMode="linear" dur="1s" keySplines="0 0.4 0.6 1;0.4 0 1 0.6" keyTimes="0;0.5;1" repeatCount="indefinite" values="15 300;45.299378454348094 300;15 300"/></circle><circle fill="none" cx="50" cy="50" r="47.171" stroke="#000" stroke-dasharray="0 300" stroke-width="1"><animate attributeName="stroke-dasharray" begin="-0.046s" calcMode="linear" dur="1s" keySplines="0 0.4 0.6 1;0.4 0 1 0.6" keyTimes="0;0.5;1" repeatCount="indefinite" values="15 300;66.03388996804073 300;15 300"/></circle></g><g><animateTransform attributeName="transform" calcMode="spline" dur="1s" keySplines="0.5 0 0.5 1" keyTimes="0;1" repeatCount="indefinite" type="rotate" values="360 50 50;0 50 50"/><path d="M97.2 50.1c0 6.1-1.2 12.2-3.5 17.9l-13.3-5.4c1.6-3.9 2.4-8.2 2.4-12.4" fill="#6994b7" stroke="#000"/><path d="M93.5 49.9c0 1.2 0 2.7-.1 3.9l-.4 3.6c-.4 2-2.3 3.3-4.1 2.8l-.2-.1c-1.8-.5-3.1-2.3-2.7-3.9l.4-3c.1-1 .1-2.3.1-3.3" fill="#eee"/><path d="M85.4 62.7c-.2.7-.5 1.4-.8 2.1-.3.7-.6 1.4-.9 2-.6 1.1-2 1.4-3.2.8-1.1-.7-1.7-2-1.2-2.9.3-.6.5-1.2.8-1.8.2-.6.6-1.2.7-1.8m13.7 4.7c-.3.9-.7 1.7-1
+
+################# PELISFORTE destinos finales
+
+  r.php final=https://byseraguci.com/e/ebyy6i9mh7my/AMDUN1-18LA.mp4 (1972 chars)
+   m3u8: []
+   iframes: []
+   byse -> 200 (1972 chars)
+   byse m3u8/urls: []
+
+  r.php final=https://okhd.nu/embed-4g76nvwnzw5w.html (20415 chars)
+   m3u8: []
+   iframes: []
+   okhd -> 200 (20418 chars)
+   okhd m3u8/urls: []
+   okhd body: <HTML> <HEAD> <!-- Yandex.Metrika counter --> <script type="text/javascript">     (function(m,e,t,r,i,k,a){         m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};         m[i].l=1*new Date();         for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}         k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNo
+
+  r.php final=https://byseraguci.com/e/iing4fl3fecs/AMDUN1-18CA.mp4 (1972 chars)
+   m3u8: []
+   iframes: []
+   byse -> 200 (1972 chars)
+   byse m3u8/urls: []
+
+################# PELISJUANITA (vimeos + series)
+vimeos sin cf -> 200 (1269 chars)
+vimeos embed -> 200, m3u8: ['https://s1.vimeos.net/hls2/02/00013/2nulhg4mnuz7_,n,h,.urlset/master.m3u8?t=iOo6Mb5WkauW7w1R1IsTdq9dCRA6ZleOrJkaOIFy-hs&s=1793476578&e=43200&v=415861874&i=0.0&sp=0&fr=2nulhg4mnuz7&r=e']
+  master -> 200 (1818 chars)
+   #EXTM3U  #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="Español",LANGUAGE="es",AUTOSELECT=YES,DEFAULT=YES,CHANNELS="2",URI="https://s1.vimeos.net/hls2/02/00013/2nulhg4mnuz7_n/index-a1.m3u8?t=iOo6Mb5WkauW7w1R1IsTdq9dCRA6ZleOrJkaOIFy-hs&s=1793476578&e=43200&v=415861874&i=0.0&sp=0&fr=2nulhg4mnuz7&r=e" #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="English",LANGUAGE="en",AUTOSELECT=NO,DEFAULT=NO,CHANNELS="2",URI="https://s1.vimeos.net/hls2/02/00013/2nulhg4mnuz7_n/index-a2.m3u8?t=iOo6Mb5WkauW7w1R1IsTdq9dCRA6ZleOrJkaOIFy-hs&s=1793476578&e=43200&v=415861874&i=0.0&sp=0&fr=2nulhg4mnuz7&r=e"  #EXT-X-S
+series encontradas: []
+
+################# LAMOVIE
+home chunk: <!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN" "http://www.w3.org/TR/REC-html40/loose.dtd"> <html lang="es" prefix="og: http://ogp.me/ns#">  <head> 	<meta charset="utf-8"> 	<meta name="viewport" content="width=device-width, initial-scale=1.0"> 	<meta name='robots' content='index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' />  	<!-- This site is optimized with the Yoast SEO plugin v28.7 - https://yoast.com/product/yoast-seo-wordpress/ --> 	<title>LaMovie - Películas, Series y Animes Online en HD Gratis</title> 	<meta name="description" content="Disfruta películas, series y animes online en LaMovie.Org Estrenos, clásicos, contenido actualizado y en alta calidad. ¡Todo en un solo lugar!" /> 	<link rel="canonical" href="https://lamovie.org/novelas/" /> 	<link rel="next" href="https://lamovie.org/page/2/" /> 	<meta property="og:locale" content="es_MX" /> 	<meta property="og:type" content="website" /> 	<meta property="og:title" content="LaMovie - Películas, Series y Animes Online en HD Gratis" /> 	<meta property="og:description" content="Disfruta películas, series y animes online en LaMovie.Org Estrenos, clásicos, contenido actualizado y en alta calidad. ¡Todo en un solo lugar!" /> 	<meta property="og:url" content="https://lamovie.org/novelas/" /> 	<meta property="og:site_name" content="LaMovie - Películas, Series y Animes Online en HD Gratis" /> 	<meta property="og:image" content="https://lamovie.org/wp-content/uploads/2025/05/ChatGPT-Image-21-may-2025-12_46_09.png" /> 	<meta property="og:image:width" content="1024" /> 	<meta property=
+
+?s=animales -> 200 (45143 chars)
+  hrefs: ['https://lamovie.org/novelas/', 'https://lamovie.org/opensearch.xml', 'https://lamovie.org/page/2/', 'https://lamovie.org/wp-content/themes/lamovie/assets/bootstrap.min.css', 'https://lamovie.org/wp-content/uploads/2025/05/cropped-La.movie_-180x180.png', 'https://lamovie.org/wp-content/uploads/2025/05/cropped-La.movie_-192x192.png', 'https://lamovie.org/wp-content/uploads/2025/05/cropped-La.movie_-32x32.png', 'https://lamovie.org/wp-json/']
+  tipos: {'post': 'posts', 'page': 'pages', 'attachment': 'media', 'nav_menu_item': 'menu-items', 'wp_block': 'blocks', 'wp_template': 'templates', 'wp_template_part': 'template-parts', 'wp_global_styles': 'global-styles', 'wp_navigation': 'navigation', 'wp_font_family': 'font-families', 'wp_font_face': 'font-families/(?P<font_family_id>[\\d]+)/font-faces'}
