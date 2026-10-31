@@ -159,7 +159,10 @@ la que sale, así que en Stremio se distingue el origen.
   players con JavaScript tras un temporizador de 60 s y ofrece servidores
   propios (“Abyss”, “Dual Latino”), así que hoy devuelve 0 embeds. El mapeo de
   temporada/episodio sí funciona, que es lo que faltaba para tenerla como
-  fuente propia. Además, su WAF devuelve **503 a la IP de BeamUp** (el sitio
+  fuente propia. Su buscador mezcla los resultados con los widgets de
+  "Series Destacadas"/"Lo más visto" (el addon corta ahí) y el nombre de la
+  serie suele estar en el `title` del enlace o el `alt` del póster, no en el
+  texto del ancla. Además, su WAF devuelve **503 a la IP de BeamUp** (el sitio
   sí responde a un navegador normal): cuando eso pasa, el addon reintenta la
   página por un lector público (`r.jina.ai` y compañía) y recuerda el host
   durante 10 min. Si el lector tampoco responde, `/debug` muestra el código

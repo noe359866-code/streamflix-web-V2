@@ -91,11 +91,21 @@ function fillTemplate(tpl, vars) {
 // Parsers
 // ---------------------------------------------------------------------------
 
+/**
+ * En los buscadores de estos temas, después de los resultados vienen widgets
+ * ("Series Destacadas", "Lo más visto"…) que también enlazan a fichas y
+ * ensucian el ranking. Se corta ahí cuando el bloque de resultados ya ha
+ * empezado.
+ */
+const RESULTS_END_RE = /Series Destacadas|Pel[ií]culas Destacadas|Lo m[áa]s visto|Series Recientes|Episodios Recientes/i;
+
 /** Resultados del buscador: enlaces a fichas + texto del enlace. */
 function parseSearchResults(html, site = SITES[0]) {
   const out = [];
   const seen = new Set();
-  const s = String(html || '');
+  let s = String(html || '');
+  const cut = RESULTS_END_RE.exec(s);
+  if (cut && cut.index > 200) s = s.slice(0, cut.index);
   const re = new RegExp(site.seriesRe.source, 'gi');
   let m;
   // eslint-disable-next-line no-cond-assign
@@ -112,6 +122,10 @@ function parseSearchResults(html, site = SITES[0]) {
     const anchorEnd = s.indexOf('</a>', m.index);
     const anchorHtml = anchorStart >= 0 && anchorEnd > m.index ? s.slice(anchorStart, anchorEnd) : '';
     const anchorText = stripTags(anchorHtml).trim();
+    // Muchas tarjetas solo llevan el póster dentro del <a>: el nombre está en
+    // el title del enlace o en el alt de la imagen.
+    const titleAttr = decodeHtml((/\btitle=["']([^"']{2,160})["']/i.exec(anchorHtml) || [])[1] || '').trim();
+    const altAttr = decodeHtml((/<img\b[^>]*\balt=["']([^"']{2,160})["']/i.exec(anchorHtml) || [])[1] || '').trim();
 
     const start = Math.max(0, m.index - 300);
     const around = s.slice(start, m.index + m[0].length + 400);
@@ -122,8 +136,10 @@ function parseSearchResults(html, site = SITES[0]) {
     ).trim();
 
     let text = '';
-    if (anchorText.length >= 2 && anchorText.length <= 120) text = anchorText;
-    else if (headingText.length >= 2) text = headingText;
+    if (titleAttr.length >= 2 && !/search results/i.test(titleAttr)) text = titleAttr;
+    else if (anchorText.length >= 2 && anchorText.length <= 120) text = anchorText;
+    else if (altAttr.length >= 2) text = altAttr;
+    else if (headingText.length >= 2 && !/search results/i.test(headingText)) text = headingText;
 
     seen.add(slug);
     out.push({ slug, title: decodeHtml(text || slug.replace(/-/g, ' ')) });
