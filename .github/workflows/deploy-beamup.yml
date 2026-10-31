@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - 'arena/**' # TEMPORAL: desplegar esta rama para verificar antes del merge
     paths:
       - 'stremio-kdramahls/**'
       - 'package.json'
