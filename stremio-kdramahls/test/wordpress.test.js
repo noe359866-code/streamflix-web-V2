@@ -168,3 +168,9 @@ test('parseSearchResults: usa el <h3> como título si lo hay', () => {
   const out = wp.parseSearchResults(html, TDR);
   assert.equal(out[0].title, 'Vincenzo');
 });
+
+test('extractEmbeds: rutas relativas de API (builds nuevas de Next.js)', () => {
+  const html = '<script>{"servers":[{"link":"/api/embed/vincenzo-1x3?s=1"}]}</script>';
+  const out = wp.extractEmbeds(html, 'https://doramasia.com/capitulos/vincenzo-1x3');
+  assert.deepEqual(out.map((e) => e.url), ['https://doramasia.com/api/embed/vincenzo-1x3?s=1']);
+});

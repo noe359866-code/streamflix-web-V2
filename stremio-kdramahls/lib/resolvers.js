@@ -16,6 +16,7 @@
 const crypto = require('node:crypto');
 const { getPage } = require('./http');
 const { isBlocked } = require('./blocklist');
+const { extractEmbeds } = require('./embeds');
 const {
   absoluteUrl, hostOf, originOf, isHlsUrl, qualityFromUrl, qualityRank,
   prettyServer, decodeHtml, DESKTOP_UA, withTimeout, log, tagDiag,
@@ -724,6 +725,20 @@ async function resolveGeneric(embedUrl, referer, depth = 1, seen = null) {
       try {
         // eslint-disable-next-line no-await-in-loop
         const r = await resolveEmbed(f, { referer: page.url, depth: depth - 1 });
+        if (r) return r;
+      } catch (_) {}
+    }
+
+    // Enlaces a reproductores dentro de la página: típico de las páginas de
+    // "descarga" (cdn.*/download-N.php?id=…) y de wrappers intermedios.
+    const inner = extractEmbeds(html, page.url)
+      .filter((e) => e.url !== embedUrl && !visited.has(e.url))
+      .slice(0, 3);
+    for (const e of inner) {
+      visited.add(e.url);
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const r = await resolveEmbed(e.url, { referer: page.url, depth: depth - 1 });
         if (r) return r;
       } catch (_) {}
     }

@@ -39,15 +39,19 @@ function extractEmbeds(html, pageUrl = '') {
 
   const push = (raw, via) => {
     let u = String(raw || '').trim().replace(/^&quot;|&quot;$/g, '').replace(/[),.;]+$/, '');
-    if (!u || !/^https?:\/\//i.test(u)) return;
+    if (!u) return;
+    // Las rutas relativas ("/api/embed/…") se resuelven contra la página
     u = absoluteUrl(u, pageUrl) || u;
+    if (!/^https?:\/\//i.test(u)) return;
     if (seen.has(u) || SKIP_URL.test(u)) return;
     // Los endpoints de descarga del propio sitio SÍ son candidatos: redirigen
     // al reproductor (cdn.<sitio>/esp/download-2.php?id=…).
     const isDownload = /\/download(?:-\d+)?\.php\?id=/i.test(u);
-    if (!isDownload && SITE_URL.test(u)) return;
-    // Mismo host que la página: es navegación del sitio, no un reproductor
-    if (!isDownload && pageUrl) {
+    // Endpoints propios que devuelven el embed (builds nuevas de Next.js)
+    const isApi = /\/(?:api|embed|player|server|video)(?:\/|\?|$)/i.test(u);
+    if (!isDownload && !isApi && SITE_URL.test(u)) return;
+    // Mismo host que la página: es navegación del sitio, salvo API/descargas
+    if (!isDownload && !isApi && pageUrl) {
       try {
         if (new URL(u).host === new URL(pageUrl).host) return;
       } catch (_) {}
@@ -74,9 +78,11 @@ function extractEmbeds(html, pageUrl = '') {
     while ((m = re.exec(s)) !== null) push(m[1], 'data');
   }
 
-  // 3) JSON embebido: link / url / file / src / embed / iframe / server
+  // 3) JSON embebido: link / url / file / src / embed / iframe / server.
+  //    Algunas webs (builds nuevas de Next.js) devuelven rutas relativas que el
+  //    cliente pide por AJAX para obtener el embed: también sirven.
   {
-    const re = /["'](?:link|url|file|src|embed|iframe|server|servers|player)["']\s*:\s*["'](https?:[^"']+)["']/gi;
+    const re = /["'](?:link|url|file|src|embed|iframe|server|servers|player)["']\s*:\s*["'](https?:[^"']+|\/(?:api|embed|player|server|video)[^"']*)["']/gi;
     // eslint-disable-next-line no-cond-assign
     while ((m = re.exec(s)) !== null) push(m[1], 'json');
   }
