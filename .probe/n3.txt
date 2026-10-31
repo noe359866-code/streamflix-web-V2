@@ -1,0 +1,95 @@
+
+========================================================================
+## animeyt (por lector)
+
+  https://r.jina.ai/https://animeyt.cc/ -> 200 504ms len=31718
+   head: Title: AnimeYT URL Source: https://animeyt.cc/ Markdown Content: [Saltar al contenido](https://animeyt.cc/#aniyt-main) [![Image 18: AnimeYT](https://animeyt.cc/wp-content/themes/aniyt/assets/images/animeyt-logo.png)](https://animeyt.cc/)APERTURA Menú * [Inicio](https://animeyt.cc/) * [Otoño 2026](https://animeyt.cc/temporada/otono-2026/) * [Horario](https://animeyt.cc/horario/) * [Ranking](https://animeyt.cc/ranking/) * [Explorar](https://animeyt.cc/tv/) * [Películas](https://animeyt.cc/pelicula
+   rutas: -
+
+  https://r.jina.ai/https://animeyt.cc/?s=naruto -> 200 3898ms len=2452
+   head: Title: You searched for naruto - AnimeYT URL Source: https://animeyt.cc/?s=naruto Markdown Content: [Saltar al contenido](https://animeyt.cc/?s=naruto#aniyt-main) [![Image 1: AnimeYT](https://animeyt.cc/wp-content/themes/aniyt/assets/images/animeyt-logo.png)](https://animeyt.cc/)APERTURA Menú * [Inicio](https://animeyt.cc/) * [Otoño 2026](https://animeyt.cc/temporada/otono-2026/) * [Horario](https://animeyt.cc/horario/) * [Ranking](https://animeyt.cc/ranking/) * [Explorar](https://animeyt.cc/tv/
+   rutas: -
+
+  https://r.jina.ai/https://animeyt.cc/wp-json/ -> 200 1084ms len=761
+   head: Title: URL Source: https://animeyt.cc/wp-json/ Markdown Content: {"name":"AnimeYT","description":"Ver Anime Online Sub Espa\u00f1ol Full HD y 4K","url":"https:\/\/animeyt.cc","home":"https:\/\/animeyt.cc","gmt_offset":"-4","timezone_string":"","page_for_posts":0,"page_on_front":0,"show_on_front":"posts","namespaces":["oembed\/1.0","wp\/v2"],"site_logo":0,"site_icon":113121,"site_icon_url":"https:\/\/animeyt.cc\/wp-content\/uploads\/2026\/07\/cropped-j984hnj459h245njh945.png","_links":{"help":[{"
+   rutas: -
+
+  https://r.jina.ai/https://animeyt.cc/sitemap.xml -> 200 2241ms len=194
+   head: Title: URL Source: https://animeyt.cc/sitemap.xml Warning: Target URL returned error 503: Service Unavailable Markdown Content: Se están aplicando cambios de privacidad o configuración SEO.
+   rutas: -
+  animeyt.com -> 0 len=0 
+  animeyt.net -> 200 len=3007 animeyt.net&nbsp;-&nbsp;animeyt Resources and Information.
+  animeyt.me -> 0 len=0 
+  animeyt.org -> 200 len=48710 YtAnime: Noticias de Anime, Estrenos, Temporadas y Últimas Novedades
+  animeyt.co -> 0 len=0 
+
+========================================================================
+## utelevision.to
+  movies-1.xml -> 200 23475ms len=7121779 locs=40000 ej=https://utelevision.to/movie/hackers-1995 https://utelevision.to/movie/pirates-of-the-caribbean-the-curse-of-the-black-pearl-2003 https://utelevision.to/movie/pirates-of-the-caribbean-dead-mans-chest-2006
+  series-1.xml -> 200 7838ms len=1971412 locs=11136 ej=https://utelevision.to/serie/gomorra-la-serie-2014 https://utelevision.to/serie/lost-2004 https://utelevision.to/serie/terminator-the-sarah-connor-chronicles-2008
+  episodes-1.xml -> 200 27522ms len=7348985 locs=40000 ej=https://utelevision.to/episode/gomorra-la-serie-2014/S00E01 https://utelevision.to/episode/gomorra-la-serie-2014/S00E02 https://utelevision.to/episode/gomorra-la-serie-2014/S00E03
+  home rutas: / (/) | /style (/style/dark-xt/webfonts/inter/Inter-Regular.woff2) | /new (/new) | /movies (/movies) | /series (/series) | /oscar-nominations-2026 (/oscar-nominations-2026) | /trending-movies (/trending-movies) | /trending-series (/trending-series) | /request (/request) | /contact (/contact)
+  home apis: -
+  home scripts: <script type="text/javascript" id="www-widgetapi-script" src="/style/dark-xt/js/www-widgetapi.js" | <script src="/style/dark-xt/js/jquery.min.js" | <script src="/style/dark-xt/js/bootstrap.js" | <script src="/style/dark-xt/js/lazysizes.js" | <script src="/style/dark-xt/js/jquery.snackbar.js" | <script src="/style/dark-xt/js/jquery.range.js" | <script src="/style/dark-xt/js/plugin.js" | <script src="/style/dark-xt/js/main.js" | <script async src="https://static.addtoany.com/menu/page.js" | <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+
+  search?q=casa -> 200 len=7169 rutas=/ (/) | /style (/style/dark-xt/webfonts/inter/Inter-Regular.woff2) | /new (/new) | /movies (/movies) | /series (/series) | /oscar-nominations-2026 (/oscar-nominations-2026) | /trending-movies (/trending-movies) | /trending-series (/trending-series) | /request (/request) | /contact (/contact)
+   cards: -
+
+========================================================================
+## doramasprincess.com
+  /search/goblin -> 200 len=30887
+   rutas: /search (/search/goblin) | /app (/app/theme/assets/css/app.css) | /public (/public/assets/webfonts/inter/Inter-Regular.woff2) | / (/) | /register (/register) | /login (/login) | /discovery (/discovery) | /trends (/trends) | /movies (/movies) | /series (/series) | /actors (/actors) | /categories (/categories) | /discussions (/discussions) | /collections (/collections) | /serie (/serie/the-double-582) | /$%7Blink%7D (/$%7Blink%7D)
+   cards: href="https://www.doramasprincess.com/series" | href="https://www.doramasprincess.com/serie/the-double-582" | href="https://www.doramasprincess.com/serie/as-beautiful-as-you-624" | href="https://www.doramasprincess.com/serie/melody-of-golden-age-717" | href="https://www.doramasprincess.com/serie/love-on-the-edge-of-divorce-1003" | href="https://www.doramasprincess.com/serie/the-best-thing-1080" | href="https://www.doramasprincess.com/serie/moonlight-mystique-996" | href="https://www.doramasprincess.com/serie/the-story-of-pearl-girl-859"
+   texto: goblin - Ver doramas gratis sub español online | Doramas online completos :root { --theme-color: #f5c518; --button-color: #f5c518; --background-color: ; } Para reproductores premium y una experiencia personalizada registrate dando click aqui. Skip Registro Acceso Registro Acceso Hogar Descubrimiento Tendencias Películas TV Shows Actores Descubrimiento Categorías Discusiones Colecciones Tendencias 
+
+  https://www.doramasprincess.com/serie/the-double-582 -> 200 len=80372 m3u8=0
+   iframes: -
+   data: data-zone="244231" | data-cfasync="false" | data-zone="60917" | data-toggle="modal" | data-target="#aside" | data-dismiss="modal" | data-cfasync='false' | data-src="https://www.doramasprincess.com/public/upload/cover/the-double.webp" | data-remote="https://www.doramasprincess.com/modal/trailer?trailer=https%3A%2F%2Fwww.youtube.com%2Fembed%2Fzu-cZEjUfO4%3Fsi%3DYXaE2VKRpaCrWtHi" | data-type="post" | data-toggle="dropdown" | data-id="{%= id %}" | data-content="{%= comment %}" | data-votes="{%= likes %}"
+   apis: -
+   scripts: <script src="https://quge5.com/88/tag.min.js" | <script async src="https://www.googletagmanager.com/gtag/js?id=G-7B93PBL7E3" | <script src="https://alwingulla.com/88/tag.min.js" | <script src='//ggplay-svc.e1372130d6ba.workers.dev/s.js' | <script src="https://www.google.com/recaptcha/api.js?render=6LevZ4MmAAAAAJtThhMOV6JPrn1z_7qtbFpKxRFi" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.min.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/bootstrap.bundle.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.lazy.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.snackbar.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.typeahead.js?v=1.0.1"
+   embedWords: reproductores premium y una experiencia personalizada registrate dando  | embed%2Fzu-cZEjUfO4%3Fsi%3DYXaE2VKRpaCrWtHi | embedUrl | embed/zu-cZEjUfO4?si=YXaE2VKRpaCrWtHi
+
+  https://www.doramasprincess.com/serie/the-double-582/1x1 -> 404 len=4786 m3u8=0
+   iframes: -
+   data: data-zone="244231" | data-cfasync="false" | data-zone="60917" | data-text="Page not found"
+   apis: -
+   scripts: <script src="https://quge5.com/88/tag.min.js" | <script async src="https://www.googletagmanager.com/gtag/js?id=G-7B93PBL7E3" | <script src="https://alwingulla.com/88/tag.min.js"
+   embedWords: reproductores premium y una experiencia personalizada registrate dando 
+
+  https://www.doramasprincess.com/ver/the-double-582-1x1 -> 404 len=4786 m3u8=0
+   iframes: -
+   data: data-zone="244231" | data-cfasync="false" | data-zone="60917" | data-text="Page not found"
+   apis: -
+   scripts: <script src="https://quge5.com/88/tag.min.js" | <script async src="https://www.googletagmanager.com/gtag/js?id=G-7B93PBL7E3" | <script src="https://alwingulla.com/88/tag.min.js"
+   embedWords: reproductores premium y una experiencia personalizada registrate dando 
+
+  https://www.doramasprincess.com/episodio/the-double-582-1x1 -> 404 len=4786 m3u8=0
+   iframes: -
+   data: data-zone="244231" | data-cfasync="false" | data-zone="60917" | data-text="Page not found"
+   apis: -
+   scripts: <script src="https://quge5.com/88/tag.min.js" | <script async src="https://www.googletagmanager.com/gtag/js?id=G-7B93PBL7E3" | <script src="https://alwingulla.com/88/tag.min.js"
+   embedWords: reproductores premium y una experiencia personalizada registrate dando 
+   js: src="https://quge5.com/88/tag.min.js" | src="https://alwingulla.com/88/tag.min.js" | src='//ggplay-svc.e1372130d6ba.workers.dev/s.js' | src="https://www.doramasprincess.com/app/theme/assets/js/jquery.min.js?v=1.0.1" | src="https://www.doramasprincess.com/app/theme/assets/js/bootstrap.bundle.js?v=1.0.1" | src="https://www.doramasprincess.com/app/theme/assets/js/jquery.lazy.js?v=1.0.1" | src="https://www.doramasprincess.com/app/theme/assets/js/jquery.snackbar.js?v=1.0.1" | src="https://www.doramasprincess.com/app/theme/assets/js/jquery.typeahead.js?v=1.0.1"
+
+========================================================================
+## doramaslat episodio
+
+  https://doramaslat.com/episodes/acaramelados-1x1/ -> 200 1095ms len=192239 m3u8=0
+   iframes: <iframe data-aa='2203880' src='//ad.a-ads.com/2203880/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden;display: block;margin: auto'>
+   data: data-cfasync="false" | data-btntext="Iniciar sesión" | data-text='848 Vistas' | data-post='19477' | data-nume='streamaly' | data-id='19477' | data-rurl='https://doramaslat.com/episodes/acaramelados-1x1/' | data-href='https://doramaslat.com/episodes/acaramelados-1x1/' | data-order-by='social' | data-colorscheme='light' | data-width='100%' | data-aa='2203880'
+   opt: <li id='player-option-1' class='dooplay_player_option' data-type='tv' data-post='19477' data-nume='1'> | <li id='player-option-2' class='dooplay_player_option' data-type='tv' data-post='19477' data-nume='streamaly'>
+   optAll: data-type='tv' | data-post='19477' | data-nume='1' | data-nume='streamaly'
+   apis: -
+   embeds: https://ad.a-ads.com/2203880/?size=300x250
+   resolve: HLS 0 
+
+  https://doramaslat.com/tvshows/goblin-el-solitario-ser-inmortal-doramas-latino/ -> 200 668ms len=222927 m3u8=0
+   iframes: <iframe data-aa='2203880' src='//ad.a-ads.com/2203880/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden;display: block;margin: auto'>
+   data: data-cfasync="false" | data-btntext="Iniciar sesión" | data-id="2380" | data-type="post" | data-id='2380' | data-rurl='https://doramaslat.com/tvshows/goblin-el-solitario-ser-inmortal-doramas-latino/' | data-href='https://doramaslat.com/tvshows/goblin-el-solitario-ser-inmortal-doramas-latino/' | data-order-by='social' | data-colorscheme='light' | data-width='100%' | data-aa='2203880'
+   opt: -
+   optAll: data-type="post"
+   apis: -
+   embeds: https://ad.a-ads.com/2203880/?size=300x250
+   resolve: HLS 0 
+
+DONE
