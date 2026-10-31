@@ -53,13 +53,14 @@ async function via(id) {
 
 (async () => {
   await direct('lc', 'dragon ball z', /dragon ball z/i, 1, 1);
+  await direct('lc', 'dragon ball z', /dragon ball z/i, 1, 5);
   await direct('lc', 'coraje', null, 1, 1);
   await direct('dm', 'iron man', /anime/i, 1, 1);
   await direct('dm', 'scooby', null, 1, 1);
 
-  await via('tt0088482:1:1'); // Dragon Ball Z
-  await via('tt0182621:1:1'); // Courage the Cowardly Dog
-  await via('tt1442064:1:1'); // Iron Man (Anime)
+  await via('tt0214341:1:1'); // Dragon Ball Z
+  await via('tt0220880:1:1'); // Courage the Cowardly Dog
+  await via('tt1671493:1:1'); // Iron Man (Anime)
 
   fs.writeFileSync(process.argv[2] || '/tmp/e2e.json', JSON.stringify(out, null, 1));
 })().catch((e) => {

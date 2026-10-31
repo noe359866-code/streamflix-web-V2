@@ -145,6 +145,7 @@ async function read(site, url, scope, opts = {}) {
 
 const searchCache = new Cache(10 * 60 * 1000, 200);
 const metaCache = new Cache(30 * 60 * 1000, 300);
+const lcEpCache = new Cache(30 * 60 * 1000, 300); // ficha -> "SxE" -> ruta del capítulo
 
 function metaContent(html, prop) {
   const s = String(html || '');
@@ -208,26 +209,55 @@ function lcParseSearch(html, base) {
   return out;
 }
 
-/** Capítulos de la ficha: `/serie/capitulo/<n>?t=<temporada>`. */
+/**
+ * Capítulos de la ficha: `/serie/capitulo/<id>?t=<temporada>`.
+ *
+ * OJO: `<id>` es **global** en todo el sitio (Dragon Ball Z empieza en 2864),
+ * no el número de capítulo. El número real está en la etiqueta
+ * `<span>Capitulo N-</span>`; si no aparece se usa el orden dentro de la
+ * temporada. Se guarda también el `path` para poder abrir el capítulo.
+ */
 function lcParseEpisodes(html) {
   const src = String(html || '');
-  const out = [];
+  const rows = [];
   const seen = new Set();
-  const re = /<a\b[^>]*href\s*=\s*["'][^"']*\/serie\/capitulo\/(\d+)\?t=(\d+)[^"']*["'][^>]*>([\s\S]{0,400}?)<\/a>/gi;
+  const re = /<a\b[^>]*href\s*=\s*["']([^"']*?\/serie\/capitulo\/(\d+)\?t=(\d+)[^"']*)["'][^>]*>([\s\S]{0,500}?)<\/a>/gi;
   let m;
   // eslint-disable-next-line no-cond-assign
   while ((m = re.exec(src)) !== null) {
-    const episode = Number(m[1]);
-    const season = Number(m[2]);
-    if (!episode || !season) continue;
-    const key = `${season}x${episode}`;
+    const chapterId = Number(m[2]);
+    const season = Number(m[3]);
+    if (!chapterId || !season) continue;
+    const key = `${m[1]}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const body = m[3];
-    const label = stripTags(body)
-      .replace(/^cap[ií]tulo\s*\d+\s*[-–]?\s*/i, '')
-      .trim();
-    out.push({ season, episode, name: label.slice(0, 120) });
+    const body = m[4];
+    const raw = stripTags(body);
+    const num = /cap[ií]tulo\s*(\d{1,5})/i.exec(raw);
+    const name = raw.replace(/^\s*cap[ií]tulo\s*\d{1,5}\s*[-–:]?\s*/i, '').trim();
+    rows.push({
+      chapterId,
+      season,
+      episode: num ? Number(num[1]) : null,
+      path: m[1],
+      name: name.slice(0, 140),
+    });
+  }
+  // sin etiqueta: el orden de aparición dentro de la temporada
+  const counter = new Map();
+  for (const r of rows) {
+    if (r.episode) continue;
+    const n = (counter.get(r.season) || 0) + 1;
+    counter.set(r.season, n);
+    r.episode = n;
+  }
+  const out = [];
+  const seenSe = new Set();
+  for (const r of rows) {
+    const key = `${r.season}x${r.episode}`;
+    if (seenSe.has(key)) continue;
+    seenSe.add(key);
+    out.push({ season: r.season, episode: r.episode, name: r.name, path: r.path, chapterId: r.chapterId });
   }
   out.sort((a, b) => (a.season - b.season) || (a.episode - b.episode));
   return out;
@@ -300,11 +330,36 @@ async function lcMeta(site, ref) {
   };
 }
 
+/**
+ * Ruta real del capítulo. En LACartoons el id de `/serie/capitulo/<id>` es
+ * global, así que se resuelve desde la ficha (cacheada); si la ficha falla se
+ * cae a la ruta ingenua (equivale al id = número de capítulo).
+ */
+async function lcEpisodePath(site, ref, season, episode) {
+  const key = `lc:path:${ref}`;
+  try {
+    const map = await lcEpCache.getOrSet(key, async () => {
+      const b = site.base();
+      const page = await read(site, `${b}${site.seriesPath(ref)}`, 'content', { referer: `${b}/`, timeoutMs: 20000 });
+      const eps = lcParseEpisodes(page.body);
+      const m = {};
+      for (const e of eps) m[`${e.season}x${e.episode}`] = e.path;
+      return m;
+    });
+    const hit = map && map[`${season}x${episode}`];
+    if (hit) return hit;
+  } catch (e) {
+    log(site.label, `ficha ${ref} para el mapa de capítulos:`, e.message);
+  }
+  return site.episodePath(ref, season, episode);
+}
+
 async function lcStreams(site, ref, want, opts = {}) {
   const b = site.base();
   const season = Math.max(1, Number(want.season) || 1);
   const episode = Math.max(1, Number(want.episode) || 1);
-  const url = `${b}${site.episodePath(ref, season, episode)}`;
+  const path = await lcEpisodePath(site, ref, season, episode);
+  const url = `${b}${path}`;
   const diag = { site: site.key, page: url, embeds: 0, hls: 0, reason: null };
   const page = await read(site, url, 'content', { referer: `${b}${site.seriesPath(ref)}`, timeoutMs: 15000 });
   const embeds = lcParseEmbeds(page.body, page.url);
@@ -592,6 +647,7 @@ module.exports = {
   lcParseSearch,
   lcParseEpisodes,
   lcParseDetail,
+  lcEpisodePath,
   lcParseEmbeds,
   dmParseSearch,
   dmParseEpisodes,

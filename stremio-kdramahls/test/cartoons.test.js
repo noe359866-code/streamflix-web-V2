@@ -40,12 +40,12 @@ const LC_DETAIL = `
   </div></div>
   <h4 class="subtitulo-serie-seccion"> Temporada 1 </h4>
   <div class="episodio-panel"><ul class="listas-de-episodion">
-    <li><a class="active" href="/serie/capitulo/1?t=1"><span>Capitulo 1-</span> El secuestro de Saori </a></li>
-    <li><a href="/serie/capitulo/2?t=1"><span>Capitulo 2-</span> Los caballeros de bronce </a></li>
+    <li><a class="active" href="/serie/capitulo/2864?t=1"><span>Capitulo 1-</span> El secuestro de Saori </a></li>
+    <li><a href="/serie/capitulo/2865?t=1"><span>Capitulo 2-</span> Los caballeros de bronce </a></li>
   </ul></div>
   <h4 class="subtitulo-serie-seccion"> Temporada 2 </h4>
   <div class="episodio-panel"><ul class="listas-de-episodion">
-    <li><a href="/serie/capitulo/1?t=2"><span>Capitulo 1-</span> El regreso </a></li>
+    <li><a href="/serie/capitulo/9001?t=2"><span>Capitulo 1-</span> El regreso </a></li>
   </ul></div>
 </body></html>`;
 
@@ -146,20 +146,30 @@ test('cartoons/lc: la ficha lista las temporadas con sus capítulos', () => {
   assert.equal(d.poster, 'https://www.lacartoons.com/rails/active_storage/proxy/xyz/portada.jpg');
   assert.deepEqual(d.genres, ['Cartoon Network']);
   assert.deepEqual(d.seasons, [1, 2]);
-  assert.deepEqual(d.episodes, [
-    { season: 1, episode: 1, name: 'El secuestro de Saori' },
-    { season: 1, episode: 2, name: 'Los caballeros de bronce' },
-    { season: 2, episode: 1, name: 'El regreso' },
-  ]);
+  assert.deepEqual(d.episodes.map((e) => `${e.season}x${e.episode}`), ['1x1', '1x2', '2x1']);
+  assert.equal(d.episodes[0].name, 'El secuestro de Saori');
+  // el id de /serie/capitulo/<id> es global: se guarda la ruta real
+  assert.equal(d.episodes[0].path, '/serie/capitulo/2864?t=1');
+  assert.equal(d.episodes[2].path, '/serie/capitulo/9001?t=2');
 });
 
-test('cartoons/lc: los capítulos repetidos de otra temporada no se confunden', () => {
+test('cartoons/lc: el número de capítulo sale de la etiqueta, no del id global', () => {
   const html = `
-    <a href="/serie/capitulo/1?t=1">Capitulo 1</a>
-    <a href="/serie/capitulo/1?t=2">Capitulo 1</a>`;
+    <a href="/serie/capitulo/2864?t=1"><span>Capitulo 1-</span> Uno</a>
+    <a href="/serie/capitulo/2865?t=1"><span>Capitulo 2-</span> Dos</a>
+    <a href="/serie/capitulo/9001?t=2"><span>Capitulo 1-</span> Otra temporada</a>`;
   const eps = ct.lcParseEpisodes(html);
-  assert.equal(eps.length, 2);
-  assert.deepEqual(eps.map((e) => `${e.season}x${e.episode}`), ['1x1', '2x1']);
+  assert.deepEqual(eps.map((e) => `${e.season}x${e.episode}`), ['1x1', '1x2', '2x1']);
+  assert.deepEqual(eps.map((e) => e.chapterId), [2864, 2865, 9001]);
+});
+
+test('cartoons/lc: sin etiqueta se numera por orden dentro de la temporada', () => {
+  const html = `
+    <a href="/serie/capitulo/500?t=1">Piloto</a>
+    <a href="/serie/capitulo/501?t=1">Segundo</a>
+    <a href="/serie/capitulo/600?t=2">Otra</a>`;
+  const eps = ct.lcParseEpisodes(html);
+  assert.deepEqual(eps.map((e) => `${e.season}x${e.episode}`), ['1x1', '1x2', '2x1']);
 });
 
 test('cartoons/lc: el capítulo expone el iframe del player y descarta la publicidad', () => {
