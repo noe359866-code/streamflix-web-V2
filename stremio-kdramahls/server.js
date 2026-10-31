@@ -22,6 +22,7 @@ const { parseImdbId } = require('./lib/imdb');
 const { blockedHosts } = require('./lib/blocklist');
 const { ALL_SOURCES } = require('./lib/pipeline');
 const relay = require('./lib/relay');
+const proxy = require('./lib/proxy');
 
 const PORT = Number(process.env.PORT || 7000);
 
@@ -290,6 +291,7 @@ const server = http.createServer((req, res) => {
       sources: ALL_SOURCES.map((s) => s.key),
       blocked: blockedHosts(),
       relay: publicRelayStatus(url),
+      proxy: proxy.status(),
       rev: BUILD_REV || null,
       node: process.version,
       uptime: Math.round(process.uptime()),

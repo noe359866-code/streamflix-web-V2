@@ -291,6 +291,72 @@ ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb   # por defecto: 
 ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb      # sin DoramasYT
 ```
 
+## Proxies con IP residencial (proxy5 y similares)
+
+Si no quieres depender de tener tu PC encendido, el siguiente escalón es un
+**proxy de pago**. Ojo con el matiz: lo que resuelve el bloqueo de Cloudflare
+es la **IP residencial/móvil**, no el proxy en sí.
+
+| Tipo | ¿Sirve contra Cloudflare? | Coste | Notas |
+|---|---|---|---|
+| **Relay doméstico** (arriba) | sí, es tu IP | gratis | tu equipo encendido |
+| **Residencial / móvil de pago** | sí | por GB o por petición | siempre disponible |
+| **Datacenter** (proxy5 `fpr`, la mayoría de listas baratas) | casi nunca | muy barato | Cloudflare los tiene fichados |
+
+**Sobre proxy5** concretamente: es un **vendedor de IPs**, no un servicio de
+scraping. Su producto `fpr` son listas de IPs estáticas (datacenter, con
+usuario/contraseña o binding por IP) y el `ppr` es rotativo con sesiones
+pegajosas. Las listas estáticas baratas **no arreglan el desafío**: son el
+mismo tipo de ASN que BeamUp, así que Cloudflare las bloquea igual o antes.
+Lo interesante de ellos es el producto rotativo **si el pool es residencial** —
+confírmalo antes de pagar, porque si es datacenter rotativo estás comprando el
+mismo problema con otra IP.
+
+Ventaja real del proxy frente al relay: que **el vídeo no pasa por él**.
+Stremio abre el `.m3u8` desde tu dispositivo, así que por el proxy solo viajan
+HTML/JSON de scraping (decenas de KB por episodio): un plan por GB rinde
+muchísimo. También puedes combinar los dos: proxy de respaldo cuando el agente
+doméstico está apagado.
+
+### Configuración
+
+El addon entiende el formato clásico `host:puerto` con credenciales, hablando
+por HTTP `CONNECT` (sin dependencias nuevas):
+
+```bash
+# Lista estática (varios proxies = rotación + reintento automático)
+PROXY_LIST='1.2.3.4:8080:usuario:clave,5.6.7.8:8080:usuario:clave' npm start
+
+# O una API que devuelve la lista (proxy5 y la mayoría de paneles)
+PROXY_API_URL='https://api.proxy5.net/api/iplist/…'
+PROXY_API_KEY='Basic …'          # tal cual la genere el panel
+```
+
+Se aceptan también `usuario:clave@host:puerto`, `http://…` y respuestas JSON
+con `ip`/`host` + `port` + `username`/`password`. Cada petición sale por un
+proxy distinto (round-robin); si uno contesta 403/429/5xx o un desafío de
+Cloudflare, se aparca 2 minutos y se reintenta con otro. Si no queda ninguno,
+se cae a la IP del hosting (`PROXY_FALLBACK=0` para que falle en vez de caer).
+
+Orden de salida del addon: **relay doméstico → proxies → IP del hosting**.
+`PROXY_TEMPLATE` (proxies "por URL") sigue funcionando para servicios que
+reciben la URL como parámetro, pero no se mezcla con `PROXY_LIST`.
+
+### Comprobar
+
+`/health` incluye:
+
+```json
+"proxy": {
+  "configured": true, "servers": 12, "cooling": 1,
+  "stats": { "ok": 87, "failed": 3, "retries": 2, "challenges": 1, "lastError": "" }
+}
+```
+
+`challenges` es el número que importa: si sube, los proxies que compraste
+**están siendo desafiados** (típico de datacenter) y no vas a ganar nada
+insistiendo.
+
 ## Variables de entorno
 
 | Variable | Por defecto | Para qué |
@@ -301,6 +367,12 @@ ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb      # sin DoramasYT
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
 | `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasar la URL al proxy |
+| `PROXY_LIST` | vacío | proxies `host:puerto[:usuario:clave]` separados por comas |
+| `PROXY_API_URL` | vacío | endpoint que devuelve la lista de proxies |
+| `PROXY_API_KEY` | vacío | `Authorization` para esa API (`Basic …`) |
+| `PROXY_RETRIES` | `2` | reintentos con otro proxy si uno falla o es desafiado |
+| `PROXY_COOLDOWN_MS` | `120000` | cuarentena de un proxy que falló |
+| `PROXY_FALLBACK` | `1` | `0` = si todos los proxies fallan, no usar la IP del hosting |
 | `RELAY_TOKEN` | vacío | activa el relay doméstico (secreto ≥8 caracteres) |
 | `RELAY_FALLBACK` | `1` | `0` = si el agente no está, no usar la IP del hosting |
 | `RELAY_TIMEOUT_MS` | `15000` | espera máxima por trabajo antes de rendirse |
@@ -388,7 +460,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 139 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, relay)
+npm test    # 146 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, relay, proxies)
 ```
 
 Estructura:
@@ -409,6 +481,7 @@ stremio-kdramahls/
 │   ├── resolvers.js      # Filemoon, Vidhide, StreamWish, Lulu, Byse, genérico
 │   ├── http.js           # fetch con cookies, redirects manuales, proxy, relay, límites
 │   ├── relay.js          # cola + long-poll del agente doméstico (IP residencial)
+│   ├── proxy.js          # proxies host:puerto (CONNECT), rotación y reintento
 │   ├── cache.js          # caché TTL en memoria
 │   └── util.js           # URLs, filtro HLS, packer, concurrencia
 └── test/               # tests (node:test, sin red)
