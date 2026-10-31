@@ -287,6 +287,21 @@ function iframesOf(html, base) {
   return out;
 }
 
+/** Título aproximado a partir de la URL (`/pelicula-12/animales/` -> Animales). */
+function titleFromSlug(url) {
+  const parts = String(url || '').split('?')[0].split('#')[0]
+    .split('/').filter(Boolean);
+  const last = parts[parts.length - 1] || '';
+  const prev = parts[parts.length - 2] || '';
+  const raw = /^\d+$/.test(last) || last.length < 3 ? prev : last;
+  const words = decodeURIComponent(raw)
+    .replace(/-(?:\d{4}|\d{5,})$/g, '')
+    .replace(/^\d+-/, '')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+  return cleanTitle(words.replace(/(^|\s)(\p{L})/gu, (m, sp, ch) => sp + ch.toUpperCase()));
+}
+
 /** Fichas listadas en un buscador: ancla + imagen + texto. */
 function cardsFrom(html, base, pattern) {
   const out = [];
@@ -303,7 +318,7 @@ function cardsFrom(html, base, pattern) {
     const inner = m[2];
     const img = /<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i.exec(inner);
     const alt = /<img\b[^>]*\balt\s*=\s*["']([^"']*)["']/i.exec(inner);
-    const title = cleanTitle((alt && alt[1]) || stripTags(inner));
+    const title = cleanTitle((alt && alt[1]) || stripTags(inner)) || titleFromSlug(url);
     if (!title) continue;
     out.push({
       title,
@@ -1008,6 +1023,7 @@ module.exports = {
   // parsers y utilidades (tests)
   cleanTitle,
   cardsFrom,
+  titleFromSlug,
   iframesOf,
   formOf,
   rot13,
