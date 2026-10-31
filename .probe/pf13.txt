@@ -1,0 +1,25 @@
+apiPath (72): ['/ads/buy', '/ads/status', '/adult/buy', '/adult/check', '/adult/filters', '/adult/listing', '/adult/play/${j}', '/adult/related/${e}', '/adult/video/${n}', '/autocomplete', '/cast/${I}/${D}', '/collection/${C}/add-post', '/collection/${M}/listing', '/collection/add', '/collection/delete/${e}', '/collection/edit/${e==null?void 0:e._id}', '/collection/show', '/comments/${t.id}', '/comments/${t.id}/like', '/comments/${t.id}/reply', '/comments/add', '/comments/post', '/comments/sticky', '/complaint/', '/decorations/buy', '/decorations/listing', '/early-access/buy', '/early-access/check', '/early-access/listing', '/fpush/public-key', '/fpush/subscribe', '/fpush/unsubscribe', '/listing/', '/listing/${t}', '/listing/tax/${C}/${b}', '/listing/tax/${U}', '/listing/tax/${k}', '/listing/up', '/listing/user/${B}', '/live-tv/buy', '/live-tv/check', '/notifications/${e}/read', '/notifications/user/${e}', '/player', '/player/continue-watching', '/player/continue-watching/purge', '/player/soccer', '/profile/${p}/privacy', '/profile/${p}/privacy/update', '/rate', '/requests', '/requests/${ae}/like', '/search', '/single/', '/single/episodes/list', '/single/related', '/sliders', '/unrate', '/user/', '/user/${_}', '/user/${e==null?void 0:e.ID}/collections', '/user/${s.ID}/following/toggle', '/user/${t.ID}/following', '/user/show/${A}', '/wallet/info', '/wallet/referral/apply', '/wallet/referral/validate', '/wallet/rewards/daily-challenge', '/wallet/rewards/daily-tokens', '/wallet/rewards/welcome-bonus', '/wallet/withdrawal/address', '/wallet/withdrawal/create']
+  ~/single: ['/single/', '/single/episodes/list', '/single/related']
+  ~player: ['/player', '/player/continue-watching', '/player/continue-watching/purge', '/player/soccer']
+  ~movie: ['/filter-movies', '/wp-content/themes/lamovie/assets/build/', 'search/movie']
+  ~serie: ['/series', '/series/']
+  ~post: ['/comments/post']
+
+################# pruebas
+  /wp-json/wpf/v1/single/movie?slug=animales                     -> 404 {"code":"rest_no_route","message":"No se ha encontrado ninguna ruta que coincida con la URL y el m\u00e9todo de la solicitud.","data":{"status":404}}
+  /wp-json/wpf/v1/single/movie?_id=animales                      -> 404 {"code":"rest_no_route","message":"No se ha encontrado ninguna ruta que coincida con la URL y el m\u00e9todo de la solicitud.","data":{"status":404}}
+  /wp-json/wpf/v1/single/serie?_id=visionquest-2026              -> 404 {"code":"rest_no_route","message":"No se ha encontrado ninguna ruta que coincida con la URL y el m\u00e9todo de la solicitud.","data":{"status":404}}
+  /wp-json/wpf/v1/single/post?postId=1                           -> 404 {"code":"rest_no_route","message":"No se ha encontrado ninguna ruta que coincida con la URL y el m\u00e9todo de la solicitud.","data":{"status":404}}
+  /wp-api/v1/single/movie?slug=animales                          -> 404 {     "message": "The route v1/single/movie could not be found.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",     "file": "/home/lamovie/pu
+  /wp-api/v1/single/serie?_id=visionquest-2026                   -> 404 {     "message": "The route v1/single/serie could not be found.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",     "file": "/home/lamovie/pu
+  /wp-api/v1/search?q=animales                                   -> 200 {"error":false,"message":"","tcp":false,"time":"0.041s","data":{"posts":[{"_id":91024,"title":"Animales (2026)","overview":"Cuando secuestran a su hijo, un candidato a alcalde y su
+  /wp-api/v1/autocomplete?q=animales                             -> 200 {"error":false,"message":"empty","data":[]}
+  /wp-json/wpf/v1/autocomplete?q=animales                        -> 404 {"code":"rest_no_route","message":"No se ha encontrado ninguna ruta que coincida con la URL y el m\u00e9todo de la solicitud.","data":{"status":404}}
+  /wp-json/wpf/v1/single/episodes/list?_id=1&season=1&page=1&postsPerPage=5 -> 404 {"code":"rest_no_route","message":"No se ha encontrado ninguna ruta que coincida con la URL y el m\u00e9todo de la solicitud.","data":{"status":404}}
+  /wp-api/v1/single/episodes/list?_id=1&season=1&page=1&postsPerPage=5 -> 404 {"error":true,"message":"Invalid or unpublished post."}
+
+################# ficha y player
+ficha movie -> 200 (45253 chars)
+search -> 200 (45143 chars) links=[]
+  ids: []
+  og: ['https://lamovie.org/movies/animales-2026/']
