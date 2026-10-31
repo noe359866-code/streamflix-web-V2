@@ -15,15 +15,31 @@
      "1x2"
     ]
    },
-   "streams": [],
+   "streams": [
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/0vk7unmkIoe2Luc35tptng/cvo/cvam3f5i/x6nczh/tt/index-f2-v1.m3u8?v=",
+     "quality": "1080p",
+     "server": "CubeEmbed",
+     "audio": "Latino",
+     "subs": 1
+    },
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/0vk7unmkIoe2Luc35tptng/cvo/cvam3f5i/x6nczh/tt/index-f1-v1.m3u8?v=",
+     "quality": "720p",
+     "server": "CubeEmbed",
+     "audio": "Latino",
+     "subs": 1
+    }
+   ],
    "diag": {
     "page": "https://www.lacartoons.com/serie/capitulo/2864?t=1",
     "embeds": 1,
-    "hls": 0,
-    "reason": "el player CubeEmbed falló (CubeEmbed 400 {\"message\": \"Request is invalid\"})",
+    "hls": 2,
+    "reason": null,
     "cube": {
      "code": "dkwyp",
-     "error": "CubeEmbed 400 {\"message\": \"Request is invalid\"}"
+     "title": "001-Aparece un Mini Goku,Su Nombre es Gohan - [Team Drive VIP RETRO].mkv",
+     "hls": 1
     },
     "resolved": []
    }
@@ -43,15 +59,38 @@
      "1x2"
     ]
    },
-   "streams": [],
+   "streams": [
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/D7_ZAqf8tpueyJsL0BhWmQ/ojg/mehdgkpr/iscv6u/tt/index-f1-v1.m3u8?v=",
+     "quality": "1080p",
+     "server": "CubeEmbed",
+     "audio": "Latino",
+     "subs": 2
+    },
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/D7_ZAqf8tpueyJsL0BhWmQ/ojg/mehdgkpr/iscv6u/tt/index-f2-v1.m3u8?v=",
+     "quality": "720p",
+     "server": "CubeEmbed",
+     "audio": "Latino",
+     "subs": 2
+    },
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/6HRiGKuAJMH1noAWCaBlqA/ic/krn5uxud/iscv6u/tt/master.m3u8",
+     "quality": "Auto",
+     "server": "CubeEmbed",
+     "audio": "Latino",
+     "subs": 2
+    }
+   ],
    "diag": {
     "page": "https://www.lacartoons.com/serie/capitulo/2868?t=1",
     "embeds": 1,
-    "hls": 0,
-    "reason": "el player CubeEmbed falló (CubeEmbed 400 {\"message\": \"Request is invalid\"})",
+    "hls": 3,
+    "reason": null,
     "cube": {
      "code": "j6vdd",
-     "error": "CubeEmbed 400 {\"message\": \"Request is invalid\"}"
+     "title": "005-Goku muere ¡Sólo hay una oportunidad! - [Team Drive VIP RETRO].mkv",
+     "hls": 2
     },
     "resolved": []
    }
@@ -71,15 +110,31 @@
      "1x2"
     ]
    },
-   "streams": [],
+   "streams": [
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/qhMVD-uyAdA0vsWVzMzUAQ/cvo/cvam3f5i/s9ywbo/tt/index-f2-v1.m3u8?v=",
+     "quality": "1080p",
+     "server": "CubeEmbed",
+     "audio": "Latino",
+     "subs": 0
+    },
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/qhMVD-uyAdA0vsWVzMzUAQ/cvo/cvam3f5i/s9ywbo/tt/index-f1-v1.m3u8?v=",
+     "quality": "720p",
+     "server": "CubeEmbed",
+     "audio": "Latino",
+     "subs": 0
+    }
+   ],
    "diag": {
     "page": "https://www.lacartoons.com/serie/capitulo/318?t=1",
     "embeds": 1,
-    "hls": 0,
-    "reason": "el player CubeEmbed falló (CubeEmbed 400 {\"message\": \"Request is invalid\"})",
+    "hls": 2,
+    "reason": null,
     "cube": {
      "code": "fm8vz",
-     "error": "CubeEmbed 400 {\"message\": \"Request is invalid\"}"
+     "title": "S01E01-Dr. Le Quack Amnesia Specialist [1080p].mkv",
+     "hls": 1
     },
     "resolved": []
    }
@@ -99,15 +154,31 @@
      "1x2"
     ]
    },
-   "streams": [],
+   "streams": [
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/lb8TEQxesKojG_0gh1B-og/ojg/v1fea9n8/onixkb/tt/index-f2-v1.m3u8?v=",
+     "quality": "1080p",
+     "server": "CubeEmbed",
+     "audio": "Latino",
+     "subs": 0
+    },
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/lb8TEQxesKojG_0gh1B-og/ojg/v1fea9n8/onixkb/tt/index-f1-v1.m3u8?v=",
+     "quality": "720p",
+     "server": "CubeEmbed",
+     "audio": "Latino",
+     "subs": 0
+    }
+   ],
    "diag": {
     "page": "https://www.lacartoons.com/serie/capitulo/320?t=1",
     "embeds": 1,
-    "hls": 0,
-    "reason": "el player CubeEmbed falló (CubeEmbed 400 {\"message\": \"Request is invalid\"})",
+    "hls": 2,
+    "reason": null,
     "cube": {
      "code": "3d1ro",
-     "error": "CubeEmbed 400 {\"message\": \"Request is invalid\"}"
+     "title": "S01E03-Freaky Fred [1080p].mkv",
+     "hls": 1
     },
     "resolved": []
    }
@@ -133,7 +204,7 @@
    },
    "streams": [
     {
-     "url": "https://vd589.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793560299334&srcIp=172.208.93.181&pr=10&srcAg=CH",
+     "url": "https://vd677.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793560535762&srcIp=20.55.213.194&pr=10&srcAg=CHR",
      "quality": "480p",
      "server": "Okru",
      "audio": "Latino",
@@ -173,7 +244,7 @@
    },
    "streams": [
     {
-     "url": "https://callistanise.com/stream/w_gR9uRXX6v-UE75XJonpg/hjkrhuihghfvu/1793517104/19208453/master.m3u8",
+     "url": "https://callistanise.com/stream/LwEAHYm4blFvqshPcSc55A/hjkrhuihghfvu/1793517341/19208453/master.m3u8",
      "quality": "1080p",
      "server": "Vidhide",
      "audio": "Latino",
@@ -208,16 +279,32 @@
    ],
    "streams": [
     {
-     "url": "https://callistanise.com/stream/KD_0gICTTpPkzFZKk65q_g/hjkrhuihghfvu/1793517107/40825657/m",
+     "url": "https://cubeembed.rpmvid.com/hls/0vk7unmkIoe2Luc35tptng/cvo/cvam3f5i/x6nczh/tt/index-f2-v1",
+     "quality": "1080p",
+     "source": "LACartoons",
+     "server": "CubeEmbed",
+     "match": "Dragon Ball Z",
+     "se": "1x1"
+    },
+    {
+     "url": "https://callistanise.com/stream/swpT54_MMBs6D9Q8txRpAQ/hjkrhuihghfvu/1793517345/40825657/m",
      "quality": "1080p",
      "source": "Danimados",
      "server": "Vidhide",
      "match": "Dragon Ball Z",
      "se": "1x1"
+    },
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/0vk7unmkIoe2Luc35tptng/cvo/cvam3f5i/x6nczh/tt/index-f1-v1",
+     "quality": "720p",
+     "source": "LACartoons",
+     "server": "CubeEmbed",
+     "match": "Dragon Ball Z",
+     "se": "1x1"
     }
    ],
    "sources": [
-    "ct-lc:0",
+    "ct-lc:2",
     "ct-dm:1"
    ]
   },
@@ -233,16 +320,32 @@
    ],
    "streams": [
     {
-     "url": "https://callistanise.com/stream/IX2B_qFqgNoBeYAOWQHZbw/hjkrhuihghfvu/1793517110/40825674/m",
+     "url": "https://cubeembed.rpmvid.com/hls/eX6IePvcD59FSjW_40mRcA/ojg/9dr5kb6i/s95z6l/tt/index-f2-v1",
+     "quality": "1080p",
+     "source": "LACartoons",
+     "server": "CubeEmbed",
+     "match": "Dragon Ball Z",
+     "se": "1x2"
+    },
+    {
+     "url": "https://callistanise.com/stream/LpqteVG7PN_dpdyhUiGmBg/hjkrhuihghfvu/1793517348/40825674/m",
      "quality": "1080p",
      "source": "Danimados",
      "server": "Vidhide",
      "match": "Dragon Ball Z",
      "se": "1x2"
+    },
+    {
+     "url": "https://cubeembed.rpmvid.com/hls/eX6IePvcD59FSjW_40mRcA/ojg/9dr5kb6i/s95z6l/tt/index-f1-v1",
+     "quality": "720p",
+     "source": "LACartoons",
+     "server": "CubeEmbed",
+     "match": "Dragon Ball Z",
+     "se": "1x2"
     }
    ],
    "sources": [
-    "ct-lc:0",
+    "ct-lc:2",
     "ct-dm:1"
    ]
   },
