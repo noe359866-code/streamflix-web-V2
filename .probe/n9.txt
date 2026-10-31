@@ -1,0 +1,37 @@
+
+========================================================================
+## animeyt ficha
+[[http] animeyt.cc: vía reader (r.jina.ai) tras HTTP 403 en https://animeyt.cc/tv/naruto/]
+  ficha 200  via r.jina.ai len 56007
+   Cuenta -> https://animeyt.cc/wp-login.php?redirect_to=https%3A%2F%2Fanimeyt.cc%2Ftv%2Fnaruto%2F
+
+   eps data: -
+   capitulos ctx: -
+   ver ctx: -
+
+  rutas alternativas:
+   https://animeyt.cc/ver/naruto-1x1/ -> 200 len=56035 (404?)
+   https://animeyt.cc/tv/naruto/1x1/ -> 200 len=56033 (404?)
+   https://animeyt.cc/tv/naruto-1x1/ -> 200 len=56029 (404?)
+
+  wp/v2/types 200 <html><head><meta name="color-scheme" content="light dark"></head><body><pre style="word-wrap: break-word; white-space: pre-wrap;">{"post":{"description":"","hierarchical":false,"has_archive":false,"name":"Entradas","slug":"post","icon":"dashicons-admin-post","taxonomies":["category","post_tag"],"rest_base":"posts","rest_namespace":"wp\/v2","template":[],"template_lock":false,"yoast_head":"<!-- This site is optimized with the Yoast SEO Premium plugin v28.7 (Yoast SEO v28.7) - https:\/\/yoast.com\/product\/yoast-seo-premium-wordpress\/ -->\n<title>AnimeYT - Ver Anime Online Sub Espa\u00f1ol Full HD y 4K<\/title>\n<meta name=\"description\" content=\"\u00danete a la comunidad de AnimeYT y disfruta del anime online gratis. Disfruta con tus amigos del contenido m\u00e1s popular de la animaci\u
+
+========================================================================
+## utelevision embeds anidados
+
+  https://www.2embed.cc/embed/tt0113243 -> 200 len=8760
+   iframes: <iframe src="https://www.2embed.cc/embed/tt0113243" width="100%" height="100%" frameborder="0" scrolling="no" allowfullscreen="true"> | <iframe id="iframesrc" src="about:blank" data-src="https://vidsrc.buzz/embed/movie/10428" width="100%" height="100%" scrolling="no" frameborder="0" allowFullScreen="true" webkitallowfullscreen="true" mozallowfullscreen="
+   hosts: https://www.2embed.skin | https://image.tmdb.org | https://adplox.com | https://vidsrc.buzz | https://videm.xyz | https://streamsrcs.2embed.cc | https://www.2embed.cc | https://tagivi.com | https://whos.amung.us
+   datos: src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.3/jquery.min.js" | src='https://cdn.jsdelivr.net/npm/disable-devtool@latest' | src="/images/share-button.svg" | src="https://www.2embed.cc/embed/tt0113243" | src="/images/play4.png"
+
+  https://embed.smashystream.com/playere.php?imdb=tt0113243 -> 200 len=3913
+   iframes: -
+   hosts: 
+   datos: src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1" | src="/assets/index-u0NEgjkL.js" | src="/registerSW.js" | src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+
+  https://vidsrc.me/embed/tt0113243/ -> 200 len=58376
+   iframes: <iframe id="player_iframe" data-api="/vs_src.php?type=movie&amp;id=tt0113243" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen scrolling="no" referrerpolicy="origin">
+   hosts: https://github.com
+   datos: src="/assets/sbx.js?v=1786671805" | source:'https://github.com/zloirock/core-js' | src='about:blank' | src="/assets/rings.svg?v=1782321480" | src = '/assets/rings.svg?v=1782321480'
+
+DONE
