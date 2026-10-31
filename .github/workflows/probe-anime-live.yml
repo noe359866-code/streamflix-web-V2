@@ -1,0 +1,34 @@
+name: Probe Anime Live (temporal)
+
+on:
+  push:
+    branches:
+      - arena/3a4f0c3c-streamflix-web-v2
+    paths:
+      - '.github/workflows/probe-anime-live.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: arena/3a4f0c3c-streamflix-web-v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Probe
+        run: |
+          set +e
+          node .probe/live.js .probe/anime-live.json
+          git config user.name 'probe-bot'
+          git config user.email 'probe@example.com'
+          git add .probe/anime-live.json
+          git commit -m 'chore(probe): anime live [skip ci]' || true
+          git push origin HEAD:arena/3a4f0c3c-streamflix-web-v2 || true
