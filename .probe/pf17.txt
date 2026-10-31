@@ -1,0 +1,40 @@
+== cinehdplus: cuarto salto ==
+ tabs: 11
+ go_ddh page: https://api.cinehdplus.org/ir/go_ddh.php?h=VTJGc2RHVmtYMSsraHY5eWluZ1dQM2x0Ymxjd2FJbnFFTS9WVjEydTlaWU9TajNWTVRjWGRMOFhlR
+ go_ddh -> 200 len 7709 form redir_ddh.php
+ redir_ddh -> 200 loc  len 1935
+  BODY:             <!DOCTYPE html>             <html lang="en">                 <body>                 <script type="text/javascript">                     function ejecutar(){                         document.getElementById("GVid0").submit();                     }                     document.addEventListener('DOMContentLoaded', function() {                         ejecutar()                     });     		    </script>                 <form action="https://fotise.com" id="GVid0" method="POST">                     <input type="hidden" id="vid" name="vid" value="dWdnY2Y6Ly9pYnIuZmsvci9icnFsMW0yd3Eybm8=" />                     <input type="hidden" id="hash" name="hash" value="318db88f601c97e866e57a524777fdcd" />                 </form>                                 <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a53579e85a68c566',t:'MTc5MzQ3OTI0MQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a53579e85a68c566',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>             </html>         
+  iframes: []
+  field: vid = dWdnY2Y6Ly9pYnIuZmsvci9icnFsMW0yd3Eybm8=
+  field: hash = 318db88f601c97e866e57a524777fdcd
+
+== lamovie ficha ==
+ /peliculas/animales-2026     -> 200 len=44886
+   iframes: []
+    data-src https://cvt-s2.agl003.com/o/s/114ceb8fd4b175d08f041c62576b2f82.js
+    data-key 13f66f3b-27de-46da-8e3a-432dd5146afe
+   ctx: .siteConfig.shortName = 'LaMovie'; 		if(! window.siteConfig?.player){     		window.siteConfig.player = {}    		} 		window.siteConfig.player.prior = ["vimeos", "goodstream", "voe",]; 		window.siteConfig.player.lamovie = true; 		window.siteConfig.player.showPlayerName = false; 		window.siteConfig.defaultAvatar = 'https://lamovie.org/assets/user.svg';
+   ctx: g.shortName = 'LaMovie'; 		if(! window.siteConfig?.player){     		window.siteConfig.player = {}    		} 		window.siteConfig.player.prior = ["vimeos", "goodstream", "voe",]; 		window.siteConfig.player.lamovie = true; 		window.siteConfig.player.showPlayerName = false; 		window.siteConfig.defaultAvatar = 'https://lamovie.org/assets/user.svg';         w
+   ids: []
+ /series/visionquest-2026     -> 200 len=45193
+   iframes: []
+    data-src https://cvt-s2.agl003.com/o/s/114ceb8fd4b175d08f041c62576b2f82.js
+    data-key 13f66f3b-27de-46da-8e3a-432dd5146afe
+   ctx: .siteConfig.shortName = 'LaMovie'; 		if(! window.siteConfig?.player){     		window.siteConfig.player = {}    		} 		window.siteConfig.player.prior = ["vimeos", "goodstream", "voe",]; 		window.siteConfig.player.lamovie = true; 		window.siteConfig.player.showPlayerName = false; 		window.siteConfig.defaultAvatar = 'https://lamovie.org/assets/user.svg';
+   ctx: g.shortName = 'LaMovie'; 		if(! window.siteConfig?.player){     		window.siteConfig.player = {}    		} 		window.siteConfig.player.prior = ["vimeos", "goodstream", "voe",]; 		window.siteConfig.player.lamovie = true; 		window.siteConfig.player.showPlayerName = false; 		window.siteConfig.defaultAvatar = 'https://lamovie.org/assets/user.svg';         w
+   ids: []
+
+== byse (pelisforte) ==
+ page -> 200 len 1605 <!doctype html> <html lang="en">   <head>     <meta charset="utf-8" />     <link rel="icon" type="image/svg+xml" href="/assets/images/logo.svg" />     <meta name="viewport" content="width=device-width, initial-scale=1" />     <title>Byse Frontend</title>     <script>       (function () {         try {           var path = '';           if (typeof window !== 'undefined' && window.location && typeof window.location.pathname === 'string') {             path = window.location.pathname;           }           if (path.indexOf('/e/') !== 0) {             return;           }           var root = document.documentElement;           if (root && root.classList && !root.classList.contains('video-embed-m
+ /api/videos/tse927kxyjui/                     -> 200 {"id":56788914,"code":"tse927kxyjui","title":"AFSDUM-18LA 2","description":"","duration_seconds":8559,"views":353,"downloads":0,"created_at":"2026-05-27T19:16:55Z","owner_id":110497,"owner_login":"erickson1988","poster_url":"https://img-place.com/tse927kxyjui.jpg","allowed_countries":"All","banned_c
+ /api/videos/tse927kxyjui/embed/details        -> 200 {"id":56788914,"code":"tse927kxyjui","title":"AFSDUM-18LA 2","poster_url":"https://img-place.com/tse927kxyjui.jpg","description":"","created_at":"2026-05-27T19:16:55Z","owner_private":false,"embed_frame_url":"https://n1mwq.org/va1/tse927kxyjui","cache_status":"hit"} 
+
+== pelisjuanita serie ==
+ content -> 200 len 41779
+  claves: ['cast', 'comments', 'crew', 'episode_loader', 'episode_seasons', 'episodes', 'features', 'item', 'overview', 'related']
+  item claves: ['backdrop_path', 'cast_included', 'cast_url', 'catalog_item_id', 'certification', 'countries', 'external_ids', 'featured', 'first_air_date', 'gallery', 'genres', 'imdb_id', 'keywords', 'kind', 'last_air_date', 'likes_count', 'logo_path', 'networks', 'number_of_episodes', 'number_of_seasons', 'original_language', 'original_title', 'overview', 'player_url']
+  player_url: 
+  catalog_item_id: 5616 seasons: 1
+ episodes -> 200 {"cursor":"s1:p1","episodes":[{"air_date":"2021-01-15","episode":1,"episode_type":"standard","overview":"La pareja de superhéroes intenta ocultar sus poderes en una cena con el jefe de Visión y su esposa.","playable":true,"player_url":"https://videoapp.mov/e/tv/85271/1/1","runtime":31,"season":1,"still_path":"/cbe8l0Hnbvu07ePgoOopyWYrcdL.jpg","title":"Filmada con público en vivo","url":"/serie/wandavision-2021/temporada-1/episodio-1","vote_average":7.179,"vote_count":201},{"air_date":"2021-01-15
+
+DONE
