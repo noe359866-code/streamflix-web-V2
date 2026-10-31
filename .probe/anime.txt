@@ -1,0 +1,233 @@
+=== LAT_search ===
+code=403 final=https://latanime.org/buscar?q=naruto size=5669
+head: <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><meta http-equiv="X-UA-Compatible" content
+=== LAT_detail ===
+code=404 final=https://latanime.org/anime/naruto size=14284
+head: <!DOCTYPE html><html lang="es"><head>    <meta charset="UTF-8">    <meta http-equiv="X-UA-Compatible" content="IE=edge">    <meta name="viewport" content="width=device-width,
+=== LAT_ep ===
+code=404 final=https://latanime.org/ver/naruto-episodio-1 size=14302
+head: <!DOCTYPE html><html lang="es"><head>    <meta charset="UTF-8">    <meta http-equiv="X-UA-Compatible" content="IE=edge">    <meta name="viewport" content="width=device-width,
+=== AJ_search ===
+code=200 final=https://animejara.com/catalogo/?q=naruto size=254653
+head: <!DOCTYPE html><html lang="es"><head>    <meta charset="UTF-8">    <meta name="viewport" content="width=device-width, initial-scale=1.0">    <title>AnimeJara</title>   
+=== AJ_detail ===
+code=200 final=https://animejara.com/anime/naruto size=314268
+head: <!DOCTYPE html><html lang="es"><head>    <meta charset="UTF-8">    <meta name="viewport" content="width=device-width, initial-scale=1.0">    <title>Naruto | AnimeJara</ti
+=== AJ_ep ===
+code=404 final=https://animejara.com/episode/naruto-1x1 size=255806
+head: <!DOCTYPE html><html lang="es"><head>    <meta charset="UTF-8">    <meta name="viewport" content="width=device-width, initial-scale=1.0">    <title>Naruto 1&#215;1 | Anim
+=== IA_search ===
+code=200 final=https://infinityanime.net/directorio/?s_keyword=black%20clover size=100239
+head: <!DOCTYPE html><html lang="es"><head>	<meta charset="UTF-8">	<meta name="viewport" content="width=device-width, initial-scale=1">	<title>Directorio &#8211; Infinity Anime</tit
+=== IA_detail ===
+code=200 final=https://infinityanime.net/black-clover-2nd-season/ size=98560
+head: <!DOCTYPE html><html lang="es"><head>	<meta charset="UTF-8">	<meta name="viewport" content="width=device-width, initial-scale=1">	<title>Black Clover 2nd Season Ver anime onli
+=== IA_ep ===
+code=200 final=https://infinityanime.net/black-clover-2nd-season/episodio-1/ size=98918
+head: <!DOCTYPE html><html lang="es"><head>	<meta charset="UTF-8">	<meta name="viewport" content="width=device-width, initial-scale=1">	<title>Black Clover 2nd Season Episodio 1: Co
+
+########## AJ_detail.html (314268 bytes) ##########
+  TEMPORADAS_DATA          5
+  episodio-                8
+  animejara.com/wp-json    3
+  api-web                  259
+  application/ld+json      1
+  servers                  1
+  --- anchors /anime|/ver|/serie ---
+href="https://animejara.com/anime/naruto"
+href="https://animejara.com/anime/naruto/feed"
+href="https://animejara.com/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fanimejara.com%2Fanime%2Fnaruto"
+href="https://animejara.com/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fanimejara.com%2Fanime%2Fnaruto&#038;format=xml"
+href="https://animejara.com/wp-json/"
+href="https://animejara.com/xmlrpc.php?rsd"
+href="https://animejara.com/wp-content/uploads/2026/07/icono_2026-150x150.png"
+href="https://animejara.com/wp-content/uploads/2026/07/icono_2026-300x300.png"
+  --- iframes ---
+  --- data-player buttons ---
+  --- script vars ---
+var animejara_ajax = {"ajax_url":"https://animejara.com/wp-admin/admin-ajax.php","nonce":"828b450d5b"};
+const AJ_CONFIG = {
+let allMessages = []; 
+const users = [...new Set(allMessages.map(m => m.user_name))];
+var t={supportTests:e,timestamp:(new Date).valueOf()};sessionStorage.setItem(s,JSON.stringify(t))}catch(e){}}function c(e,t,n){e.clearRect(0,0,e.canvas.width,e.canvas.
+const STATUS_COLORS = {
+  --- player/server blocks ---
+
+########## AJ_ep.html (255806 bytes) ##########
+  iframe                   8
+  const enlaces            1
+  episodio-                19
+  animejara.com/wp-json    1
+  api-web                  31
+  application/ld+json      1
+  servers                  1
+  player                   13
+  --- anchors /anime|/ver|/serie ---
+href="https://animejara.com/episode/naruto-1x1"
+href="https://animejara.com/wp-json/"
+href="https://animejara.com/xmlrpc.php?rsd"
+href="https://animejara.com/wp-content/uploads/2026/07/icono_2026-150x150.png"
+href="https://animejara.com/wp-content/uploads/2026/07/icono_2026-300x300.png"
+href="https://animejara.com/wp-content/uploads/2026/07/icono_2026-300x300.png"
+href="https://animejara.com/login"
+href="https://animejara.com/emision"
+  --- iframes ---
+<iframe id="iframe-video" src="https://multiplayer.streamhj.top/player/multiplayer/embed1.php?idanime=2087&#038;idcapitulo=1" frameborder="0" allowfullscreen
+  --- data-player buttons ---
+  --- script vars ---
+var animejara_ajax = {"ajax_url":"https://animejara.com/wp-admin/admin-ajax.php","nonce":"828b450d5b"};
+const enlaces = ["https:\/\/multiplayer.streamhj.top\/player\/multiplayer\/embed1.php?idanime=2087&idcapitulo=1","https:\/\/multiplayer.streamhj.top\/player\/multiplayer\/embed1
+const AJ_CONFIG = {
+let allMessages = []; 
+const users = [...new Set(allMessages.map(m => m.user_name))];
+var t={supportTests:e,timestamp:(new Date).valueOf()};sessionStorage.setItem(s,JSON.stringify(t))}catch(e){}}function c(e,t,n){e.clearRect(0,0,e.canvas.width,e.canvas.
+  --- player/server blocks ---
+
+########## AJ_search.html (254653 bytes) ##########
+  animejara.com/wp-json    1
+  api-web                  38
+  application/ld+json      1
+  servers                  1
+  --- anchors /anime|/ver|/serie ---
+href="https://animejara.com/"
+href="https://animejara.com/wp-json/"
+href="https://animejara.com/xmlrpc.php?rsd"
+href="https://animejara.com/wp-content/uploads/2026/07/icono_2026-150x150.png"
+href="https://animejara.com/wp-content/uploads/2026/07/icono_2026-300x300.png"
+href="https://animejara.com/wp-content/uploads/2026/07/icono_2026-300x300.png"
+href="https://animejara.com/login"
+href="https://animejara.com/emision"
+  --- iframes ---
+  --- data-player buttons ---
+  --- script vars ---
+var animejara_ajax = {"ajax_url":"https://animejara.com/wp-admin/admin-ajax.php","nonce":"7eed7645c2"};
+const AJ_CONFIG = {
+let allMessages = []; 
+const users = [...new Set(allMessages.map(m => m.user_name))];
+var t={supportTests:e,timestamp:(new Date).valueOf()};sessionStorage.setItem(s,JSON.stringify(t))}catch(e){}}function c(e,t,n){e.clearRect(0,0,e.canvas.width,e.canvas.
+  --- player/server blocks ---
+
+########## IA_detail.html (98560 bytes) ##########
+  iframe                   4
+  data-url                 2
+  episodio-                6
+  application/ld+json      1
+  servers                  7
+  player                   6
+  --- anchors /anime|/ver|/serie ---
+href="https://infinityanime.net/feed/"
+href="https://infinityanime.net/comments/feed/"
+href="https://infinityanime.net/wp-content/uploads/2026/09/bx195604-8xUI10lVVhPY.webp"
+href="https://infinityanime.net/black-clover-2nd-season/feed/"
+href="https://infinityanime.net/wp-content/themes/FlexStream/assets/frontend.css?ver=0.10.12"
+href="https://infinityanime.net/xmlrpc.php?rsd"
+href="https://infinityanime.net/black-clover-2nd-season/"
+href="https://infinityanime.net/wp-content/uploads/2026/07/cropped-InfinityAnime.net_-1-150x150.webp"
+  --- iframes ---
+<iframe src="https://www.youtube-nocookie.com/embed/4MYo8FfiXMA" title="Tráiler" loading="lazy" allowfullscreen
+  --- data-player buttons ---
+  --- script vars ---
+var FlexStreamFront = {"ajaxurl":"https://infinityanime.net/wp-admin/admin-ajax.php","voteNonce":"f36d22dd11","reportNonce":"c9524b7c04","authNonce":"8235d87284","accountNonce":"2a31d
+  --- player/server blocks ---
+
+########## IA_ep.html (98918 bytes) ##########
+  iframe                   4
+  data-src                 1
+  data-url                 3
+  episodio-                21
+  application/ld+json      1
+  servers                  11
+  player                   14
+  --- anchors /anime|/ver|/serie ---
+href="https://infinityanime.net/feed/"
+href="https://infinityanime.net/comments/feed/"
+href="https://infinityanime.net/wp-content/uploads/2026/09/bx195604-8xUI10lVVhPY-300x450.webp"
+href="https://infinityanime.net/black-clover-2nd-season/episodio-1/feed/"
+href="https://infinityanime.net/wp-content/themes/FlexStream/assets/frontend.css?ver=0.10.12"
+href="https://infinityanime.net/xmlrpc.php?rsd"
+href="https://infinityanime.net/black-clover-2nd-season/episodio-1/"
+href="https://infinityanime.net/wp-content/uploads/2026/07/cropped-InfinityAnime.net_-1-150x150.webp"
+  --- iframes ---
+<iframe id="fs-player-frame" data-src="https://byseraguci.com/e/iwyc8pami63f" allowfullscreen loading="lazy"
+  --- data-player buttons ---
+  --- script vars ---
+var FlexStreamFront = {"ajaxurl":"https://infinityanime.net/wp-admin/admin-ajax.php","voteNonce":"f36d22dd11","reportNonce":"c9524b7c04","authNonce":"8235d87284","accountNonce":"2a31d
+  --- player/server blocks ---
+
+########## IA_search.html (100239 bytes) ##########
+  iframe                   2
+  data-url                 4
+  episodio-                4
+  servers                  7
+  player                   6
+  --- anchors /anime|/ver|/serie ---
+href="https://infinityanime.net/feed/"
+href="https://infinityanime.net/comments/feed/"
+href="https://infinityanime.net/wp-content/themes/FlexStream/assets/frontend.css?ver=0.10.12"
+href="https://infinityanime.net/xmlrpc.php?rsd"
+href="https://infinityanime.net/directorio/"
+href="https://infinityanime.net/wp-content/uploads/2026/07/cropped-InfinityAnime.net_-1-150x150.webp"
+href="https://infinityanime.net/wp-content/uploads/2026/07/cropped-InfinityAnime.net_-1-300x300.webp"
+href="https://infinityanime.net/wp-content/uploads/2026/07/cropped-InfinityAnime.net_-1-300x300.webp"
+  --- iframes ---
+  --- data-player buttons ---
+  --- script vars ---
+var FlexStreamFront = {"ajaxurl":"https://infinityanime.net/wp-admin/admin-ajax.php","voteNonce":"f36d22dd11","reportNonce":"c9524b7c04","authNonce":"8235d87284","accountNonce":"2a31d
+  --- player/server blocks ---
+
+########## LAT_detail.html (14284 bytes) ##########
+  --- anchors /anime|/ver|/serie ---
+href="https://latanime.org/favicon.ico"
+href="https://latanime.org/anime/naruto"
+href="https://latanime.org/css/style.css?v=3.2"
+href="https://latanime.org/css/owl.carousel.min.css"
+href="https://latanime.org"
+href="https://latanime.org"
+href="https://latanime.org/animes"
+href="https://latanime.org/emision"
+  --- iframes ---
+  --- data-player buttons ---
+  --- script vars ---
+  --- player/server blocks ---
+
+########## LAT_ep.html (14302 bytes) ##########
+  episodio-                2
+  --- anchors /anime|/ver|/serie ---
+href="https://latanime.org/favicon.ico"
+href="https://latanime.org/ver/naruto-episodio-1"
+href="https://latanime.org/css/style.css?v=3.2"
+href="https://latanime.org/css/owl.carousel.min.css"
+href="https://latanime.org"
+href="https://latanime.org"
+href="https://latanime.org/animes"
+href="https://latanime.org/emision"
+  --- iframes ---
+  --- data-player buttons ---
+  --- script vars ---
+  --- player/server blocks ---
+
+########## LAT_search.html (5669 bytes) ##########
+  --- anchors /anime|/ver|/serie ---
+  --- iframes ---
+  --- data-player buttons ---
+  --- script vars ---
+  --- player/server blocks ---
+
+=== wp-json latanime ===
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Página no encontrada</title>
+	<meta name="csrf-token" content="">   
+	<meta property="og:site_name" content="Latanime" />
+	<meta property="og:url" content="https://latanime.org/wp-json" />
+	<m
+=== wp-json animejara ===
+{"name":"AnimeJara","description":"AnimeJara es el buscador y directorio de anime m\u00e1s completo en espa\u00f1ol. Encuentra informaci\u00f3n t\u00e9cnica, sinopsis y fechas de estreno de tus series favoritas. Explora nuestro cat\u00e1logo indexado de cl\u00e1sicos y novedades de temporada. \u00a1Todo el mundo de Anime Jara en un solo lugar!. henaojara","url":"https:\/\/animejara.com","home":"https:\/\/animejara.com","gmt_offset":-5,"timezone_string":"America\/Bogota","page_for_posts":0,"page_on_front":0,"show_on_front":"posts","namespaces":["oembed\/1.0","yoast\/v1","wp-super-cache\/v1","wp-mail-smtp\/setup-wizard\/v1","google-site-kit\/v1","wp\/v2","wp-site-health\/v1","wp-block-editor\/
+=== wp-json infinityanime ===
+{"name":"Infinity Anime","description":"","url":"https:\/\/infinityanime.net","home":"https:\/\/infinityanime.net","gmt_offset":"0","timezone_string":"","page_for_posts":0,"page_on_front":0,"show_on_front":"posts","namespaces":["oembed\/1.0","asrc\/v1","burst\/v1","wp-mail-smtp\/setup-wizard\/v1","wp\/v2","wp-site-health\/v1","wp-block-editor\/v1","wp-abilities\/v1"],"authentication":{"application-passwords":{"endpoints":{"authorization":"https:\/\/infinityanime.net\/wp-admin\/authorize-application.php"}}},"routes":{"\/":{"namespace":"","methods":["GET"],"endpoints":[{"methods":["GET"],"args":{"context":{"default":"view","required":false}}}],"_links":{"self":[{"href":"https:\/\/infinityanime
+=== done ===
