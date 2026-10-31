@@ -29,7 +29,7 @@ jobs:
           node .probe/live.js .probe/anime-live5.json
           git config user.name 'probe-bot'
           git config user.email 'probe@example.com'
-          git add .probe/anime-live.json
+          git add .probe/*.json
           git commit -m 'chore(probe): anime live5 [skip ci]' || true
           git push origin HEAD:arena/3a4f0c3c-streamflix-web-v2 || true
 
