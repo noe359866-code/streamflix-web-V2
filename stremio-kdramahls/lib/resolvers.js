@@ -198,6 +198,38 @@ function wrapperRedirect(html, base) {
   return null;
 }
 
+/**
+ * Wrappers que esconden la URL real en el path.
+ *
+ * `embedshortener.co/e/<jwt>` lleva un payload { link: base64(url), server }
+ * (lo usan DoramasFlix y otros): decodificarlo evita depender de que el
+ * wrapper haga el salto por JavaScript.
+ */
+function unwrapBase64Embed(url) {
+  const s = String(url || '');
+  const m = /^https?:\/\/[^/]+\/e\/([A-Za-z0-9_\-.=]+)/i.exec(s);
+  if (!m) return null;
+  const token = m[1];
+  // 1) JWT (header.payload.signature) -> payload.link
+  const parts = token.split('.');
+  const candidates = [];
+  if (parts.length >= 2) candidates.push(parts[1]);
+  candidates.push(token);
+  for (const part of candidates) {
+    try {
+      const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+      const json = Buffer.from(b64, 'base64').toString('utf8');
+      if (!json || json[0] !== '{') continue;
+      const data = JSON.parse(json);
+      const inner = data && typeof data.link === 'string' ? data.link : '';
+      if (!inner) continue;
+      const decoded = Buffer.from(inner, 'base64').toString('utf8');
+      if (/^https?:\/\//i.test(decoded)) return decoded;
+    } catch (_) {}
+  }
+  return null;
+}
+
 /** Página de error ("File Not Found"...) para abortar rápido. Conservador. */
 function isDeadPage(html) {
   const s = String(html || '');
@@ -831,6 +863,17 @@ async function resolveEmbed(embedUrl, opts = {}) {
     const host = hostOf(url);
     const kind = classify(host);
     if (trace) { trace.host = host; trace.kind = kind; }
+
+    // Wrapper con la URL real dentro del path (embedshortener y similares)
+    const inner = unwrapBase64Embed(url);
+    if (inner && depth > 0) {
+      if (trace) trace.unwrapped = inner;
+      const deep = await resolveEmbed(inner, {
+        referer, depth: depth - 1, serverHint, trace,
+      });
+      if (deep) return deep;
+    }
+
     if (kind === 'skip') {
       if (trace) trace.reason = 'host descartado';
       return null;
@@ -976,6 +1019,7 @@ module.exports = {
   collectFromMediaTags,
   scanTexts,
   wrapperRedirect,
+  unwrapBase64Embed,
   isDeadPage,
   parseJwTracks,
   parsePlayerSources,
