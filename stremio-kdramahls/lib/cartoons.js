@@ -335,10 +335,9 @@ function cbCode(url) {
 }
 
 function cbHeaders() {
-  const headers = {};
-  const ua = String(process.env.CARTOONS_UA || '').trim();
-  if (ua) headers['User-Agent'] = ua;
-  return headers;
+  // La API rechaza (400 "Request is invalid") las peticiones sin UA de navegador.
+  const ua = String(process.env.CARTOONS_UA || '').trim() || DESKTOP_UA;
+  return { 'User-Agent': ua, 'Accept-Language': 'es-ES,es;q=0.9' };
 }
 
 /** Hex cifrado -> JSON. Lanza si la respuesta no es del player. */
