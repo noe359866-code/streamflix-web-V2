@@ -453,7 +453,8 @@ async function cbStreams(site, code, pageUrl, want, diag, opts = {}) {
     return out;
   }
   diag.cube = { code, title: info.title || '', hls: info.paths.length };
-  for (const p of info.paths.slice(0, 2)) {
+  // Basta con la primera ruta: las demás son el mismo vídeo por otra CDN.
+  for (const p of info.paths.slice(0, 1)) {
     const master = absoluteUrl(p.path, `${CB_BASE}/`);
     if (!master || !isHlsUrl(master)) continue;
     let variants = [];

@@ -182,10 +182,15 @@ la que sale, así que en Stremio se distingue el origen.
 - **LACartoons** ✅ Rails. Buscador `/?Titulo=<texto>` (y categorías
   `/?Categoria_id=<n>`), ficha `/serie/<id>` con **varias temporadas**
   (`Temporada 1…N`) y capítulos `/serie/capitulo/<n>?t=<temporada>`. Cada
-  capítulo monta su reproductor en un `<iframe>` casi siempre de **ok.ru**
-  (se descartan los iframes de publicidad), así que el resolvedor común lo
-  convierte a `.m3u8`. El listado es clásico (Nickelodeon, Cartoon Network,
-  Fox Kids, Hanna Barbera, Disney, Warner, Marvel…).
+  capítulo monta su reproductor en un `<iframe>` (se descartan los de
+  publicidad). Los capítulos antiguos siguen en **ok.ru** y van por el
+  resolvedor común; los nuevos usan **CubeEmbed** (`cubeembed.rpmvid.com`),
+  cuyo reproductor pide `GET /api/v1/video?id=<código>` y responde
+  **hexadecimal cifrado con AES-128-CBC** (clave/IV fijos del player). El
+  addon lo descifra con `crypto` nativo, lee la ruta `hlsVideo*` y pide el
+  maestro para emitir una variante por calidad (1080p/720p/…) con sus
+  subtítulos. El listado es clásico (Nickelodeon, Cartoon Network, Fox Kids,
+  Hanna Barbera, Disney, Warner, Marvel…).
 - **Danimados** ✅ WordPress con el tema **Dooplay**. Buscador `/?s=`, ficha
   `/series/<slug>/` (con `Temporada N` y enlaces
   `/episodios/<slug>-<S>x<E>/`) y episodios con la lista de opciones
@@ -330,6 +335,8 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | `CARTOONS_UA` / `CARTOONS_COOKIE` | vacío | UA y cookie de un navegador ya validado en esos sitios |
 | `CARTOONS_READERS` | `0` | `1` fuerza el camino con lectores públicos |
 | `CARTOONS_BREAKER_MS` | `600000` | cuánto se deja en pausa un sitio tras un 403 |
+| `CUBEEMBED_BASE` | `https://cubeembed.rpmvid.com` | player de LACartoons (por si cambia de dominio) |
+| `CUBEEMBED_KEY` / `CUBEEMBED_IV` | clave/IV del player | solo hace falta si el sitio rota el cifrado |
 | `LATANIME_BUSCAR` | `0` | `1` usa `/buscar?q=` en Latanime (mejor búsqueda, pero su 403 aparca el host 20 min si Cloudflare te reta) |
 | `LATANIME_PROXY` | `0` | `1` reintenta los embeds por el reproductor propio `/reproductor?url=` (una tanda extra de peticiones) |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
@@ -435,7 +442,7 @@ stremio-kdramahls/
 │   ├── wordpress.js      # adaptador WP: TuDorama, DoramaExpress y .beer
 │   ├── detodopeliculas.js # Dooplay: series Y películas
 │   ├── anime.js          # Latanime, AnimeJara e InfinityAnime
-│   ├── cartoons.js       # LACartoons y Danimados
+│   ├── cartoons.js       # LACartoons (+CubeEmbed) y Danimados
 │   ├── blocklist.js      # hosts bloqueados (Cloudflare) con caducidad
 │   ├── resolvers.js      # Filemoon, Vidhide, StreamWish, Lulu, Byse, genérico
 │   ├── http.js           # fetch con cookies, redirects manuales, proxy, límites
