@@ -21,6 +21,7 @@ const { resolveStreams } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
 const { blockedHosts } = require('./lib/blocklist');
 const { ALL_SOURCES } = require('./lib/pipeline');
+const relay = require('./lib/relay');
 
 const PORT = Number(process.env.PORT || 7000);
 
@@ -194,6 +195,66 @@ async function handleDebug(req, res, url) {
   }
 }
 
+/** Estado del relay sin filtrar la IP del agente a quien no tiene el token. */
+function publicRelayStatus(url) {
+  const st = relay.status();
+  if (!relay.checkToken(url.searchParams.get('token') || '')) delete st.agentIp;
+  return st;
+}
+
+function relayToken(req, url) {
+  return url.searchParams.get('token')
+    || req.headers['x-relay-token']
+    || '';
+}
+
+async function handleRelayPoll(req, res, url) {
+  applyNoCache(res); // un long-poll cacheado en el borde rompería al agente
+  const token = relayToken(req, url);
+  if (!relay.checkToken(token)) {
+    sendJson(res, relay.enabled() ? 401 : 503, {
+      error: relay.enabled() ? 'token inválido' : 'relay desactivado (falta RELAY_TOKEN en el hosting)',
+    });
+    return;
+  }
+  const wait = Number(url.searchParams.get('wait')) || 25000;
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const job = await relay.poll(wait, ip);
+  sendJson(res, 200, { job: job || null });
+}
+
+function handleRelayResult(req, res) {
+  applyNoCache(res);
+  // El token va en la query o en la cabecera; el cuerpo es el resultado.
+  let raw = '';
+  let tooBig = false;
+  req.on('data', (chunk) => {
+    if (tooBig) return;
+    raw += chunk;
+    if (raw.length > 6_000_000) {
+      tooBig = true;
+      sendJson(res, 413, { error: 'resultado demasiado grande' });
+    }
+  });
+  req.on('end', () => {
+    if (tooBig) return;
+    if (!relay.checkToken(relayToken(req, new URL(req.url, 'http://localhost')))) {
+      sendJson(res, relay.enabled() ? 401 : 503, { error: 'token inválido' });
+      return;
+    }
+    let body;
+    try { body = JSON.parse(raw || '{}'); } catch (_) {
+      sendJson(res, 400, { error: 'JSON inválido' });
+      return;
+    }
+    const ok = relay.deliver(body.id, body);
+    sendJson(res, ok ? 200 : 410, { ok, error: ok ? null : 'trabajo desconocido o caducado' });
+  });
+  req.on('error', () => {
+    if (!res.headersSent) sendJson(res, 400, { error: 'petición interrumpida' });
+  });
+}
+
 const server = http.createServer((req, res) => {
   let url;
   try {
@@ -228,10 +289,27 @@ const server = http.createServer((req, res) => {
       catalogs: manifest.catalogs.length,
       sources: ALL_SOURCES.map((s) => s.key),
       blocked: blockedHosts(),
+      relay: publicRelayStatus(url),
       rev: BUILD_REV || null,
       node: process.version,
       uptime: Math.round(process.uptime()),
     });
+    return;
+  }
+
+  // Relay doméstico: el agente del usuario pregunta por trabajo, lo ejecuta
+  // desde su IP residencial y devuelve el resultado (ver lib/relay.js).
+  if (url.pathname === '/relay/poll' && req.method === 'GET') {
+    handleRelayPoll(req, res, url);
+    return;
+  }
+  if (url.pathname === '/relay/result' && req.method === 'POST') {
+    handleRelayResult(req, res);
+    return;
+  }
+  if (url.pathname === '/relay/status' && req.method === 'GET') {
+    applyNoCache(res);
+    sendJson(res, 200, publicRelayStatus(url));
     return;
   }
 

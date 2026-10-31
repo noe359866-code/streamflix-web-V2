@@ -10,6 +10,7 @@
 
 const { absoluteUrl, hostOf, isHlsUrl, DESKTOP_UA, log } = require('./util');
 const { isBlocked, blockHost, detectChallenge } = require('./blocklist');
+const relay = require('./relay');
 
 /**
  * Proxy opcional para redes donde el hosting está bloqueado por Cloudflare.
@@ -22,6 +23,42 @@ const { isBlocked, blockHost, detectChallenge } = require('./blocklist');
  */
 const PROXY_TEMPLATE = String(process.env.PROXY_TEMPLATE || '').trim();
 const PROXY_RAW = process.env.PROXY_TEMPLATE_RAW === '1';
+
+let lastFallbackLog = 0;
+
+/**
+ * Punto único de salida HTTP.
+ *
+ * Si hay un agente doméstico conectado (`lib/relay.js`), la petición la ejecuta
+ * él desde la IP residencial del usuario y aquí solo se reconstruye la
+ * respuesta. Si no hay agente, está apagado o falla, se sigue con `fetch`
+ * normal: la IP del hosting, como siempre. El proxy (`PROXY_TEMPLATE`) y el
+ * relay son excluyentes por diseño: con relay la gracia es la IP de casa.
+ */
+async function outbound(url, init = {}) {
+  const signal = init.signal || null;
+  if (relay.enabled()) {
+    try {
+      return await relay.request({
+        url,
+        method: init.method || 'GET',
+        headers: init.headers || {},
+        body: typeof init.body === 'string' ? init.body : '',
+        redirect: init.redirect === 'follow' ? 'follow' : 'manual',
+      }, { signal });
+    } catch (e) {
+      const kind = e && e.relayKind;
+      const cantFallback = !relay.fallback() || kind === 'abort' || kind === 'timeout';
+      if (cantFallback) throw e;
+      relay.noteFallback(e && e.message);
+      if (Date.now() - lastFallbackLog > 60000) {
+        lastFallbackLog = Date.now();
+        log('relay', `sin agente (${(e && e.message) || '?'}): sigo con la IP del hosting`);
+      }
+    }
+  }
+  return fetch(viaProxy(url), init);
+}
 
 function viaProxy(u) {
   if (!PROXY_TEMPLATE) return u;
@@ -250,7 +287,7 @@ async function getPage(url, opts = {}) {
       const h = baseHeaders(ref || undefined, headers);
       const ck = cookieHeader(current);
       if (ck) h.Cookie = ck;
-      res = await fetch(viaProxy(current), { headers: h, redirect: 'manual', signal: ctrl.signal });
+      res = await outbound(current, { headers: h, redirect: 'manual', signal: ctrl.signal });
     } catch (e) {
       clearTimeout(timer);
       throw new Error(`Red ${current}: ${e && e.name === 'AbortError' ? 'timeout' : (e && e.message) || e}`);
@@ -343,7 +380,7 @@ async function postForm(url, params, opts = {}) {
     if (ck) h.Cookie = ck;
     const be = blockedError(url);
     if (be) throw be;
-    const res = await fetch(viaProxy(url), { method: 'POST', headers: h, body, redirect: 'follow', signal: ctrl.signal });
+    const res = await outbound(url, { method: 'POST', headers: h, body, redirect: 'follow', signal: ctrl.signal });
     storeCookies(res.url || url, res.headers);
     const text = await res.text();
     noteBlock(res.status || 0, text, res.headers, res.url || url);
@@ -368,7 +405,7 @@ async function postJson(url, data, opts = {}) {
     });
     const be = blockedError(url);
     if (be) throw be;
-    const res = await fetch(viaProxy(url), {
+    const res = await outbound(url, {
       method: 'POST',
       headers: h,
       body: JSON.stringify(data || {}),
@@ -386,6 +423,7 @@ async function postJson(url, data, opts = {}) {
 }
 
 module.exports = {
+  outbound,
   getPage,
   getPageFallback,
   getPageViaReader,

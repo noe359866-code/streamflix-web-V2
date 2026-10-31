@@ -206,10 +206,82 @@ parser, es el borde de Cloudflare.
    Con IP residencial, Cloudflare deja de desafiar y DoramasYT vuelve a
    entregar HLS sin tocar código.
 
+4. **Relay doméstico**: si prefieres no pagar un proxy, el addon puede pedirle
+   las peticiones a **tu propio equipo** (`relay-agent.js`) por long-poll, de
+   modo que salgan con tu IP de casa. Ver
+   [Relay doméstico](#relay-doméstico-tu-ip-residencial).
+
 **Qué NO se puede hacer desde el addon:** resolver el desafío de Cloudflare
 por software (requiere navegador real o servicio de terceros) ni saltarse el
 bloqueo cambiando de región del hosting: BeamUp/Render son datacenter igual.
-La vía real es el proxy o self-hosting en una IP doméstica.
+La vía real es el proxy, el relay doméstico o self-hosting en una IP doméstica.
+
+## Relay doméstico (tu IP residencial)
+
+> **La idea obvia no funciona tal cual.** Un servidor no puede originar una
+> conexión *desde* la IP del usuario que pide el stream: la conexión nace donde
+> corre el proceso. La IP del usuario en Stremio casi siempre está detrás de
+> NAT/CGNAT (nadie puede entrar desde fuera), y el protocolo de Stremio no
+> permite que el reproductor resuelva embeds por ti. Lo único que se puede
+> hacer con la IP del cliente es *saber* cuál es, no *usarla*.
+>
+> Detalle importante: **la reproducción del `.m3u8` ya sale de tu IP** (lo abre
+> Stremio en tu dispositivo). Lo que está bloqueado es la fase de *scraping*
+> (buscar la ficha, abrir el embed) porque la hace el servidor desde BeamUp.
+
+Este modo invierte el flujo: el addon deja los trabajos en una cola y un agente
+que tú ejecutas en casa los recoge, los ejecuta con tu IP y devuelve el
+resultado. Sin abrir puertos, sin IP fija y sin tocar el router.
+
+```
+addon (BeamUp)                      tu equipo
+   │  GET /relay/poll?token=…  ◄──────────────┐  (long-poll de 25 s)
+   ├─ job {url, method, headers} ─────────────►│
+   │                                    fetch(url)  ← IP residencial
+   │  POST /relay/result {status, headers, body}
+   ◄──────────────────────────────────────────┘
+```
+
+### Puesta en marcha
+
+```bash
+# 1) Secreto compartido (guárdalo: va en el hosting y en el agente)
+node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+
+# 2) Actívalo en el hosting
+beamup secrets RELAY_TOKEN <secreto>      # BeamUp
+#   Render: Environment → RELAY_TOKEN · Docker: -e RELAY_TOKEN=…
+
+# 3) Aparte, en tu PC (debe estar encendido mientras ves la serie)
+node relay-agent.js --server=https://<id>-kdrama-hls.baby-beamup.club --token=<secreto>
+
+# 4) Comprueba que el addon te ve
+node relay-agent.js --server=… --token=… --check
+```
+
+Con el agente conectado, **todas** las peticiones de scraping salen de tu IP.
+Si lo cierras (o el equipo se suspende), el addon vuelve solo a la IP del
+hosting: no se rompe nada, simplemente vuelve el bloqueo de Cloudflare.
+`RELAY_FALLBACK=0` desactiva ese respaldo para que el fallo sea visible.
+
+### Qué mirar
+
+| Dónde | Qué dice |
+|---|---|
+| `/health` → `relay.online` | `true` = hay agente conectado ahora mismo |
+| `/health` → `relay.stats` | `jobs` / `ok` / `failed` / `fallbacks` |
+| `relay.online=false` | agente apagado: todo va por la IP del hosting |
+| consola del agente | una línea por petición: estado, URL y ms |
+
+### Avisos
+
+- El token da acceso a un proxy con tu IP: no lo publiques ni lo commitees.
+  El addon compara en tiempo constante, y `/relay/status` y `/health` ocultan
+  la IP del agente a quien no presenta el token.
+- Cloudflare también mira el *fingerprint* TLS/HTTP, no solo la IP: con IP
+  residencial el desafío casi siempre desaparece, pero no es matemático.
+- Si no quieres tener un equipo encendido, la alternativa es un proxy
+  residencial/móvil de pago vía `PROXY_TEMPLATE`.
 
 **Si prefieres no gastar tiempo en DoramasYT**, desactívala y quédate con las
 que sí responden desde el hosting:
@@ -228,7 +300,11 @@ ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb      # sin DoramasYT
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
-| `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasarla al proxy |
+| `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasar la URL al proxy |
+| `RELAY_TOKEN` | vacío | activa el relay doméstico (secreto ≥8 caracteres) |
+| `RELAY_FALLBACK` | `1` | `0` = si el agente no está, no usar la IP del hosting |
+| `RELAY_TIMEOUT_MS` | `15000` | espera máxima por trabajo antes de rendirse |
+| `RELAY_MAX_JOBS` | `64` | peticiones en vuelo antes de rechazar nuevas |
 | `WP_READER_FALLBACK` | `1` | si un sitio WP rechaza la IP del hosting, reintentar por un lector público |
 | `READERS` | `r.jina.ai`, allorigins, codetabs | lectores de respaldo, en orden (`{url}` / `{urlenc}`) |
 | `BLOCK_MS` | `1200000` | minutos (ms) que un host bloqueado queda aparcado |
@@ -312,7 +388,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 95 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS)
+npm test    # 139 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, relay)
 ```
 
 Estructura:
@@ -320,7 +396,8 @@ Estructura:
 ```
 stremio-kdramahls/
 ├── addon.js            # manifiesto (solo stream) + handler de streams
-├── server.js           # HTTP: addon, /debug, /health y página de instalación
+├── server.js           # HTTP: addon, /debug, /health, /relay/* y página de instalación
+├── relay-agent.js      # agente doméstico (se ejecuta en tu PC, no en el hosting)
 ├── lib/
 │   ├── imdb.js           # ID de IMDb -> títulos (Cinemeta, IMDb, TMDB)
 │   ├── match.js          # similitud de títulos + mapeo de temporada/episodio
@@ -330,7 +407,8 @@ stremio-kdramahls/
 │   ├── wordpress.js      # adaptador WP: TuDorama, DoramaExpress y .beer
 │   ├── blocklist.js      # hosts bloqueados (Cloudflare) con caducidad
 │   ├── resolvers.js      # Filemoon, Vidhide, StreamWish, Lulu, Byse, genérico
-│   ├── http.js           # fetch con cookies, redirects manuales, proxy, límites
+│   ├── http.js           # fetch con cookies, redirects manuales, proxy, relay, límites
+│   ├── relay.js          # cola + long-poll del agente doméstico (IP residencial)
 │   ├── cache.js          # caché TTL en memoria
 │   └── util.js           # URLs, filtro HLS, packer, concurrencia
 └── test/               # tests (node:test, sin red)
@@ -342,6 +420,7 @@ Variables de entorno:
 |---|---|---|
 | `PORT` | `7000` | Puerto HTTP |
 | `STREAM_BUDGET_MS` | `40000` | Presupuesto máximo por petición de streams |
+| `RELAY_TOKEN` | vacío | relay doméstico activado (ver arriba) |
 | `DFX_BASES` | `doramasflix.co,.in` | Bases de DoramasFlix separadas por coma |
 | `DFX_API` | `doramasflix-api…workers.dev` | API GraphQL de búsqueda |
 
