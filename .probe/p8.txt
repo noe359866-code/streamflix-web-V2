@@ -1,0 +1,92 @@
+=== chapter 200 (101374 chars)
+--- alrededor de cubeembed ---
+serie/capitulo/2865?t=1">
+
+
+  <meta name='asg_verification' content='2u6wrp2T7T7Wk7TPUjSTBQ46'>
+
+  <!-- Global site tag (gtag.js) - Google Analytics -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=UA-123750673-1"></script>
+  <script>
+      window.dataLayer = window.dataLayer || [];
+
+      function gtag() {
+          dataLayer.push(arguments);
+      }
+
+      gtag('js', new Date());
+
+      gtag('config', 'UA-123750673-1');
+  </script>
+<script src="https://pl15606228.profitablecpmratenetwork.com/5c/1e/a0/5c1ea031a03a8ed48e96ec50cfd65f26.js"></script>
+
+</head>
+
+<body>
+
+<header class="headerTitulo parallax">
+  <h1 class="text-center"> <a class="hbtoonh1" href="/">LACARTOONS</a></h1>
+  <span class="icono-menu fa fa-bars"></span>
+</header>
+
+<nav class="menu">
+  <div>
+
+    <ul class="navegacion">
+      <li><span class="fa fa-home"><a href="/">Inicio</a></span></li>
+      <li><a href="/">Categorias</a></li>
+      <li><a href="/contacto">Contactos</a></li>
+    </ul>
+
+    <form class="formulario-buscar" action="/" accept-charset="UTF-8" method="get">
+      <input type="text" name="Titulo" id="Titulo" class="busqueda" placeholder="Buscar tu serie" autocomplete="off" />
+      <button class="fa fa-search boton-de-busqueda"></button>
+</form>  </div>
+</nav>
+
+
+
+<section class="contenedor-video-recomendaciones">
+  <div class="container">
+    <div class="row">
+
+      <div class="serie-video-informacion">
+        <h2 class="subtitulo-linea">Dragon Ball Z
+                           <span class="marcador marcadorSeries marcador-cartoon">
+                               Cartoon Network
+                           </span>
+
+        </h2>
+        <h3>Episodio 1 de la temporada 1:
+          <span>Aparece un mini-Goku, su nombre es Gohan</span></h3>
+        <iframe src="https://cubeembed.rpmvid.com/#dkwyp" scrolling="no" frameborder="0" allowfullscreen="true" webkitallowfullscreen="true" mozallowfullscreen="true"></iframe>
+        <div class="controles-episodios">
+            <a href="/serie/capitulo/2865?t=1">
+              Siguiente
+</a>        </div>
+        <div class="resena-serie">
+          <h4>Reseña del episodio</h4>
+          <p></p>
+        </div>
+
+
+        <!--  <div class="tempora">
+            <h3 class="subtitulo-linea"></span>Temporadas</h3>
+            <ul>
+              <li class="estilo-temporada estilo-temporada-activo">
+                <a href="#"><span class="fa fa-play"></span>Temporada 1</a></li>
+              <li class="estilo-temporada"><a href="#"><span class="fa fa-play"></span>Temporada 1</a></li>
+              <li class="estilo-temporada"><a href="#"><span class="fa fa-play"></span>Temporada 1</a></li>
+            </ul>
+          <
+
+--- todos los iframe/embed/ok.ru ---
+<iframe src="https://cubeembed.rpmvid.com/#dkwyp" scrolling="no" frameborder="0" allowfullscreen="true" webkitallowfullscreen="true" mozallowfullscreen="true">
+
+ok.ru hits: []
+
+data-*: ['data-cfasync', 'data-temporada-id', 'data-turbo-track']
+
+scripts inline con player: []
+
+servidores/opciones: ['server,FETCH:n.gm.fetch,WS:n.gm.WebSocket},(0,s.i)(...Object.values(e.o))),e}function ', 'options:{color:!1,date:!1,"datetime-local":!1,email:!1,month:!1,number:!1,range:!1,sea', 'options(){return e.mask_input_options},set mask_input_options(t){t&&"object"==typeof t', 'options={...t,password:!0}:(0,f.R)(7,t)}},session_trace:{enabled:!0,autoStart:!0},soft', 'opción.\n']
