@@ -23,12 +23,12 @@ jobs:
       - name: Probe
         run: |
           set +e
-          python3 .probe/pf12.py
-          cp /tmp/out.txt .probe/pf12.txt
+          python3 .probe/pf13.py
+          cp /tmp/out.txt .probe/pf13.txt
           git config user.name 'probe-bot'
           git config user.email 'probe@example.com'
-          git add .probe/pf12.txt
+          git add .probe/pf13.txt
           git commit -m 'chore(probe): pelis [skip ci]' || true
           git push origin HEAD:arena/3a4f0c3c-streamflix-web-v2 || true
 
-# trigger 1793500014
+# trigger 1793500015
