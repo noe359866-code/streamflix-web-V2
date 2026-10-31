@@ -242,7 +242,7 @@ async function getMeta(tmdbId, season, slug) {
 // Streams HLS (hasta 2 niveles de embeds)
 // ---------------------------------------------------------------------------
 
-async function getStreams(tmdbId, season, slug, episode) {
+async function getStreams(tmdbId, season, slug, episode, opts = {}) {
   const ep = Number(episode);
   const s = Number(season);
   const cacheKey = `${tmdbId}t${s}:${ep}`;
@@ -276,6 +276,7 @@ async function getStreams(tmdbId, season, slug, episode) {
   ].filter((u, i, a) => a.indexOf(u) === i).slice(0, 8);
 
   diag.embeds = l0.length;
+  diag.traces = [];
   const deadline = Date.now() + 24000;
   const found = [];
   const seen = new Set();
@@ -297,7 +298,9 @@ async function getStreams(tmdbId, season, slug, episode) {
     const kind = classify(hostOf(embed));
     if (kind === 'skip') return;
     try {
-      const r = await resolveEmbed(embed, { referer: page.url, depth: 0 });
+      const trace = opts.probe ? { url: embed } : null;
+      if (trace) diag.traces.push(trace);
+      const r = await resolveEmbed(embed, { referer: page.url, depth: 0, trace });
       if (r) { consider(r); return; }
     } catch (_) {}
     // Nivel 1 manual para wrappers desconocidos
@@ -331,6 +334,8 @@ async function getStreams(tmdbId, season, slug, episode) {
   }, 3);
 
   const audio = langOf(slug || '');
+  diag.resolve = diag.traces.length ? diag.traces : null;
+  delete diag.traces;
   diag.hls = found.length;
   if (!found.length) {
     diag.reason = l0.length

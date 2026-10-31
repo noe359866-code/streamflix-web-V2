@@ -75,7 +75,7 @@ const DYT = {
         }
         step.episode = { season: ep.season, episode: ep.episode, exact: ep.exact !== false };
         // eslint-disable-next-line no-await-in-loop
-        const list = await dyt.getStreams(cand.ref, ep.episode);
+        const list = await dyt.getStreams(cand.ref, ep.episode, { probe: !!ctx.deepDiag });
         step.detail = list && list.diag ? list.diag : null;
         const out = decorate(list, cand, ep, DYT.label);
         step.hls = out.length;
@@ -116,7 +116,7 @@ const DFX = {
         }
         step.episode = { season: ep.season, episode: ep.episode, exact: ep.exact !== false };
         // eslint-disable-next-line no-await-in-loop
-        const list = await dfx.getStreams(cand.ref, ep.season, ep.episode);
+        const list = await dfx.getStreams(cand.ref, ep.season, ep.episode, { probe: !!ctx.deepDiag });
         step.detail = list && list.diag ? list.diag : null;
         const out = decorate(list, cand, ep, DFX.label);
         step.hls = out.length;
@@ -153,7 +153,7 @@ const ALA = {
     if (want.movie || !tmdbId) return [];
     const season = Number(want.season || 1);
     const episode = Number(want.episode);
-    const list = await ala.getStreams(String(tmdbId), season, '', episode);
+    const list = await ala.getStreams(String(tmdbId), season, '', episode, { probe: !!ctx.deepDiag });
     const title = String(ctx.title || '').trim() || `TMDB ${tmdbId}`;
     const cand = { title, ref: { tmdbId: String(tmdbId), season, slug: '' } };
     return decorate(list, cand, { season, episode, exact: true }, ALA.label);
@@ -172,7 +172,7 @@ const ALA = {
       try {
         const season = Number(cand.season || want.season || 1);
         // eslint-disable-next-line no-await-in-loop
-        const list = await ala.getStreams(cand.ref.tmdbId, season, cand.ref.slug, want.episode);
+        const list = await ala.getStreams(cand.ref.tmdbId, season, cand.ref.slug, want.episode, { probe: !!ctx.deepDiag });
         step.detail = list && list.diag ? list.diag : null;
         const ep = { season, episode: want.episode, exact: season === Number(want.season) };
         const out = decorate(list, cand, ep, ALA.label);
@@ -233,6 +233,7 @@ async function resolveStreams({
   type = 'series',
   budgetMs = 45000,
   fresh = false,
+  deepDiag = false,
   infoProvider = imdb.getTitleInfo,
   sources = DEFAULT_SOURCES,
 } = {}) {
@@ -275,7 +276,7 @@ async function resolveStreams({
   const absolute = info.videos && info.videos.length
     ? imdb.absoluteEpisode(info, want.season, want.episode)
     : null;
-  const ctx = { absolute, title: (info.names && info.names[0]) || '' };
+  const ctx = { absolute, deepDiag: !!deepDiag, title: (info.names && info.names[0]) || '' };
 
   const infoOut = {
     imdbId: parsed.imdbId,

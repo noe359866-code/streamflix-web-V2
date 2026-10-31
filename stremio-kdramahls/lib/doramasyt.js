@@ -411,7 +411,7 @@ async function openPlayer(player, epUrl, key) {
   return null;
 }
 
-async function getStreams(slug, episode) {
+async function getStreams(slug, episode, opts = {}) {
   const ep = Number(episode);
   const base = baseOf(slug);
   const candidates = [];
@@ -475,7 +475,10 @@ async function getStreams(slug, episode) {
   const audio = langOf(`${slug} ${stripTags((/<title>([^<]*)/.exec(html) || [])[1])}`);
   const embeds = opened.map((o) => ({ url: o.url, server: prettyServer(o.player && /filemoon|do7go|lulu|voe|mixdrop|cybervynx|listeamed/i.test(o.player) ? o.player : hostOf(o.url)), referer: epUrl }));
   diag.embeds = embeds.length;
-  const resolved = await resolveEmbedList(embeds, { referer: epUrl, concurrency: 3, budgetMs: 22000 });
+  const resolved = await resolveEmbedList(embeds, {
+    referer: epUrl, concurrency: 3, budgetMs: 22000, probe: !!opts.probe,
+  });
+  diag.resolve = resolved && resolved.diag ? resolved.diag : null;
   diag.hls = resolved.length;
   if (!resolved.length) diag.reason = 'los embeds no devolvieron .m3u8';
   return tagDiag(resolved.map((r) => ({ ...r, audio, source: SOURCE, slug, episode: ep })), diag);

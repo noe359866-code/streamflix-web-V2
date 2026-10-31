@@ -161,7 +161,7 @@ async function handleDebug(req, res, url) {
   const budget = Math.min(90000, Math.max(15000, Number(url.searchParams.get('budget')) || 45000));
 
   try {
-    const result = await resolveStreams({ id, type, budgetMs: budget, fresh });
+    const result = await resolveStreams({ id, type, budgetMs: budget, fresh, deepDiag: true });
     sendJson(res, 200, {
       ok: result.ok,
       id: result.id,

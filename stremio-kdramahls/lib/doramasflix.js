@@ -389,10 +389,23 @@ function extractEmbedLinks(html) {
   return out.slice(0, 12);
 }
 
-async function getStreams(slug, season, episode) {
+async function getStreams(slug, season, episode, opts = {}) {
   const b = await base();
   const epUrl = `${b}/episodios/${slug}-${Number(season)}x${Number(episode)}`;
-  const page = await getPage(epUrl, { referer: `${b}/doramas/${slug}`, timeoutMs: 15000 });
+  const referer = `${b}/doramas/${slug}`;
+  // El sitio puede exigir la barra final: se prueban ambas variantes.
+  let page = null;
+  let lastErr = null;
+  for (const u of [epUrl, `${epUrl}/`]) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      page = await getPage(u, { referer, timeoutMs: 15000 });
+      break;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (!page) throw lastErr || new Error('Episodio no encontrado');
   const html = page.body;
 
   const links = extractEmbedLinks(html);
@@ -422,7 +435,10 @@ async function getStreams(slug, season, episode) {
   }
 
   const embeds = links.map((l) => ({ url: l.url, server: prettyServer(l.url), referer: page.url }));
-  const resolved = await resolveEmbedList(embeds, { referer: page.url, concurrency: 3, budgetMs: 22000 });
+  const resolved = await resolveEmbedList(embeds, {
+    referer: page.url, concurrency: 3, budgetMs: 22000, probe: !!opts.probe,
+  });
+  diag.resolve = resolved && resolved.diag ? resolved.diag : null;
   for (const r of resolved) found.push({ ...r, audio, source: SOURCE, slug, episode: Number(episode) });
 
   diag.hls = found.length;
