@@ -425,7 +425,7 @@ async function rawText(url, opts = {}) {
     const res = await fetch(url, { headers, signal: ctrl.signal, redirect: 'follow' });
     const body = await res.text();
     if (!res.ok) {
-      const err = new Error(`CubeEmbed ${res.status}`);
+      const err = new Error(`CubeEmbed ${res.status} ${String(body || '').replace(/\s+/g, ' ').slice(0, 80)}`.trim());
       err.status = res.status;
       throw err;
     }
@@ -444,12 +444,9 @@ async function cbStreams(site, code, pageUrl, want, diag, opts = {}) {
   let info;
   try {
     info = await cbCache.getOrSet(`cb:video:${code}`, async () => {
-      const page = await getPage(api, {
-        referer: pageUrl || `${CB_BASE}/`,
-        timeoutMs: 15000,
-        headers: cbHeaders(),
-      });
-      return cbParseVideo(page.body);
+      // getPage descarta los `application/octet-stream`, así que se pide directo.
+      const body = await rawText(api, { referer: pageUrl || `${CB_BASE}/` });
+      return cbParseVideo(body);
     });
   } catch (e) {
     diag.cube = { code, error: e.message };
@@ -564,8 +561,15 @@ async function lcStreams(site, ref, want, opts = {}) {
     }
   }
   diag.hls = streams.length;
-  if (streams.length) diag.reason = null;
-  else if (!diag.reason) diag.reason = 'el capítulo no expone un .m3u8';
+  if (streams.length) {
+    diag.reason = null;
+  } else if (diag.cube && diag.cube.error) {
+    diag.reason = `el player CubeEmbed falló (${diag.cube.error})`;
+  } else if (diag.cube && !diag.cube.hls) {
+    diag.reason = 'el player CubeEmbed no expone .m3u8';
+  } else if (!diag.reason) {
+    diag.reason = 'el capítulo no expone un .m3u8';
+  }
   return tagDiag(streams, diag);
 }
 
