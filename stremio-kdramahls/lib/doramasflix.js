@@ -32,18 +32,18 @@ let baseState = { url: BASES[0], at: 0 };
 
 async function base() {
   if (Date.now() - baseState.at < 30 * 60 * 1000) return baseState.url;
-  for (const b of BASES) {
+  // Se prueban los dominios en paralelo para no sumar timeouts.
+  const checks = await Promise.all(BASES.map(async (b) => {
     try {
-      // eslint-disable-next-line no-await-in-loop
-      const p = await getPage(b + '/', { timeoutMs: 9000 });
-      if (p.status === 200 && /doramasflix/i.test(p.body)) {
-        baseState = { url: b, at: Date.now() };
-        return b;
-      }
+      const p = await getPage(b + '/', { timeoutMs: 6000 });
+      return (p.status === 200 && /doramasflix/i.test(p.body)) ? b : null;
     } catch (e) {
       log(SOURCE, 'base caída:', b, '-', e.message);
+      return null;
     }
-  }
+  }));
+  const ok = checks.find(Boolean);
+  if (ok) baseState = { url: ok, at: Date.now() };
   return baseState.url;
 }
 
@@ -326,9 +326,18 @@ async function searchShows(q) {
       hits = await searchApi(query);
     } catch (e) {
       log(SOURCE, 'API GraphQL falló, usando sitio:', e.message);
-      hits = await searchSiteFallback(query);
     }
-    hits = hits.slice(0, 8);
+    // La API puede responder 200 con data vacía (o caída): si no hay nada,
+    // se intenta el buscador del propio sitio.
+    if (!Array.isArray(hits) || !hits.length) {
+      try {
+        hits = await searchSiteFallback(query);
+      } catch (e) {
+        log(SOURCE, 'buscador del sitio falló:', e.message);
+        hits = [];
+      }
+    }
+    hits = hits.slice(0, 6);
     if (!hits.length) return [];
 
     // Filtro K-Drama: descarta solo si el país es claramente otro (fail-open)
@@ -344,7 +353,7 @@ async function searchShows(q) {
       } catch (_) {
         return h; // fail-open
       }
-    }, 4);
+    }, 6);
     return checked.filter(Boolean).slice(0, 10);
   });
 }

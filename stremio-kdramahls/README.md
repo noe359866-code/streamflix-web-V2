@@ -1,41 +1,99 @@
-# K-Drama HLS · Addon Stremio
+# K-Drama HLS · Addon Stremio (solo streams)
 
-Addon de Stremio con **K-Dramas en español** (subtitulado y latino) desde:
+Addon de Stremio que **solo devuelve streams**. No añade catálogos ni fichas:
+no vas a ver listas nuevas ni búsquedas dentro del addon.
 
-- **DoramasYT** — https://www.doramasyt.com
-- **DoramasFlix** — https://doramasflix.co (con respaldo `.in`)
-- **AsiaLiveAction** — https://asialiveaction.com
+> **Cómo funciona:** abres cualquier serie en Stremio → el addon recibe
+> el ID de IMDb (`tt1234567` o `tt1234567:1:3`) → resuelve el título real
+> (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix** y
+> **AsiaLiveAction** → devuelve únicamente enlaces **HLS (`.m3u8`)** del episodio
+> que estás viendo. Cualquier MP4/MKV se descarta.
 
-> **HLS-only:** el addon **solo entrega streams en formato HLS (`.m3u8`)**.
-> Cualquier servidor que solo ofrezca MP4/MKV se descarta automáticamente.
+## Qué hace exactamente
 
-## Catálogos
+1. **Resolvedor de IMDb** (`lib/imdb.js`)
+   - Cinemeta (Stremio): título internacional, año, TMDB id y lista de episodios.
+   - IMDb suggestion: título + año.
+   - Ficha de IMDb: `og:title`, JSON-LD, `alternateName`.
+   - TMDB (`?language=es-MX` + `/{tv|movie}/{id}/titles`) y “also known as” de
+     IMDb: títulos alternativos, priorizando los de España/Latinoamérica, que es
+     como indexan los sitios de doramas.
+2. **Búsqueda por título** en las 3 webs, probando primero el título en español
+   y después el original/inglés.
+3. **Emparejamiento** (`lib/match.js`) por similitud de título (ignora artículos
+   y preposiciones), año, posición del buscador y **temporada**:
+   los sitios suelen partir cada temporada en una ficha distinta
+   (“Squid Game season 3”, “El Juego del Calamar 2 Latino”), así que se prioriza
+   la ficha de la temporada pedida y se penalizan las demás.
+4. **Mapeo de episodio**: traduce `T2E3` de IMDb al episodio real de la ficha
+   (incluye el caso de sitios que juntan todas las temporadas en “Temporada 1”,
+   usando el nº absoluto de episodio y sin contar los especiales de la T0).
+5. **Resolución de embeds** (Filemoon, Vidhide, StreamWish, Lulu, Byse, Voe…)
+   y **doble filtro HLS**: en cada resolver y otra vez en el handler de streams.
 
-| Catálogo | Contenido |
+## Sin catálogo (a propósito)
+
+| Antes (v1) | Ahora (v2) |
 |---|---|
-| **K-Dramas** | Listado coreano de DoramasYT (`/genero/k-drama`), paginado |
-| **En emisión** | Doramas en emisión de DoramasYT |
-| **Buscar K-Dramas** | Búsqueda combinada en las 3 fuentes |
+| `resources: [catalog, meta, stream]` | `resources: [stream]` |
+| `types: [series]` + catálogos | `types: [series]` (sin catálogos) |
+| `idPrefixes: [kd:]` | `idPrefixes: [tt]` |
+| Catálogos “K-Dramas”, “En emisión”, “Buscar” | `catalogs: []` |
+| Había que buscar dentro del addon | Abres el título en Stremio y el addon entrega los streams |
 
-Cada ficha trae póster, fondo, sinopsis, año, géneros y lista de episodios.
-Los streams se etiquetan con **servidor · calidad · audio · fuente**
-(ej. `Filemoon · 720p / Sub Español · DoramasYT`) e incluyen subtítulos
-cuando el servidor los expone.
+El addon aparece como **proveedor de streams** para cualquier **serie** de IMDb.
+Si el título no existe en las webs, devuelve una lista vacía.
 
 ## Instalación en Stremio
 
 1. Despliega el addon (ver abajo) y copia la URL del manifiesto:
    `https://TU-SERVIDOR/manifest.json`
-2. En Stremio ve a **Addons > Pegar URL del addon** (icono de pegar arriba a la derecha).
-3. Pega la URL e instala. Aparecerán los catálogos **K-Dramas**, **En emisión** y **Buscar K-Dramas**.
+2. En Stremio: **Addons → Pegar URL del addon** (icono de pegar arriba a la derecha).
+3. Abre una serie y elige un stream de **K-Drama HLS**.
 
-También puedes abrir la URL del servidor en el navegador: verás la página
-del addon con el botón **Instalar**.
+Los streams se etiquetan con **servidor · calidad**, y debajo
+**audio · fuente · episodio**, por ejemplo:
+
+```
+Filemoon · 720p
+Sub Español · DoramasYT · E3
+```
 
 > **Nota:** los streams usan cabeceras `Referer`/`Origin` (vía `proxyHeaders`,
 > con `notWebReady: true`). Funcionan en las apps de Stremio de escritorio,
 > Android/Android TV y iOS. Stremio Web no puede enviar cabeceras personalizadas,
 > así que algunos streams no reproducirán ahí.
+
+## Diagnóstico (`/debug`)
+
+Si algo no devuelve streams, abre en el navegador:
+
+| URL | Qué muestra |
+|---|---|
+| `/debug/tt13433812:1:3` | Serie (Vincenzo, T1E3): título resuelto, consultas, resultados de cada web y streams encontrados |
+| `/debug/tt6751668?type=movie` | Probar una película (solo diagnóstico; el addon se anuncia para series) |
+| `/debug/tt13433812:1:3?fresh=1` | Igual pero ignorando la caché |
+| `/debug/tt13433812:1:3?type=series&budget=60000` | Forzar tipo y presupuesto |
+| `/health` | Estado del servicio |
+
+Ejemplo de respuesta (resumida):
+
+```json
+{
+  "ok": true,
+  "info": { "name": "Vincenzo", "names": ["Vincenzo", "Binsenjo"], "year": 2021 },
+  "queries": ["Binsenjo", "Vincenzo"],
+  "search": [
+    { "source": "dyt", "query": "Vincenzo", "found": 1,
+      "picked": [{ "title": "Vincenzo", "score": 1 }] }
+  ],
+  "sources": [{ "source": "dyt", "label": "DoramasYT", "count": 2 }],
+  "streams": [{ "server": "Filemoon", "quality": "720p", "source": "DoramasYT", "episode": 1 }]
+}
+```
+
+Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
+`[AsiaLiveAction]`, `[IMDb]`) muestran el mismo recorrido.
 
 ## Despliegue
 
@@ -65,7 +123,7 @@ la raíz a propósito (el de `stremio-kdramahls/` es solo para Docker/VPS).
 `beamup.json` es estado local del CLI: no se commitea.
 
 **Deploy automático (CI):** el workflow `.github/workflows/deploy-beamup.yml`
-despliega al hacer push a `main` (tras pasar los 48 tests). Configura estos
+despliega al hacer push a `main` (tras pasar los tests). Configura estos
 Secrets en GitHub → Settings → Secrets → Actions: `SSH_PRIVATE_KEY` (clave
 dedicada, con su pública en tu GitHub), `BEAMUP_HOST` (`a.baby-beamup.club`),
 `USERNAME_GITHUB`, `PROJECT_NAME` (`kdrama-hls`).
@@ -100,17 +158,20 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 48 tests unitarios (parsers, resolvers, manifiesto)
+npm test    # 95 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS)
 ```
 
 Estructura:
 
 ```
 stremio-kdramahls/
-├── addon.js            # manifiesto + handlers catalog/meta/stream
-├── server.js           # servidor HTTP
+├── addon.js            # manifiesto (solo stream) + handler de streams
+├── server.js           # HTTP: addon, /debug, /health y página de instalación
 ├── lib/
-│   ├── doramasyt.js      # catálogo K-Drama, caplist, players, /reproductor
+│   ├── imdb.js           # ID de IMDb -> títulos (Cinemeta, IMDb, TMDB)
+│   ├── match.js          # similitud de títulos + mapeo de temporada/episodio
+│   ├── pipeline.js       # IMDb -> búsqueda -> ficha -> embeds -> HLS
+│   ├── doramasyt.js      # ficha, caplist, players, /reproductor
 │   ├── doramasflix.js    # búsqueda GraphQL, Next.js, __NEXT_DATA__
 │   ├── asialiveaction.js # búsqueda WP, allVideos, embeds multinivel
 │   ├── resolvers.js      # Filemoon, Vidhide, StreamWish, Lulu, Byse, genérico
@@ -125,33 +186,48 @@ Variables de entorno:
 | Variable | Defecto | Uso |
 |---|---|---|
 | `PORT` | `7000` | Puerto HTTP |
+| `STREAM_BUDGET_MS` | `40000` | Presupuesto máximo por petición de streams |
 | `DFX_BASES` | `doramasflix.co,.in` | Bases de DoramasFlix separadas por coma |
 | `DFX_API` | `doramasflix-api…workers.dev` | API GraphQL de búsqueda |
 
 ## Cómo funciona (resumen técnico)
 
-- **DoramasYT:** ficha `/dorama/<slug>` → episodios por POST caplist
-  (con jar de cookies para el token CSRF) → players `data-player` →
-  `/reproductor?video=` → embed → resolver HLS.
-- **DoramasFlix:** búsqueda por GraphQL (`searchAll`) → ficha `/doramas/<slug>`
+- **IMDb:** Cinemeta + suggestion en paralelo; si fallan, la ficha de IMDb.
+  Después se añaden títulos alternativos desde TMDB (página localizada y
+  `/titles`) y del “also known as” de IMDb, priorizando España/Latinoamérica.
+  Todo cacheado 2 h. Esos alias en español se prueban primero en los buscadores.
+- **DoramasYT:** búsqueda `/buscar?q=` (funciona tanto con el título español
+  como con el inglés) → ficha `/dorama/<slug>` → episodios por POST caplist
+  (con jar de cookies para el token CSRF) → players `data-player`
+  → `/reproductor?video=` → embed → resolver HLS.
+- **DoramasFlix:** búsqueda por GraphQL (`searchAll`); si la API responde vacía
+  o falla se usa el buscador del sitio (`/buscar?q=`) → ficha `/doramas/<slug>`
   (temporadas/episodios desde `__NEXT_DATA__`) → `/episodios/<slug>-SxE`
   (iframes + `server.json.link`) → resolver HLS.
 - **AsiaLiveAction:** búsqueda `/?s=` (solo `/tv/`) → ficha con enlaces
-  `/e/<n>/<id>t<s>/<código>/` (el nº sale del texto "Episodio N") →
+  `/e/<n>/<id>t<s>/<código>/` (el nº sale del texto “Episodio N”) →
   `allVideos` + iframes hasta 2 niveles, incluyendo Byse (AES-256-GCM)
   → solo `.m3u8`.
 - **Filtro HLS:** verificación en cada resolver **y** en el handler de streams.
   Hosts solo-MP4 (MixDrop, StreamTape, Dood, OK.ru, etc.) se saltan sin descargar.
+- **Caché:** títulos IMDb 2 h · búsquedas 10 min · fichas 30 min ·
+  resultados con streams 10 min.
+- **Tiempos:** título ~1-4 s (Cinemeta + TMDB); búsquedas en paralelo; la
+  petición se corta a los `STREAM_BUDGET_MS` (40 s por defecto).
 
 ## Alcance y honestidad
 
-- Los catálogos **K-Dramas** y **En emisión** son contenido coreano de DoramasYT.
-- La **búsqueda** consulta las 3 fuentes: DoramasFlix filtra resultados claramente
-  no coreanos cuando el país es legible (si no se puede saber, se muestra).
-  AsiaLiveAction solo indexa series (`/tv/`).
+- El addon solo responde por IDs de IMDb y se anuncia **solo para series**
+  (las webs de doramas indexan series). No crea catálogos ni fichas.
+- El pipeline mantiene soporte de películas para diagnóstico (`?type=movie`),
+  pero no se anuncia en el manifiesto.
+- Los catálogos de las webs son de dramas asiáticos (K-dramas, C-dramas,
+  J-dramas, lakorns). Si el título de IMDb no está en ninguna de las tres webs,
+  no hay streams.
+- DoramasFlix filtra resultados claramente no coreanos cuando el país es
+  legible (si no se puede saber, se muestra). AsiaLiveAction solo indexa series.
 - Los sitios cambian su HTML con frecuencia: si algo deja de resolver, revisa
-  los logs (`[DoramasYT]`, `[DoramasFlix]`, `[AsiaLiveAction]`, …) y ajusta
-  los selectores regex del scraper correspondiente.
+  `/debug/…` y los logs y ajusta los selectores regex del scraper correspondiente.
 
 ## Aviso legal
 
