@@ -1,0 +1,50 @@
+
+========================================================================
+## utelevision /gStream
+
+  id=stream1&movie=stream1%7Cmovie%7Cimdb%3Att0113243
+   -> 200 {"success":true,"data":{"link":"https:\/\/www.2embed.cc\/embed\/tt0113243","token":"293ae7ba65442081a0189d0411f5fa37700c6a89"}}
+
+  id=stream1%7Cmovie%7Cimdb%3Att0113243&movie=stream1
+   -> 200 
+
+  id=stream1%7Cmovie%7Cimdb%3Att0113243&movie=stream1%7Cmovie%7Cimdb%3Att0113243
+   -> 200 {"success":true,"data":{"link":"https:\/\/www.2embed.cc\/embed\/tt0113243","token":"f1e9849bfc310043dba3ec2b12d506bf05cd9b75"}}
+  stream2 -> 200 https://embed.smashystream.com/playere.php?imdb=tt0113243
+  stream3 -> 200 https://databasegdriveplayer.xyz/player.php?imdb=tt0113243
+  stream4 -> 200 https://vidsrc.me/embed/tt0113243/
+  stream5 -> 200 {"success":true,"data":{"link":"","token":"ea36834577e23031406012118d8e37083ab4f19c"}}
+
+  links: https://www.2embed.cc/embed/tt0113243 | https://www.2embed.cc/embed/tt0113243 | https://embed.smashystream.com/playere.php?imdb=tt0113243 | https://databasegdriveplayer.xyz/player.php?imdb=tt0113243 | https://vidsrc.me/embed/tt0113243/
+  resolve: HLS 0 · 
+
+  episodio id: 
+
+========================================================================
+## princess detail.js
+  detail.js 200 len 6807
+   [data-embed] (function($) { "use strict"; $('body').on('click', '.btn-service', function(e) { var id = $(this).attr('data-embed'); var name = $(this).find('.name').text(); $('.btn-service').removeClass('selected'); $(this).addClass('selected'); $('.embed-play .play-btn').attr('data-embed', id); $('.embed-play').removeClass('d-none'); $('.embed-code').addClass('d-none'); if (name) { $('a.dropdown-toggle.btn-service span').text(name); } $('.
+   [data-embed] his).find('.name').text(); $('.btn-service').removeClass('selected'); $(this).addClass('selected'); $('.embed-play .play-btn').attr('data-embed', id); $('.embed-play').removeClass('d-none'); $('.embed-code').addClass('d-none'); if (name) { $('a.dropdown-toggle.btn-service span').text(name); } $('.embed-code').html(''); }); $('body').on('click', '.embed-play .play-btn', function(e) { var id = $(this).attr('data-embed'); $('.embed-play').addClass('d-none');
+   [data-embed] ame); } $('.embed-code').html(''); }); $('body').on('click', '.embed-play .play-btn', function(e) { var id = $(this).attr('data-embed'); $('.embed-play').addClass('d-none'); $('.embed-code').removeClass('d-none'); $('.spinner').removeClass('d-none'); $.ajax({ url: _URL + '/ajax/embed', type: 'POST', data: { 'id': id }, success: function(resp) { $('.embed-code').html(resp); $('.spinner').a
+   [ajax] mbed'); $('.embed-play').addClass('d-none'); $('.embed-code').removeClass('d-none'); $('.spinner').removeClass('d-none'); $.ajax({ url: _URL + '/ajax/embed', type: 'POST', data: { 'id': id }, success: function(resp) { $('.embed-code').html(resp); $('.spinner').addClass('d-none'); $('#player').removeClass('d-none'); var player = new Plyr(document.getElementById('player'));
+   [ajax] addClass('d-none'); $('.embed-code').removeClass('d-none'); $('.spinner').removeClass('d-none'); $.ajax({ url: _URL + '/ajax/embed', type: 'POST', data: { 'id': id }, success: function(resp) { $('.embed-code').html(resp); $('.spinner').addClass('d-none'); $('#player').removeClass('d-none'); var player = new Plyr(document.getElementById('player')); player.on('ready', function(event)
+   [ajax] .preventDefault(); var $button = $(this); var content_id = $(this).attr('data-id'); if ($button.hasClass('active')) { $.ajax({ url: _URL + '/ajax/follow', type: 'POST', dataType: 'json', data: { 'content_id': content_id } }); $button.removeClass('active'); $button.text(__('Follow')); } else { $.ajax({ url: _URL + '/ajax/follow', type:
+   [player] }, success: function(resp) { $('.embed-code').html(resp); $('.spinner').addClass('d-none'); $('#player').removeClass('d-none'); var player = new Plyr(document.getElementById('player')); player.on('ready', function(event) { var instance = event.detail.plyr; var hslSource = null; var sources = instance.media.querySelectorAll('source'), i; for (i = 0; i < sources.length
+   [player] $('.embed-code').html(resp); $('.spinner').addClass('d-none'); $('#player').removeClass('d-none'); var player = new Plyr(document.getElementById('player')); player.on('ready', function(event) { var instance = event.detail.plyr; var hslSource = null; var sources = instance.media.querySelectorAll('source'), i; for (i = 0; i < sources.length; ++i) { if (sources[i].src.in
+   [player] $('.spinner').addClass('d-none'); $('#player').removeClass('d-none'); var player = new Plyr(document.getElementById('player')); player.on('ready', function(event) { var instance = event.detail.plyr; var hslSource = null; var sources = instance.media.querySelectorAll('source'), i; for (i = 0; i < sources.length; ++i) { if (sources[i].src.indexOf('.m3u8') > -1 || sources[i].src.index
+   [source] ayer.on('ready', function(event) { var instance = event.detail.plyr; var hslSource = null; var sources = instance.media.querySelectorAll('source'), i; for (i = 0; i < sources.length; ++i) { if (sources[i].src.indexOf('.m3u8') > -1 || sources[i].src.indexOf('.txt') > -1 || sources[i].src.indexOf('.ts') > -1) { hslSource = sources[i].src; } } if
+   [source] var instance = event.detail.plyr; var hslSource = null; var sources = instance.media.querySelectorAll('source'), i; for (i = 0; i < sources.length; ++i) { if (sources[i].src.indexOf('.m3u8') > -1 || sources[i].src.indexOf('.txt') > -1 || sources[i].src.indexOf('.ts') > -1) { hslSource = sources[i].src; } } if (hslSource !== null && Hls.isSupported()) {
+   [source] slSource = null; var sources = instance.media.querySelectorAll('source'), i; for (i = 0; i < sources.length; ++i) { if (sources[i].src.indexOf('.m3u8') > -1 || sources[i].src.indexOf('.txt') > -1 || sources[i].src.indexOf('.ts') > -1) { hslSource = sources[i].src; } } if (hslSource !== null && Hls.isSupported()) { var hls = new Hls(); hls
+
+  pruebas de endpoint con data-embed=26773:
+   https://www.doramasprincess.com/api/embed/26773 -> 0 len=0 
+   https://www.doramasprincess.com/api/player/26773 -> 0 len=0 
+   https://www.doramasprincess.com/embed/26773 -> 0 len=0 
+   https://www.doramasprincess.com/player/26773 -> 0 len=0 
+   https://www.doramasprincess.com/ajax/embed?id=26773 -> 200 len=0 
+   POST ajax/embed get_embed -> 200 
+   POST ajax/embed embed -> 200 
+   POST ajax/embed player -> 200 
+   POST ajax/embed get_player -> 200 
+
+DONE
