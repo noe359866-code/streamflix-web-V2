@@ -1,62 +1,67 @@
 'use strict';
 
-/** Prueba de extremo a extremo del pipeline con las fuentes de anime. */
+/** E2E: fuentes de anime por dentro y a través del pipeline (ids reales de IMDb). */
 
 const fs = require('fs');
 const pipeline = require('../stremio-kdramahls/lib/pipeline');
+const anime = require('../stremio-kdramahls/lib/anime');
 
-const CASES = [
-  { id: 'tt7440726:1:1', type: 'series', note: 'Black Clover T1E1' },
-  { id: 'tt7440726:1:3', type: 'series', note: 'Black Clover T1E3' },
-  { id: 'tt12343534:1:1', type: 'series', note: 'Jujutsu Kaisen T1E1' },
-];
+const out = { direct: [], pipeline: [] };
+
+async function direct(siteKey, query, prefer, season, episode) {
+  const site = anime.siteOf(siteKey);
+  const src = anime.createSource(site);
+  const row = { site: siteKey, query };
+  try {
+    const hits = await src.searchShows(query);
+    row.hits = hits.slice(0, 6).map((h) => `${h.title}|${h.slug}`);
+    const pick = hits.find((h) => prefer && prefer.test(h.title)) || hits[0];
+    if (!pick) throw new Error('sin coincidencias');
+    row.picked = pick.title;
+    const meta = await src.getMeta(pick.slug, pick.kind);
+    row.meta = { name: meta.name, episodes: meta.videos.length };
+    const list = await src.getStreams(pick.slug, season, episode, {});
+    row.streams = list.map((s) => ({ url: s.url.slice(0, 100), quality: s.quality, server: s.server, audio: s.audio }));
+    row.diag = list.diag && {
+      page: list.diag.page, embeds: list.diag.embeds, hls: list.diag.hls, reason: list.diag.reason,
+      resolved: (list.diag.resolve && list.diag.resolve.embeds || []).map((e) => `${e.host}:${e.ok ? 'ok' : e.reason}`),
+    };
+  } catch (e) {
+    row.error = e.message.slice(0, 140);
+  }
+  out.direct.push(row);
+}
+
+async function viaPipeline(id) {
+  const r = await pipeline.resolveStreams({
+    id,
+    type: 'series',
+    budgetMs: 60000,
+    fresh: true,
+    sources: pipeline.ALL_SOURCES.filter((s) => ['an-lat', 'an-ia', 'an-aj'].includes(s.key)),
+  }).catch((e) => ({ ok: false, reason: 'EXC ' + e.message }));
+  out.pipeline.push({
+    id,
+    ok: r.ok,
+    reason: r.reason,
+    names: r.info && r.info.names,
+    streams: (r.streams || []).map((s) => ({ url: s.url.slice(0, 90), quality: s.quality, source: s.source, server: s.server, match: s.matchTitle, se: `${s.season}x${s.episode}`, audio: s.audio })),
+    search: (r.search || []).map((x) => `${x.source}=${x.found}${x.error ? `!${x.error.slice(0, 40)}` : ''}`),
+    picks: (r.sources || []).map((s) => `${s.source}:${s.count}${s.error ? `!${s.error.slice(0, 30)}` : ''}`),
+  });
+}
 
 (async () => {
-  const out = [];
-  for (const c of CASES) {
-    const t0 = Date.now();
-    let r;
-    try {
-      // eslint-disable-next-line no-await-in-loop
-      r = await pipeline.resolveStreams({
-        id: c.id,
-        type: c.type,
-        budgetMs: 60000,
-        fresh: true,
-        sources: pipeline.ALL_SOURCES.filter((s) => ['an-lat', 'an-ia', 'an-aj'].includes(s.key)),
-      });
-    } catch (e) {
-      r = { ok: false, error: e.message };
-    }
-    out.push({
-      case: c.note,
-      id: c.id,
-      ok: r.ok,
-      reason: r.reason,
-      ms: Date.now() - t0,
-      names: r.info && r.info.names,
-      queries: r.queries,
-      search: (r.search || []).map((x) => ({
-        source: x.source, query: x.query, found: x.found, error: x.error, ranked: x.ranked, picked: x.picked,
-      })),
-      streams: (r.streams || []).map((s) => ({
-        url: s.url.slice(0, 110), quality: s.quality, server: s.server, source: s.source,
-        audio: s.audio, season: s.season, episode: s.episode, match: s.matchTitle,
-      })),
-      sources: (r.sources || []).map((s) => ({
-        source: s.source, count: s.count, error: s.error,
-        diag: (s.diag || []).map((d) => ({
-          title: d.title, steps: Object.keys(d).filter((k) => d[k] != null),
-          error: d.error, challenge: d.challenge, hls: d.hls,
-          ep: d.episode, detail: d.detail && {
-            embeds: d.detail.embeds, hls: d.detail.hls, reason: d.detail.reason, page: d.detail.page,
-            resolved: (d.detail.resolve && d.detail.resolve.embeds || []).map((e) => ({ host: e.host, ok: e.ok, reason: e.reason })),
-          },
-        })),
-      })),
-    });
-  }
+  await direct('lat', 'black clover', /latino/i, 1, 1);
+  await direct('lat', 'naruto', /latino/i, 1, 1);
+  await direct('ia', 'jujutsu kaisen', null, 1, 1);
+  await direct('ia', 'black clover', null, 1, 1);
+
+  await viaPipeline('tt0409591:1:1');  // Naruto
+  await viaPipeline('tt12343534:1:1'); // Jujutsu Kaisen
+  await viaPipeline('tt2560140:1:1');  // Attack on Titan
+
   fs.writeFileSync(process.argv[2] || '/tmp/e2e.json', JSON.stringify(out, null, 1));
 })().catch((e) => {
-  fs.writeFileSync(process.argv[2] || '/tmp/e2e.json', JSON.stringify({ fatal: e.message }, null, 1));
+  fs.writeFileSync(process.argv[2] || '/tmp/e2e.json', JSON.stringify({ ...out, fatal: e.message }, null, 1));
 });
