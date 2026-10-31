@@ -231,3 +231,28 @@ test('parseDetail: ignora el "N Episodios" de las relacionadas al final', () => 
   assert.equal(d.declaredTotal, 20);
   assert.equal(d.episodes.length, 20);
 });
+
+test('parseSearchResults: DoramaExpress corta antes de "Series Destacadas"', () => {
+  const html = `
+    <h1>Search results for "vincenzo"</h1>
+    <div class="search-results">
+      <div class="item">
+        <a href="https://doramaexpress.com/serie/vincenzo/" title="Vincenzo">
+          <img alt="Vincenzo" src="https://image.tmdb.org/t/p/w500/x.jpg">
+        </a>
+        <h3>Vincenzo</h3>
+      </div>
+    </div>
+    <h2>Series Destacadas</h2>
+    <a href="https://doramaexpress.com/serie/love-in-disguise/">1 Amor Disfrazado 2026 | 3.178 vistas</a>
+    <a href="https://doramaexpress.com/serie/doctor-x-mafia-in-white/">2 Doctora X 2.455 vistas</a>`;
+  const out = wp.parseSearchResults(html, DEX);
+  assert.deepEqual(out.map((x) => x.slug), ['vincenzo']);
+  assert.equal(out[0].title, 'Vincenzo');
+});
+
+test('parseSearchResults: usa el alt del póster si el <a> no tiene title', () => {
+  const html = '<a href="https://doramaexpress.com/serie/agente-kim-reactivado/"><img alt="Agente Kim reactivado" src="x.jpg"></a>';
+  const out = wp.parseSearchResults(html, DEX);
+  assert.equal(out[0].title, 'Agente Kim reactivado');
+});

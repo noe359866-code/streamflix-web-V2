@@ -1,6 +1,6 @@
 {
   "name": "streamflix-kdrama-hls",
-  "version": "2.4.5",
+  "version": "2.4.6",
   "description": "Addon Stremio solo streams: resuelve títulos de IMDb en DoramasYT, DoramasFlix (.co/.in), Doramasia, TuDorama y DoramasFlix.beer y entrega únicamente HLS (.m3u8). Sin catálogo.",
   "type": "commonjs",
   "main": "server.js",
