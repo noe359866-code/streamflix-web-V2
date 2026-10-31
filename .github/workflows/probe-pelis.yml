@@ -23,11 +23,11 @@ jobs:
       - name: Probe
         run: |
           set +e
-          node .probe/p1.js 2>&1 | tee .probe/p1.txt
+          node .probe/p2.js 2>&1 | tee .probe/p2.txt
           git config user.name 'probe-bot'
           git config user.email 'probe@example.com'
-          git add .probe/p1.txt
+          git add .probe/p2.txt
           git commit -m 'chore(probe): pelis [skip ci]' || true
           git push origin HEAD:arena/3a4f0c3c-streamflix-web-v2 || true
 
-# trigger 1793600001
+# trigger 1793600002
