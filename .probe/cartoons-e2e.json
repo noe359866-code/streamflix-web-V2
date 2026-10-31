@@ -1,0 +1,194 @@
+{
+ "direct": [
+  {
+   "site": "lc",
+   "query": "dragon ball z",
+   "hits": [
+    "Dragon Ball Z|41"
+   ],
+   "picked": "Dragon Ball Z",
+   "meta": {
+    "name": "Dragon Ball Z",
+    "episodes": 291,
+    "first": [
+     "1x2864",
+     "1x2865"
+    ]
+   },
+   "streams": [
+    {
+     "url": "https://vd1.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793556883015&srcIp=20.220.102.194&pr=10&",
+     "quality": "480p",
+     "server": "Ok",
+     "audio": "Latino"
+    }
+   ],
+   "diag": {
+    "page": "https://www.lacartoons.com/serie/capitulo/1?t=1",
+    "embeds": 1,
+    "hls": 1,
+    "reason": null,
+    "resolved": [
+     "ok.ru:ok"
+    ]
+   }
+  },
+  {
+   "site": "lc",
+   "query": "coraje",
+   "hits": [
+    "Coraje El Perro Cobarde|5"
+   ],
+   "picked": "Coraje El Perro Cobarde",
+   "meta": {
+    "name": "Coraje El Perro Cobarde",
+    "episodes": 52,
+    "first": [
+     "1x318",
+     "1x319"
+    ]
+   },
+   "streams": [
+    {
+     "url": "https://vd1.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793556885153&srcIp=20.220.102.194&pr=10&",
+     "quality": "480p",
+     "server": "Ok",
+     "audio": "Latino"
+    }
+   ],
+   "diag": {
+    "page": "https://www.lacartoons.com/serie/capitulo/1?t=1",
+    "embeds": 1,
+    "hls": 1,
+    "reason": null,
+    "resolved": [
+     "ok.ru:ok"
+    ]
+   }
+  },
+  {
+   "site": "dm",
+   "query": "iron man",
+   "hits": [
+    "Iron Man (Anime)|iron-man",
+    "Iron Man: Aventuras de hierro|iron-man-aventuras-de-hierro",
+    "Iron Man, La serie animada|iron-man-la-serie-animada",
+    "Los Vengadores unidos|los-vengadores-unidos",
+    "El Escuadrón de Superhéroes|el-escuadron-de-superheroes"
+   ],
+   "picked": "Iron Man (Anime)",
+   "meta": {
+    "name": "Iron Man (Anime)",
+    "episodes": 12,
+    "first": [
+     "1x1",
+     "1x2"
+    ]
+   },
+   "streams": [
+    {
+     "url": "https://ok6-30.vkuser.net/video.m3u8?cmd=videoPlayerCdn&expires=1793556887143&srcIp=20.220.102.194&p",
+     "quality": "480p",
+     "server": "Okru",
+     "audio": "Latino"
+    }
+   ],
+   "diag": {
+    "page": "https://danimados.cc/episodios/iron-man-1x1/",
+    "embeds": 1,
+    "options": 1,
+    "hls": 1,
+    "reason": null,
+    "resolved": [
+     "ok.ru:ok"
+    ]
+   }
+  },
+  {
+   "site": "dm",
+   "query": "scooby",
+   "hits": [
+    "Scooby Doo y compañía|scooby-doo-y-compania",
+    "¡Enróllate, Scooby-Doo!|enrollate-scooby-doo",
+    "Scooby-Doo! Misterios, S. A.|scooby-doo-misterios-s-a",
+    "Shaggy y Scooby-Doo detectives|shaggy-y-scooby-doo-detectives",
+    "¿Qué hay de nuevo, Scooby-Doo?|que-hay-de-nuevo-scooby-doo",
+    "Un cachorro llamado Scooby Doo|un-cachorro-llamado-scooby-doo"
+   ],
+   "picked": "Scooby Doo y compañía",
+   "meta": {
+    "name": "Scooby Doo y compañía",
+    "episodes": 52,
+    "first": [
+     "1x1",
+     "1x2"
+    ]
+   },
+   "streams": [
+    {
+     "url": "https://callistanise.com/stream/B3aoBLN3yjxJsrOWDUhEVQ/hjkrhuihghfvu/1793513696/19208453/master.m3u8",
+     "quality": "1080p",
+     "server": "Vidhide",
+     "audio": "Latino"
+    }
+   ],
+   "diag": {
+    "page": "https://danimados.cc/episodios/scooby-doo-y-compania-1x1/",
+    "embeds": 4,
+    "options": 4,
+    "hls": 1,
+    "reason": null,
+    "resolved": [
+     "bysedikamoum.com:sin .m3u8 en el embed",
+     "voe.sx:sin .m3u8 en el embed",
+     "hglink.to:sin .m3u8 en el embed",
+     "minochinos.com:ok"
+    ]
+   }
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "tt0088482:1:1",
+   "ok": false,
+   "reason": "sin coincidencias en las webs",
+   "names": [
+    "The Best Times"
+   ],
+   "search": [
+    "ct-lc=0",
+    "ct-dm=0"
+   ],
+   "streams": [],
+   "sources": []
+  },
+  {
+   "id": "tt0182621:1:1",
+   "ok": false,
+   "reason": "sin coincidencias en las webs",
+   "names": [
+    "The PJs"
+   ],
+   "search": [
+    "ct-lc=0",
+    "ct-dm=0"
+   ],
+   "streams": [],
+   "sources": []
+  },
+  {
+   "id": "tt1442064:1:1",
+   "ok": false,
+   "reason": "sin coincidencias en las webs",
+   "names": [
+    "Brick City"
+   ],
+   "search": [
+    "ct-lc=0",
+    "ct-dm=0"
+   ],
+   "streams": [],
+   "sources": []
+  }
+ ]
+}
