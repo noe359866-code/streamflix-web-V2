@@ -1,0 +1,29 @@
+
+=== LC /serie/capitulo/2864?t=1 -> 200 | iframes: ['https://cubeembed.rpmvid.com/#dkwyp']
+
+=== LC /serie/capitulo/318?t=1 -> 200 | iframes: ['https://cubeembed.rpmvid.com/#fm8vz']
+
+=== LC /serie/capitulo/1?t=1 -> 200 | iframes: ['https://ok.ru/videoembed/1392690399817']
+
+=== LC /serie/capitulo/5?t=1 -> 200 | iframes: ['https://ok.ru/videoembed/1392689875529']
+
+=== cubeembed raiz -> 200 (1753)
+  first: <!doctype html> <html lang="en">     <head>         <meta charset="UTF-8" />         <link rel="icon" type="image/svg+xml" href="/favicon.png" />         <meta name="viewport" content="width=device-width, initial-scale=1.0" />         <title>Loading...</title>       <script type="module" crossorigin
+
+=== cubeembed /embed/1392690399817 -> 404 (919 chars)
+  m3u8: []
+  mp4: []
+  keys: []
+  first: <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><center>openresty</center> <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.
+
+=== cubeembed /e/1392690399817 -> 404 (919 chars)
+  m3u8: []
+  mp4: []
+  keys: []
+  first: <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><center>openresty</center> <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.
+
+=== cubeembed /video/1392690399817 -> 404 (919 chars)
+  m3u8: []
+  mp4: []
+  keys: []
+  first: <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><center>openresty</center> <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.
