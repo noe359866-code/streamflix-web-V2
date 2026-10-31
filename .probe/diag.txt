@@ -1,25 +1,15 @@
-== byse playback ==
-  status 200 claves id,code,title,description,duration_seconds,views,downloads,created_at,owner_id,owner_login,poster_url,allowed_countries,banned_countries,banned_ips,embed_domain_allowed,premium_only,download_allowed,tracks,playback,cache_status
-  playback claves: algorithm,iv,payload,key_parts,version,expires_at
-  playback: {"algorithm":"AES-256-GCM","iv":"bW-UCOqy8h_-gFH-","payload":"nlClIC2p8j9pGC7SW8gfogO1V0TIp6YBwk4VNprQ…","key_parts":["gdVEyMzqNzC0fVFShdrVYLKuuuVIl8ec","vpLqKZTOk6acQSzzH5OwAp4IkmeEBwk8","BQzbsiWEipYKtI5Ulrg_P-bOHMgPCD7A","vUT2D3IlcFcfRyVP7qk8MY2yShUO6J7d","YeoLz9IqXDf6SJQoQHEB_doRjLLMFCcl","lAVZ2J0aqGOaEYE3z7r8rbEet2z9SRmk","lbo91mtznuNeyYGhGMxZHv-tATVNOAV0","07myaF0djhXuH6uDLe6Fsg","WHiQrTE0v-BKjpVFUarYx5q5vHhUaMTs","SdMJRHU6gx9LH3rND7ZLRkVGmwOoNiZZ","z7w2ND_adhhjqqm0SBt1FdzhZWTax9wc","2OwdDQ
-  iv bytes 12 payload bytes 557
-  intento key_parts: 704 bytes
-  ✗ Invalid key length
-  frame playback status: 200
+version: 15 expires: 2026-10-31T21:20:14.4509317Z parts: 30
+longitudes de parte: 24,16
+concat bytes 704 iv 12 payload 555
+  ✗ sha256(concat): Unsupported state or unable to authenticate data
+  ✗ sha256(concat hex str): Unsupported state or unable to authenticate data
+  ✗ sha256(join b64): Unsupported state or unable to authenticate data
+  ✗ concat[0:32]: Unsupported state or unable to authenticate data
+  ✗ concat[-32:]: Unsupported state or unable to authenticate data
+  ✗ md5(concat)x2: Unsupported state or unable to authenticate data
+  ✗ sha256(parts[0..2]): Unsupported state or unable to authenticate data
 
-== cinehdplus: todas las pestañas ==
-  pestañas: 10 voe,mixdropp,veev,streamplay,streamtape,voe,mixdropp,veev,streamplay,streamtape
-  voe: 200 → https://voe.sx/e/oedy1z2jd2ab
-     resolve: null
-  mixdropp: 200 → https://mixdrop.top/e/l76xpnkguelepk
-     resolve: null
-  veev: 200 → https://veev.to/e/q8cvbdzamwfl
-     resolve: null
-  streamplay: 200 → https://streamplay.to/embed-0vb48auuuky5.html
-     resolve: null
-  streamtape: 200 → https://streamtape.to/e/qMxJlJk96dSYzZ
-     resolve: null
-  voe: 200 → https://voe.sx/e/x43xg007i9tv
-     resolve: null
+frame playback: 200 <!doctype html> <html lang="en"> <head> <meta charset="utf-8" /> <link rel="icon" type="image/svg+xml" href="/assets/images/logo.svg" /> <meta name="viewport" content="width=device-width, initial-scale=1" /> <title>Byse 
+  frame JSON ERR Unexpected token '<', "<!doctype "... is not valid JSON
 
 DONE
