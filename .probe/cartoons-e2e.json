@@ -20,10 +20,12 @@
     "page": "https://www.lacartoons.com/serie/capitulo/2864?t=1",
     "embeds": 1,
     "hls": 0,
-    "reason": "los embeds no devolvieron .m3u8",
-    "resolved": [
-     "cubeembed.rpmvid.com:sin .m3u8 en el embed"
-    ]
+    "reason": "la página no trae reproductores",
+    "cube": {
+     "code": "dkwyp",
+     "error": "CubeEmbed: la respuesta no parece cifrada"
+    },
+    "resolved": []
    }
   },
   {
@@ -46,10 +48,12 @@
     "page": "https://www.lacartoons.com/serie/capitulo/2868?t=1",
     "embeds": 1,
     "hls": 0,
-    "reason": "los embeds no devolvieron .m3u8",
-    "resolved": [
-     "cubeembed.rpmvid.com:sin .m3u8 en el embed"
-    ]
+    "reason": "la página no trae reproductores",
+    "cube": {
+     "code": "j6vdd",
+     "error": "CubeEmbed: la respuesta no parece cifrada"
+    },
+    "resolved": []
    }
   },
   {
@@ -72,10 +76,40 @@
     "page": "https://www.lacartoons.com/serie/capitulo/318?t=1",
     "embeds": 1,
     "hls": 0,
-    "reason": "los embeds no devolvieron .m3u8",
-    "resolved": [
-     "cubeembed.rpmvid.com:sin .m3u8 en el embed"
+    "reason": "la página no trae reproductores",
+    "cube": {
+     "code": "fm8vz",
+     "error": "CubeEmbed: la respuesta no parece cifrada"
+    },
+    "resolved": []
+   }
+  },
+  {
+   "site": "lc",
+   "query": "coraje",
+   "hits": [
+    "Coraje El Perro Cobarde|5"
+   ],
+   "picked": "Coraje El Perro Cobarde",
+   "meta": {
+    "name": "Coraje El Perro Cobarde",
+    "episodes": 52,
+    "first": [
+     "1x1",
+     "1x2"
     ]
+   },
+   "streams": [],
+   "diag": {
+    "page": "https://www.lacartoons.com/serie/capitulo/320?t=1",
+    "embeds": 1,
+    "hls": 0,
+    "reason": "la página no trae reproductores",
+    "cube": {
+     "code": "3d1ro",
+     "error": "CubeEmbed: la respuesta no parece cifrada"
+    },
+    "resolved": []
    }
   },
   {
@@ -99,10 +133,11 @@
    },
    "streams": [
     {
-     "url": "https://vd677.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793557264421&srcIp=172.172.237.68&pr=1",
+     "url": "https://vd589.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793560078947&srcIp=4.236.172.148&pr=10&srcAg=CHR",
      "quality": "480p",
      "server": "Okru",
-     "audio": "Latino"
+     "audio": "Latino",
+     "subs": 0
     }
    ],
    "diag": {
@@ -138,10 +173,11 @@
    },
    "streams": [
     {
-     "url": "https://callistanise.com/stream/S6EbthwMWhoZwHbGaUxLxQ/hjkrhuihghfvu/1793514068/19208453/master.m3u8",
+     "url": "https://callistanise.com/stream/tjn3hmRH3f1nBHJkNkj_vQ/hjkrhuihghfvu/1793516884/19208453/master.m3u8",
      "quality": "1080p",
      "server": "Vidhide",
-     "audio": "Latino"
+     "audio": "Latino",
+     "subs": 0
     }
    ],
    "diag": {
@@ -172,7 +208,7 @@
    ],
    "streams": [
     {
-     "url": "https://callistanise.com/stream/l51KNv6mon2cE0Ql0UZgyg/hjkrhuihghfvu/1793514073/40825657/m",
+     "url": "https://callistanise.com/stream/DTVSJcTUL029ncnsfLbdTg/hjkrhuihghfvu/1793516887/40825657/m",
      "quality": "1080p",
      "source": "Danimados",
      "server": "Vidhide",
@@ -186,31 +222,40 @@
    ]
   },
   {
-   "id": "tt0220880:1:1",
+   "id": "tt0214341:1:2",
+   "ok": true,
+   "names": [
+    "Dragon Ball Z"
+   ],
+   "search": [
+    "ct-lc=1",
+    "ct-dm=8"
+   ],
+   "streams": [
+    {
+     "url": "https://callistanise.com/stream/4ezhBLBuPWNh0AlYzxc_0w/hjkrhuihghfvu/1793516890/40825674/m",
+     "quality": "1080p",
+     "source": "Danimados",
+     "server": "Vidhide",
+     "match": "Dragon Ball Z",
+     "se": "1x2"
+    }
+   ],
+   "sources": [
+    "ct-lc:0",
+    "ct-dm:1"
+   ]
+  },
+  {
+   "id": "tt0063950:1:1",
    "ok": false,
    "reason": "sin coincidencias en las webs",
    "names": [
-    "Courage the Cowardly Dog"
+    "Scooby Doo, Where Are You!"
    ],
    "search": [
     "ct-lc=0",
     "ct-dm=0"
-   ],
-   "streams": [],
-   "sources": []
-  },
-  {
-   "id": "tt1671493:1:1",
-   "ok": false,
-   "reason": "sin coincidencias en las webs",
-   "names": [
-    "UFO: The Greatest Story Ever Denied II: Moon Rising"
-   ],
-   "search": [
-    "ct-lc=0",
-    "ct-dm=0",
-    "ct-lc=1",
-    "ct-dm=2"
    ],
    "streams": [],
    "sources": []
