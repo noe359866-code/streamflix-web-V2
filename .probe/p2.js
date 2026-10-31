@@ -22,6 +22,7 @@ async function get(url, ref, accept) {
 
 const brief = (s, n = 220) => String(s || '').replace(/\s+/g, ' ').slice(0, n);
 const uniq = (a) => [...new Set(a)];
+const bool = (v) => (v ? 'sí' : 'no');
 
 function anchors(b, re, limit = 8) {
   const out = [];
