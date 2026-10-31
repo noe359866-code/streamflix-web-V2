@@ -159,7 +159,11 @@ la que sale, así que en Stremio se distingue el origen.
   players con JavaScript tras un temporizador de 60 s y ofrece servidores
   propios (“Abyss”, “Dual Latino”), así que hoy devuelve 0 embeds. El mapeo de
   temporada/episodio sí funciona, que es lo que faltaba para tenerla como
-  fuente propia.
+  fuente propia. Además, su WAF devuelve **503 a la IP de BeamUp** (el sitio
+  sí responde a un navegador normal): cuando eso pasa, el addon reintenta la
+  página por un lector público (`r.jina.ai` y compañía) y recuerda el host
+  durante 10 min. Si el lector tampoco responde, `/debug` muestra el código
+  HTTP y un trozo del cuerpo del error.
 - **DoramasFlix.beer** ⚠️ es otro sitio (WordPress) con catálogo propio, mucho
   más centrado en estrenos 2026 (`tigers-sniff-the-rose-2026`); el slug del
   episodio no lleva el año. Búsqueda `/?s=` operativa, pero su índice no
@@ -222,6 +226,8 @@ ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb      # sin DoramasYT
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
 | `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasarla al proxy |
+| `WP_READER_FALLBACK` | `1` | si un sitio WP rechaza la IP del hosting, reintentar por un lector público |
+| `READERS` | `r.jina.ai`, allorigins, codetabs | lectores de respaldo, en orden (`{url}` / `{urlenc}`) |
 | `BLOCK_MS` | `1200000` | minutos (ms) que un host bloqueado queda aparcado |
 | `VERIFY_HLS` | `1` | verificar que el `.m3u8` es un manifiesto real |
 | `STREAM_BUDGET_MS` | `40000` | presupuesto por petición de streams |
