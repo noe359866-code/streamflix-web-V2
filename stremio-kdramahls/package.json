@@ -1,0 +1,18 @@
+{
+  "name": "streamflix-kdrama-hls",
+  "version": "1.1.0",
+  "description": "Addon Stremio: K-Dramas en español desde DoramasYT, DoramasFlix y AsiaLiveAction. Solo streams HLS (.m3u8).",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "stremio-addon-sdk": "^1.6.0"
+  }
+}
