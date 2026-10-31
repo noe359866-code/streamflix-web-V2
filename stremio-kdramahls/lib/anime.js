@@ -314,6 +314,7 @@ function latParseEpisode(html) {
  * si se pide explícitamente con `LATANIME_BUSCAR=1`.
  */
 const LAT_BUSCAR = process.env.LATANIME_BUSCAR === '1';
+const LAT_PROXY = process.env.LATANIME_PROXY === '1';
 
 async function latSearch(site, query) {
   if (!LAT_BUSCAR) return latSearchByLetter(site, query);
@@ -393,15 +394,18 @@ async function latStreams(site, slug, want, opts = {}) {
   const first = await finishStreams(site, parsed.embeds, page.body, page.url, want, diag, opts, audio);
   if (first.length) return first;
 
-  // Plan B: pasar los embeds por el reproductor propio del sitio.
-  if (parsed.proxy && parsed.embeds.length && !breakerOpen(site, 'content')) {
+  // Plan B (opcional): pasar los embeds por el reproductor propio del sitio.
+  // Cuesta una tanda de peticiones más, así que solo se usa con LATANIME_PROXY=1.
+  if (LAT_PROXY && parsed.proxy && parsed.embeds.length && !breakerOpen(site, 'content')) {
     const viaProxy = parsed.embeds.map((e) => ({
       url: `${parsed.proxy.replace(/=$/, '')}${encodeURIComponent(e.url)}`,
       server: e.server,
       lang: e.lang,
       proxy: true,
     }));
+    const firstDiag = { embeds: diag.embeds, hls: diag.hls, reason: diag.reason, resolve: diag.resolve };
     diag.proxy = viaProxy.length;
+    diag.first = firstDiag;
     const second = await finishStreams(site, viaProxy, '', page.url, want, diag, opts, audio);
     if (second.length) return second;
   }
