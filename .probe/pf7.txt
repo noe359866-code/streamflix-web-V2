@@ -1,0 +1,91 @@
+################# CINEHDPLUS goto (cola)
+
+voe -> 200 (8016 chars) TAIL:
+.2 1 1.7 1.6 1.5.6-.2.9-.8.8-1.4" stroke="#000"/><path d="m86.8 42.3.4 2.2c.1.4.1.7.2 1.1l.1 1.1c.1 1.2-.9 2.3-2.2 2.3-1.3 0-2.5-.8-2.5-1.9l-.1-1c0-.3-.1-.6-.2-1l-.3-1.9m14-2.9.5 2.7c.1.5.2.9.2 1.4l.1 1.4c.1 1.5-.9 2.8-2.2 2.9-1.3 0-2.5-1.1-2.6-2.4l-.1-1.3c0-.4-.1-.8-.2-1.2l-.4-2.5" fill="#6994b7" stroke="#000"/><path d="M91.1 34.1c.3.7 0 1.4-.7 1.6-.6.2-1.3-.1-1.6-.7-.2-.6 0-1.4.7-1.6.6-.3 1.3.1 1.6.7zm-5.6 2.2c.2.6-.1 1.2-.7 1.5-.6.2-1.3 0-1.5-.6-.3-.5.1-1.2.7-1.4.6-.3 1.3-.1 1.5.5z" fill="#000"/></g></svg>
+<span class="ld-tx">Un momento estamos generando el enlace...</span>
+<span class="ld-dot"><i></i><i></i><i></i></span>
+</div>
+</div>
+<script>
+		    function ejecutar(){
+				document.getElementById("FbAns").submit();
+			}
+			document.addEventListener('DOMContentLoaded', function() {
+			 ejecutar()
+			});
+		</script>
+<form action="rd.php" id="FbAns" method="POST">
+<input type="hidden" id="url" name="url" value="VTJGc2RHVmtYMStWV1poY3BDb2pydU9OZ0VWYkREZ1EvL0dsZHdHUFVjYVhIVHBObWNtMHp3TnNSNmdUUjFlK2U5VmlGajMzclZBdFpqQ1dPR3hJbUs1QU9iU0ExTE9PVnZwRDdEWFZOTlU9" />
+</form>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5353d6d7bd44c71',t:'MTc5MzQ3Njc2Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5353d6d7bd44c71',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1caaf519b476407cb91e28bc4972a6b3","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
+
+  urls: ['https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092']
+
+mixdropp -> 200 (8016 chars) TAIL:
+.2 1 1.7 1.6 1.5.6-.2.9-.8.8-1.4" stroke="#000"/><path d="m86.8 42.3.4 2.2c.1.4.1.7.2 1.1l.1 1.1c.1 1.2-.9 2.3-2.2 2.3-1.3 0-2.5-.8-2.5-1.9l-.1-1c0-.3-.1-.6-.2-1l-.3-1.9m14-2.9.5 2.7c.1.5.2.9.2 1.4l.1 1.4c.1 1.5-.9 2.8-2.2 2.9-1.3 0-2.5-1.1-2.6-2.4l-.1-1.3c0-.4-.1-.8-.2-1.2l-.4-2.5" fill="#6994b7" stroke="#000"/><path d="M91.1 34.1c.3.7 0 1.4-.7 1.6-.6.2-1.3-.1-1.6-.7-.2-.6 0-1.4.7-1.6.6-.3 1.3.1 1.6.7zm-5.6 2.2c.2.6-.1 1.2-.7 1.5-.6.2-1.3 0-1.5-.6-.3-.5.1-1.2.7-1.4.6-.3 1.3-.1 1.5.5z" fill="#000"/></g></svg>
+<span class="ld-tx">Un momento estamos generando el enlace...</span>
+<span class="ld-dot"><i></i><i></i><i></i></span>
+</div>
+</div>
+<script>
+		    function ejecutar(){
+				document.getElementById("FbAns").submit();
+			}
+			document.addEventListener('DOMContentLoaded', function() {
+			 ejecutar()
+			});
+		</script>
+<form action="rd.php" id="FbAns" method="POST">
+<input type="hidden" id="url" name="url" value="VTJGc2RHVmtYMTlVWURwMlFHbk5ycUdQMFJ6QlU2RC9mRFpGdGgwV2c5RExNaStZYnhvSVliSC9uSG5UdmhMTzJwck9BNmY5ckw0QTIrZVNFTmYzM0J4K0hzbURsUjVDUVY5N3RmU0t4bkE9" />
+</form>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5353d793ee5229f',t:'MTc5MzQ3Njc2NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5353d793ee5229f',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1caaf519b476407cb91e28bc4972a6b3","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
+
+  urls: ['https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092']
+
+################# PELISFORTE okhd/bysedik
+okhd -> 200 (20412 chars)
+  eval: True
+  scripts: ['/js/jquery.min.js', '/js/xupload.js', '/js/jquery.cookie.js', '//endlesshandbaglinked.com/on.js', '/js/localstorage-slim.js', '/js/pop.js', 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092']
+  packed/urls: ['https://img.videothumbs.net/4g76nvwnzw5w.jpg', 'https://mc.yandex.ru/metrika/tag.js?id=106510739', 'https://mc.yandex.ru/watch/106510739', 'https://okhd.nu/premium.html', 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092']
+  tail: 8678e7f9b394ef332||hash|view_id|op|dl|adbon|window|over_player_msg||Secure|None|SameSite|domain|toGMTString|expires|1000|getTime|setTime|Date|createCookieSec|at|RegExp|match|readCookie|const|bufferChange||pause|remove|show|complete|play|ttl|round|Math|set||slow|fadeIn|video_ad_fadein|time|cache|no|Cache|Content|headers|ajaxSetup|v2done|tott|vastdone2|vastdone1|playbackRateControls|cast|aboutlink|OkHD|abouttext|268p|684|532p|1511|qualityLabels|fontOpacity|backgroundOpacity|Tahoma|fontFamily|303030|backgroundColor|FFFFFF|color|userFontScale|auto|preload|landscape|fullscreenOrientationLock|8634|duration|uniform|stretching|height|width|jpg|4g76nvwnzw5w|||net|videothumbs|img|image|sp|sg|ads|tiktok|w25iv97cec|srv|43200|LFZTghxugd1y6kz0nY03Q3i3pZtciigAQ2ANdpxBsgA|m3u8|master|urlset|4g76nvwnzw5w_|00003|01|hls2|p14xskh77k|file|sources|setup|vplayer'.split('|'))) </script>    <script src="/js/pop.js"></script> <Script> $(function() {   	if( window.cRAds === undefined ){ $('#adbd').css('display','table'); }  	   }); </Script>     <!-- Javascript Alt Ads code start --> 	 	 	 <!-- Javascript Alt Ads code end -->   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8f3ba23e10cf480fa076e59d1f15e29f","r":1,"spa":2}' crossorigin="anonymous"></script> </BODY></HTML>
+
+################# PELISJUANITA series
+  /api/rest/v1/search?q=anatomia&kind=series                 -> 200 items=0 []
+  /api/rest/v1/search?q=visionquest                          -> 200 items=1 [('serie', 'visionquest-2026')]
+  /api/rest/v1/listing?kind=series&order=recent&page=1&limit=2 -> 200 items=2 [('serie', 'anatomia-segun-grey-2005'), ('serie', 'los-expedientes-secretos-x')]
+
+  serie content: 200 claves=['cast', 'comments', 'crew', 'episode_loader', 'episode_seasons', 'episodes', 'features', 'item', 'overview', 'related']
+   player_url= seasons=23 eps=466 id=16341798
+   episode_seasons: [{"air_date": "2005-03-27", "count": 9, "first_episode": 1, "last_episode": 9, "name": "Temporada 1", "overview": "Meredith Grey es una brillante interna de cirug\u00eda en el hospital Seattle Grace. Junto con sus compa\u00f1eros cirujanos, Meredith intenta lidiar con los problemas diarios y los dra
+   episodes: []
+   episodes api -> 200 {"cursor":"s1:p1","episodes":[{"air_date":null,"episode":1,"episode_type":null,"overview":null,"playable":true,"player_url":"https://videoapp.mov/e/tv/1416/1/1","runtime":null,"season":1,"still_path":null,"title":null,"url":"/serie/anatomia-segun-grey-2005/temporada-1/episodio-1","vote_average":null,"vote_count":null},{"air_date":null,"episode":2,"episode_type":null,"overview":null,"playable":true,"player_url":"https://videoapp.mov/e/tv/1416/1/2","runtime":null,"season":1,"still_path":null,"title":null,"url":"/serie/anatomia-segun-grey-2005/temporada-1/episodio-2","vote_average":null,"vote_count":null},{"air_date":null,"episode":3,"episode_type":null,"overview":null,"playable":true,"player_u
+
+################# LAMOVIE (UAs)
+
+  chrome     -> 200 final=https://lamovie.org/ (45085 chars) links=8
+      ['https://lamovie.org/novelas/']
+
+  googlebot  -> 200 final=https://lamovie.org/ (45085 chars) links=8
+      ['https://lamovie.org/novelas/']
+
+  mobile     -> 200 final=https://lamovie.org/ (45085 chars) links=8
+      ['https://lamovie.org/novelas/']
+
+  /series/visionquest-2026/    -> 200 (45560 chars) iframes=[]
+     data-*: ['data-cf-beacon', 'data-cp-domain', 'data-cp-host', 'data-key', 'data-src']
+     [player] scine","slug":"universcine","tax":"providers"},"522":{"name":"meJane","slug":"mejane","tax":"providers"},"523":{"name":"Player","slug":"player","tax":"providers"},"493":{"name":"Hulu","slug":"hulu","tax":"providers"},"492":{"name":"Premiery Canal+","slug":"premiery-canal","tax":"providers"},"581":{"name":"Spectrum On D
+     [embed] 2026) RSS de los comentarios" href="https://lamovie.org/series/visionquest-2026/feed/" /> <link rel="alternate" title="oEmbed (JSON)" type="application/json+oembed" href="https://lamovie.org/wp-json/oembed/1.0/embed?url=https%3A%2F%2Flamovie.org%2Fseries%2Fvisionquest-2026%2F" /> <link rel="alternate" title="oEmbed (XM
+
+  /novelas/                    -> 200 (47035 chars) iframes=[]
+     data-*: ['data-cf-beacon', 'data-cp-domain', 'data-cp-host', 'data-key', 'data-src']
+     [player] scine","slug":"universcine","tax":"providers"},"522":{"name":"meJane","slug":"mejane","tax":"providers"},"523":{"name":"Player","slug":"player","tax":"providers"},"493":{"name":"Hulu","slug":"hulu","tax":"providers"},"492":{"name":"Premiery Canal+","slug":"premiery-canal","tax":"providers"},"581":{"name":"Spectrum On D
+     [embed] ratis &raquo; Novelas RSS de los comentarios" href="https://lamovie.org/novelas/feed/" /> <link rel="alternate" title="oEmbed (JSON)" type="application/json+oembed" href="https://lamovie.org/wp-json/oembed/1.0/embed?url=https%3A%2F%2Flamovie.org%2Fnovelas%2F" /> <link rel="alternate" title="oEmbed (XML)" type="text/xml
+
+  /pelicula/animales/          -> 404 (43541 chars) iframes=[]
+     data-*: ['data-cf-beacon', 'data-cp-domain', 'data-cp-host', 'data-key', 'data-src']
+     [player] scine","slug":"universcine","tax":"providers"},"522":{"name":"meJane","slug":"mejane","tax":"providers"},"523":{"name":"Player","slug":"player","tax":"providers"},"493":{"name":"Hulu","slug":"hulu","tax":"providers"},"492":{"name":"Premiery Canal+","slug":"premiery-canal","tax":"providers"},"581":{"name":"Spectrum On D
+     [embed]  		blockquote, 		canvas, 		caption, 		center, 		cite, 		code, 		dd, 		del, 		details, 		dfn, 		div, 		dl, 		dt, 		em, 		embed, 		fieldset, 		figcaption, 		figure, 		footer, 		form, 		h1, 		h2, 		h3, 		h4, 		h5, 		h6, 		header, 		hgroup, 		i, 		iframe, 		img, 		ins, 		kbd, 		label, 		legend, 		li, 		mark, 		menu, 		nav,
