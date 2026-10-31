@@ -1,0 +1,22 @@
+
+========================================================================
+## animeyt rutas
+  rutas 200 len 6018
+   {"namespace":"aniyt\/v1","routes":{"\/aniyt\/v1":{"namespace":"aniyt\/v1","methods":["GET"],"endpoints":[{"methods":["GET"],"args":{"namespace":{"default":"aniyt\/v1","required":false},"context":{"default":"view","required":false}}}],"_links":{"self":[{"href":"https:\/\/animeyt.cc\/wp-json\/aniyt\/v1"}]}},"\/aniyt\/v1\/stats\/(?P<id>\\d+)":{"namespace":"aniyt\/v1","methods":["GET"],"endpoints":[{"methods":["GET"],"args":[]}]},"\/aniyt\/v1\/me\/(?P<id>\\d+)":{"namespace":"aniyt\/v1","methods":["GET"],"endpoints":[{"methods":["GET"],"args":[]}]},"\/aniyt\/v1\/reaction":{"namespace":"aniyt\/v1","methods":["POST"],"endpoints":[{"methods":["POST"],"args":[]}],"_links":{"self":[{"href":"https:\/\/animeyt.cc\/wp-json\/aniyt\/v1\/reaction"}]}},"\/aniyt\/v1\/rating":{"namespace":"aniyt\/v1","methods":["POST"],"endpoints":[{"methods":["POST"],"args":[]}],"_links":{"self":[{"href":"https:\/\/animeyt.cc\/wp-json\/aniyt\/v1\/rating"}]}},"\/aniyt\/v1\/list":{"namespace":"aniyt\/v1","methods":["POST"],"endpoints":[{"methods":["POST"],"args":[]}],"_links":{"self":[{"href":"https:\/\/animeyt.cc\/wp-json\/aniyt\/v1\/list"}]}},"\/aniyt\/v1\/report":{"namespace":"aniyt\/v1","methods":["POST"],"endpoints":[{"methods":["POST"],"args":[]}],"_links":{"self":[{"href":"https:\/\/animeyt.cc\/wp-json\/aniyt\/v1\/report"}]}},"\/aniyt\/v1\/comments\/me":{"namespace":"aniyt\/v1","methods":["GET"],"endpoints":[{"methods":["GET"],"args":[]}],"_links":{"self":[{"href":"https:\/\/animeyt.cc\/wp-json\/aniyt\/v1
+   q=one%20piece -> 200 results=8 {"id":110436,"title":"One Piece: Heroines","title_english":"","type":"Especial","status":"Finalizado","season":"Verano 2026","rating":6,"url":"https://animeyt.cc/tv/one-piece-heroines/","image":"https
+   q=one-piece -> 200 results=0 
+   search=one%20piece -> 200 results={"code":"rest_missing_callback_param","message":"Parámetro(s 
+   q=dragon%20ball -> 200 results=3 {"id":116093,"title":"Dragon Ball Super: Beerus","title_english":"DBS - Dragon Ball Super: Beerus","type":"TV","status":"Próximo","season":"Otoño 2026","rating":9.5,"url":"https://animeyt.cc/tv/dragon
+   q=a -> 200 results=0 
+
+========================================================================
+## utelevision cadena
+  vs_src -> https://stellarconductornexus.com/embed/movie/tt0113243?vs=FYlZoGATkhber8HeuHzya5yeO1sPRf0ndYrcH0bdQYtDrHUooyZmtm9w34qEYIcKs2TfIEZv6fhotoa4NYydmjDUmmuz_BgR
+  player https://stellarconductornexus.com/embed/movie/tt0113243?vs=F -> 0 len=0
+   iframes: -
+   m3u8: -
+   sources: -
+   hosts: 
+   resolve: HLS 0 {"embeds":[{"url":"https://stellarconductornexus.com/embed/movie/tt0113243?vs=FYlZoGATkhber8HeuHzya5yeO1sPRf0ndYrcH0bdQYtDrHUooyZmtm9w34qEYIcKs2TfIEZv6fhotoa4NYydmjDUmmuz_BgR","host":"stellarconductornexus.com","kind":"generic","ms":249,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"HTTP 403 en https://stellarconductornexus.com/embed/movie/tt0113243?vs=FYlZoGATkhber8HeuHzya5yeO1sPRf0ndYrcH0bdQYtDrHUooyZmtm9w34qEYIcKs2TfIEZv6fhotoa4NYydmjDUmmuz_BgR","probe":"Host bloqueado temporalmente: stellarconductornexus.com"}]}
+
+DONE
