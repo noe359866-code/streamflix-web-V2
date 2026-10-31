@@ -14,18 +14,24 @@
  *   episodio  /episodio/<slug>/         (el slug NO lleva SxE: se saca del
  *                                        listado de la ficha)
  *
- * Reproductores (Dooplay de serie)
- *   <li class="dooplay_player_option" data-post="596" data-nume="1" data-type="movie">
- *     <span class="title">Opción 1</span><span class="server">Filemoon</span>
- *     <img src="…/lat.png">
- *   </li>
+ * Reproductores
  *
- * y el embed se pide al tema con el id del post:
- *   1) GET  /wp-json/dooplayer/v2/<post>/<type>/<nume>   -> { embed_url }
- *   2) POST /wp-admin/admin-ajax.php  action=doo_player_ajax&post&nume&type
+ *   1) Dooplay clásico: la página trae las opciones ya pintadas
+ *        <li class="dooplay_player_option" data-post="596" data-nume="1" data-type="movie">
+ *          <span class="title">Opción 1</span><span class="server">Filemoon</span>
+ *          <img src="…/lat.png">
+ *        </li>
+ *      y el embed se pide al tema con el id del post:
+ *        GET  /wp-json/dooplayer/v2/<post>/<type>/<nume>   -> { embed_url }
+ *        POST /wp-admin/admin-ajax.php  action=doo_player_ajax&post&nume&type
  *
- * Además, el sitio tiene su propia app (REST `dtp/app/v1/...`) firmada con
- * HMAC, así que no se usa: la vía del tema sigue expuesta y no necesita firma.
+ *   2) Build nueva con player propio en JavaScript (“Cargando vídeo…”,
+ *      “Servidor 1…7”, pestañas Latino/Subtitulado): el HTML no trae ni un
+ *      embed y las fuentes salen de `dtp/app/v1/sources/<id>`, una ruta
+ *      firmada con HMAC. Ahí se busca el id del post por la API de WordPress
+ *      (`/wp/v2/{movies,tvshows,episodes}?slug=`) y se intenta igualmente el
+ *      reproductor del tema; si tampoco hay suerte, `diag.player === 'js'` y
+ *      el motivo quedan en `/debug` (nada de vacíos silenciosos).
  *
  * ⚠️ Cloudflare: detodopeliculas.nu responde un *managed challenge* (403,
  * "Just a moment…") a IPs de datacenter —comprobado desde GitHub Actions—.
