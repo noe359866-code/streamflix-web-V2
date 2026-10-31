@@ -392,12 +392,11 @@ function finish(site, list, want, diag) {
 const PF_FICHA = /\/(?:pelicula|serie)\/[a-z0-9-]{4,}/i;
 
 function pfParseSearch(html, base) {
-  return cardsFrom(html, base, PF_FICHA).slice(0, 14).map((c) => ({
-    ...c,
-    slug: c.url.replace(base, '').replace(/^\/+/, '').replace(/\/+$/, ''),
-    kind: /\/serie\//i.test(c.url) ? 'series' : 'movie',
-    ref: `movie:${c.url.replace(base, '').replace(/^\/+/, '').replace(/\/+$/, '')}`,
-  }));
+  return cardsFrom(html, base, PF_FICHA).slice(0, 14).map((c) => {
+    const slug = c.url.replace(base, '').replace(/^\/+/, '').replace(/\/+$/, '');
+    const kind = /\/serie\//i.test(c.url) ? 'series' : 'movie';
+    return { ...c, slug, kind, ref: `${kind}:${slug}` };
+  });
 }
 
 function pfParseDetail(html, base) {

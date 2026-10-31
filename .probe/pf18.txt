@@ -1,44 +1,0 @@
-== cinehdplus: vid del ultimo salto ==
- base64 -> uggcf://ibr.fk/r/brql1m2wq2no
- rot13  -> https://voe.sx/e/oedy1z2jd2ab
- rot13(b64) -> https://voe.sx/e/oedy1z2jd2ab
- fotise POST -> 200 loc 
- voe directo -> 200 len 745 m3u8: []
-   <!DOCTYPE html> <html lang="en"> <head>     <meta charset="UTF-8">     <title>Redirecting...</title> </head> <body> <script>         if (typeof localStorage !== 'undefined') {             const permanentToken = localStorage.getItem('permanentToken');             if (permanentToken) {                
-
-== byse ===
- video -> 200 len 2359 playback? True
-  claves: ['allowed_countries', 'banned_countries', 'banned_ips', 'cache_status', 'code', 'created_at', 'description', 'download_allowed', 'downloads', 'duration_seconds', 'embed_domain_allowed', 'id', 'owner_id', 'owner_login', 'playback', 'poster_url', 'premium_only', 'title', 'tracks', 'views']
-  playback: {'algorithm': 'AES-256-GCM', 'iv': 'WrQhD1rqA8yQxBu1', 'payload': 'bFQC5Ckqkhb_tuJ4tEy3L7LYfDAXcvcDfaj68amC8cpKHdyhRBjlITR-2PBGAhfaoY3GX9-Ie3CRsXn8mSWweXM6u4kFM_jOrodxWkqBWP0hEdTVDuSStmtBKKMGbzJuvzWMm
- frame: https://n1mwq.org/9b0w/tse927kxyjui
-  /api/videos/tse927kxyjui/embed/playback  -> 405 {"error":"method not allowed"} 
-   m3u8: []
-  /api/videos/tse927kxyjui/                -> 200 {"id":56788914,"code":"tse927kxyjui","title":"AFSDUM-18LA 2","description":"","duration_seconds":8559,"views":353,"downloads":0,"created_at":"2026-05-27T19:16:55Z","owner_id":110497,"owner_login":"erickson1988","poster_url":"https://img-place.com/tse927kxyjui.jpg","allowed_countries":"All","banned_countries":"All","banned_ips":"","embed_domain_allowed":"","premium_only":false,"download_allowed":tr
-   m3u8: []
-
-== lamovie player ==
-  /wp-api/v1/player?id=91024                                     -> 200 {"error":false,"message":"ok","data":{"error":true,"message":"Invalid ID","embeds":[{"url":"https:\/\/lamovie.org\/embed.html?v=1","server":"Online","lang":"Latino","quality":"Full HD","subtitle":0,"s
-  /wp-api/v1/player?post_id=91024                                -> 200 {"error":false,"message":"ok","data":{"error":true,"message":"Invalid ID","embeds":[{"url":"https:\/\/lamovie.org\/embed.html?v=1","server":"Online","lang":"Latino","quality":"Full HD","subtitle":0,"s
-  /wp-api/v1/player?postId=91024                                 -> 200 {"error":false,"message":"ok","data":{"embeds":[{"url":"https:\/\/vimeos.net\/embed-zzk6labe17xm.html","server":"LaMovie","lang":"Latino - Ingl\u00e9s","quality":"Dual 1080p","size":null,"subtitle":0,
-  /wp-api/v1/player?_id=91024&key=13f66f3b-27de-46da-8e3a-432dd5 -> 200 {"error":false,"message":"ok","data":{"error":true,"message":"Invalid ID","embeds":[{"url":"https:\/\/lamovie.org\/embed.html?v=1","server":"Online","lang":"Latino","quality":"Full HD","subtitle":0,"s
-  /wp-api/v1/player?_id=91024&_type=movies                       -> 200 {"error":false,"message":"ok","data":{"error":true,"message":"Invalid ID","embeds":[{"url":"https:\/\/lamovie.org\/embed.html?v=1","server":"Online","lang":"Latino","quality":"Full HD","subtitle":0,"s
-  /wp-api/v1/player?_id=91024&type=movies                        -> 200 {"error":false,"message":"ok","data":{"error":true,"message":"Invalid ID","embeds":[{"url":"https:\/\/lamovie.org\/embed.html?v=1","server":"Online","lang":"Latino","quality":"Full HD","subtitle":0,"s
-  /wp-api/v1/player?slug=animales-2026&type=movies               -> 200 {"error":false,"message":"ok","data":{"error":true,"message":"Invalid ID","embeds":[{"url":"https:\/\/lamovie.org\/embed.html?v=1","server":"Online","lang":"Latino","quality":"Full HD","subtitle":0,"s
-  /wp-api/v1/player/91024                                        -> 404 <!DOCTYPE html> <html lang="en">     <head>         <meta charset="utf-8">         <meta name="viewport" content="width=device-width, initial-scale=1">          <title>Not Found</title>          <styl
-  /embed.html?v=1&_id=91024                                      -> 200 <!DOCTYPE html> <html lang="es"> 	<head> 		<meta charset="UTF-8" /> 		<meta 			name="viewport" 			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" 		/> 		<t
-  /embed.html?_id=91024                                          -> 200 <!DOCTYPE html> <html lang="es"> 	<head> 		<meta charset="UTF-8" /> 		<meta 			name="viewport" 			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" 		/> 		<t
-  /wp-api/v1/single/episodes/list?_id=91024&season=1&page=1&post -> 200 {"error":false,"message":"","data":{"posts":[],"seasons":[],"pagination":{"current_page":1,"last_page":1,"per_page":20,"total":0,"next_page_url":null,"prev_page_url":null}}}
- bundle: 200 1494883
-  js: "player",
-  js: apiUrl)==null?void 0:C.replace(/\/$/
-  js: apiUrl)||"").replace(/\/$/
-  js: apiUrl)==null?void 0:f.replace(/\/$/
-  ctx episodes: hildren:e})},Hp=()=>{const e=u.useContext(Y6);if(!e)throw new Error("useDownload debe ser usado dentro de un <DownloadProvider>");return e};async function ZC({serieId:e,season:t,page:n,postsPerPage:a,signal:s}){const{data:o,error:l}=await Ye({apiPath:"/single/episodes/list",fastApi:!0,params:{_id:e,season:t,page:n,postsPerPage:a},ttl:3600,signal:s});if(l||!(o!=null&&o.posts)||!Array.isArray(o.posts))throw new Error("No se pudo cargar episodios");return{posts:o.posts,pagination:o.pagination??{current_page:n,last_pag
-
-== pelisgo / pelispedia ==
-  https://pelisgo.online/          -> 403 len=5671 <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Type" content="text/htm
-  https://www.pelisgo.online/      -> 403 len=5696 <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Type" content="text/htm
-  https://pelispedia.mov/          -> 0 len=32 ERR The read operation timed out
-  https://www.pelispedia.mov/      -> 0 len=56 ERR <urlopen error [Errno -2] Name or service not known>
-
-DONE
