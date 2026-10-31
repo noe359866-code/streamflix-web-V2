@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-      - 'arena/**' # TEMPORAL: pruebas del workflow antes de fusionar
     paths:
       - 'stremio-kdramahls/**'
       - 'package.json'

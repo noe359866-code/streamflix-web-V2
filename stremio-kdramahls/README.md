@@ -64,6 +64,21 @@ Sub Español · DoramasYT · E3
 > Android/Android TV y iOS. Stremio Web no puede enviar cabeceras personalizadas,
 > así que algunos streams no reproducirán ahí.
 
+### Actualizar el addon en Stremio
+
+El servidor envía `Cache-Control: no-store` + `X-Accel-Expires: 0` en
+`/manifest.json`, `/stream/...` y `/health` para que nginx/Cloudflare de BeamUp
+no dejen el manifest viejo cacheado (si se cachea, Stremio sigue anunciando la
+versión anterior —p. ej. la v1.1.0 con catálogos y prefijo `kd:`— y **no pide
+streams** para los IDs `tt…`).
+
+Si aún así sigue apareciendo la versión antigua:
+
+1. `Addons → K-Drama HLS → Actualizar` (o desinstalar y volver a instalar).
+2. Como último recurso, instala el manifest con un parámetro para saltar la
+   caché: `.../manifest.json?v=230`. Stremio ignora la query al guardar el
+   addon; solo sirve para esquivar la caché del borde.
+
 ## Diagnóstico (`/debug`)
 
 Si algo no devuelve streams, abre en el navegador:
@@ -92,8 +107,31 @@ Ejemplo de respuesta (resumida):
 }
 ```
 
+Cada entrada de `sources` lleva una traza `diag` con el recorrido por ficha y
+candidato: `meta` (episodios detectados), `episode` (mapeo T/E), `detail`
+(players encontrados, embeds abiertos) y, en `/debug`, `resolve.embeds` con la
+URL de cada embed, su host, el estado HTTP, el tamaño de la respuesta y si esa
+página contenía un `.m3u8`. Así se distingue un embed muerto (404), uno
+bloqueado (200 con 1–2 KB, típico de un desafío de Cloudflare) o uno que
+sencillamente no es HLS (MP4).
+
 Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 `[AsiaLiveAction]`, `[IMDb]`) muestran el mismo recorrido.
+
+## Estado de las fuentes (notas)
+
+- **DoramasFlix** funciona: la ficha enlaza `/capitulos/<slug>-<S>x<E>` (el
+  antiguo `/episodios/…` da 404) y los embeds pasan por `embedshortener.co`,
+  que lleva la URL real en un JWT base64. Se desenvuelve y se resuelve el host
+  final (normalmente **ok.ru**, que sí entrega `.m3u8`).
+- **DoramasYT** abre los episodios y los players, pero desde la IP del hosting
+  filemoon/luluvdo/playerwish devuelven páginas de ~1–2 KB (desafío de
+  Cloudflare) y Listeamed responde 429/401: no hay HLS que extraer.
+- **AsiaLiveAction** bloquea con 403 la búsqueda desde IPs de datacenter.
+- Los `.m3u8` de ok.ru llevan `srcIp=<ip del servidor>`: si la reproducción
+  falla en tu red, es por eso (no es un fallo del addon).
+
+Usa `/debug/<id>` para ver el detalle de cada embed si algo deja de funcionar.
 
 ## Despliegue
 
@@ -127,6 +165,20 @@ despliega al hacer push a `main` (tras pasar los tests). Configura estos
 Secrets en GitHub → Settings → Secrets → Actions: `SSH_PRIVATE_KEY` (clave
 dedicada, con su pública en tu GitHub), `BEAMUP_HOST` (`a.baby-beamup.club`),
 `USERNAME_GITHUB`, `PROJECT_NAME` (`kdrama-hls`).
+
+El job **no se fía del código de salida del push**: BeamUp tiene un fallo en su
+hook `beamup-sync-swarm` que, al terminar el despliegue, revienta con
+`SyntaxError: Unexpected end of JSON input` y responde
+`! [remote rejected] HEAD -> master (pre-receive hook declined)` aunque el build
+y el arranque del contenedor hayan ido bien. Por eso, después del push el
+workflow consulta `https://<hash>-<proyecto>.baby-beamup.club/health?v=<sha>` y:
+
+- da el despliegue por bueno si `version` es la de `package.json` y `rev`
+  (que expone `/health` desde `GIT_REV`) empieza por el commit desplegado;
+- si el push fue rechazado pero la versión nueva ya está publicada, el job sale
+  **en verde** con un *warning* explicando que el fallo es de BeamUp;
+- solo falla si el addon **no** quedó actualizado (y entonces publica el log del
+  push como anotaciones del job, que sí se pueden leer desde la API).
 
 ### Render (gratis)
 
