@@ -953,6 +953,7 @@ async function resolveEmbedList(embeds, opts = {}) {
   ));
   return tagDiag(items, {
     embeds: traces.map((t) => ({
+      url: t.url,
       host: t.host || hostOf(t.url),
       kind: t.kind || classify(hostOf(t.url)),
       ms: t.ms,

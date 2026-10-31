@@ -146,7 +146,7 @@ function extractNextData(html) {
 /** Rastrea enlaces /episodios/<slug>-SxE en texto/JSON. */
 function scanEpisodeLinks(text, slug) {
   const out = new Map(); // `${s}x${e}` -> true
-  const re = /\/episodios\/([a-z0-9][a-z0-9\-]*)-(\d{1,2})x(\d{1,3})/gi;
+  const re = /\/(?:capitulos|episodios)\/([a-z0-9][a-z0-9\-]*)-(\d{1,2})x(\d{1,3})/gi;
   let m;
   // eslint-disable-next-line no-cond-assign
   while ((m = re.exec(String(text || ''))) !== null) {
@@ -159,7 +159,7 @@ function scanEpisodeLinks(text, slug) {
 /** Map `SxE` -> ruta real del enlace (/episodios/slug-SxE). */
 function scanEpisodeUrls(text, slug) {
   const out = new Map();
-  const re = /\/(?:[a-z]{2}\/)?episodios\/([a-z0-9][a-z0-9\-]*)-(\d{1,2})x(\d{1,3})(\/?)/gi;
+  const re = /\/(?:[a-z]{2}\/)?(?:capitulos|episodios)\/([a-z0-9][a-z0-9\-]*)-(\d{1,2})x(\d{1,3})(\/?)/gi;
   let m;
   // eslint-disable-next-line no-cond-assign
   while ((m = re.exec(String(text || ''))) !== null) {
@@ -416,7 +416,13 @@ async function getStreams(slug, season, episode, opts = {}) {
   // El sitio puede exigir la barra final y, sobre todo, la ruta real del
   // enlace (a veces no es /episodios/<slug>-<s>x<e>). Se prueban en orden.
   const realUrl = epUrlCache.get(`dfxurl:${slug}:${Number(season)}x${Number(episode)}`);
-  const candidates = [...new Set([realUrl, epUrl, `${epUrl}/`].filter(Boolean))];
+  // DoramasFlix usa /capitulos/<slug>-<S>x<E> (antes /episodios/…)
+  const capUrl = `${b}/capitulos/${slug}-${Number(season)}x${Number(episode)}`;
+  const tried = [];
+  for (const u of [realUrl, capUrl, `${capUrl}/`, epUrl, `${epUrl}/`]) {
+    if (u && !tried.includes(u)) tried.push(u);
+  }
+  const candidates = tried;
   let page = null;
   let lastErr = null;
   for (const u of candidates) {
