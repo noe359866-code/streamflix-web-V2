@@ -1,0 +1,30 @@
+
+========================================================================
+## utelevision: segundo salto
+
+  https://vidsrc.me/vs_src.php?type=movie&id=tt0113243 -> 200 len=165 
+   body: {"src":"https://stellarconductornexus.com/embed/movie/tt0113243?vs=yRJwhO4LzIo8RgSvFrzQ9UeLfwKnkG71kz4W9xtrBkIbZngGB_R_5aJ8mm7imEDkt_bysI1HWi8mGSJPVaUfX-OG9R3ixSKh"}
+   iframes: -
+   m3u8: -
+   hosts: https://stellarconductornexus.com
+[[http] vidsrc.buzz: vía reader (r.jina.ai) tras HTTP 403 en https://vidsrc.buzz/embed/movie/10428]
+
+  https://vidsrc.buzz/embed/movie/10428 -> 200 len=105402 
+   body: <html lang="en"> <head> <meta charset="utf-8"> <title>VidSrc Player</title> <base href="/pl/"> <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"> <meta name="referrer" content="no-referrer-when-downgrade"> <meta name="robots" content="noindex,nofollow,noarchive"> <link rel="icon" href="/images/favicon.ico"> <style> *{box-sizing:border-box} [hidden]{display:none!important} .ctlgone{display:none!important} html,body{margin:0;height:100%;background:#000;color:#fff; font-family:Inter,system-ui,-apple-system,sans-serif;overflow:hidden} #wrap{position:fixed;inset:
+   iframes: <iframe src=\"https:\/\/vidsrc.buzz\/embed\/movie\/tt0113243\" width=\"100%\" height=\"100%\" frameborder=\"0\" scrolling=\"no\" allowfullscreen=\"true\">
+   m3u8: -
+   hosts: https://vidsrc.buzz | https://flagcdn.com | https://unfortunatelyejectinflected.com | https://whos.amung.us
+
+========================================================================
+## animeyt por readers
+
+  https://api.allorigins.win/raw?url=https%3A%2 -> 522 len=7258 
+    <!DOCTYPE html> <!--[if lt IE 7]> <html class="no-js ie6 oldie" lang="en-US"> <![endif]--> <!--[if IE 7]> <html class="no-js ie7 oldie" lang="en-US"> <![endif]--> <!--[if IE 8]> <html class="no-js ie8 oldie" lang="en-US"> <![endif]--> <!--[if gt IE 8]><!--> <html class="no-js" lang="en-US"> <!--<![endif]--> <head> <title>allorigins.win | 522: Connection timed out</title> <meta charset="UTF-8" /> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /> <meta http-equiv="X-UA-Compatible" content="IE=Edge" /> <meta name="robots" content="noindex, nofollow" /> <meta name="viewport" co
+
+  https://api.codetabs.com/v1/proxy?quest=https -> 522 len=7246 
+    <!DOCTYPE html> <!--[if lt IE 7]> <html class="no-js ie6 oldie" lang="en-US"> <![endif]--> <!--[if IE 7]> <html class="no-js ie7 oldie" lang="en-US"> <![endif]--> <!--[if IE 8]> <html class="no-js ie8 oldie" lang="en-US"> <![endif]--> <!--[if gt IE 8]><!--> <html class="no-js" lang="en-US"> <!--<![endif]--> <head> <title>codetabs.com | 522: Connection timed out</title> <meta charset="UTF-8" /> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /> <meta http-equiv="X-UA-Compatible" content="IE=Edge" /> <meta name="robots" content="noindex, nofollow" /> <meta name="viewport" cont
+
+  https://r.jina.ai/https://animeyt.cc/wp-json/ -> 200 len=182 
+    <html><head><meta name="color-scheme" content="light dark"></head><body><pre style="word-wrap: break-word; white-space: pre-wrap;">{"query":"naruto","results":[]}</pre></body></html>
+
+DONE
