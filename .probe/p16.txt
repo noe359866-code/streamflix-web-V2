@@ -1,0 +1,31 @@
+
+===== DBZ 1x1 (dkwyp)
+  claves: ['delivery', 'hlsVideoTiktok', 'metric', 'pk', 'player', 'poster', 'streamingConfig', 'subtitle', 'thumbnail', 'title', 'userId', 'version', 'visitorCountry']
+   hlsVideoTiktok       "/hls/0vk7unmkIoe2Luc35tptng/cvo/cvam3f5i/x6nczh/tt/master.m3u8"
+   pk                   {"k": "BeaNiv9gF29YrU0SRGjMhw", "kx": 1793475244}
+   poster               "/h4R7IMtlnwE7s24h7OsIIg/9dz/sku8pbea/x6nczh/poster.png"
+   subtitle             {"es": "/LnpeS7QsujsgjVLEB8_WAg/9dz/sku8pbea/x6nczh/es.vtt#es"}
+   thumbnail            "/WdrQqBhr0u1w4Gq7_EQh8w/9dz/sku8pbea/x6nczh/thumbnail.vtt"
+   title                "001-Aparece un Mini Goku,Su Nombre es Gohan - [Team Drive VIP RETRO].mkv"
+   userId               "dir"
+   version              "1788104262"
+   visitorCountry       "US"
+   delivery: {"retryAfter": 3, "capacityToken": "_QysIGmQx_kUta7CEfdtLg", "inHouse": "saturated", "status": "degraded", "cloudflare": "unavailable", "capacityTokenExpire": 1793473534}
+   hlsVideoTiktok         200    https://cubeembed.rpmvid.com/hls/0vk7unmkIoe2Luc35tptng/cvo/cvam3f5i/x6nczh/tt/master.m3u8
+      PLAYLIST: #EXTM3U  #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="Español",LANGUAGE="es",AUTOSELECT=NO,DEFAULT=NO,CHANNELS="2",URI="index-f1-a1.m3u8?v=" #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="English",LANGUAGE="en",AUTOSELECT=NO,DEFAULT=NO,CHANNELS="2",URI="index-f1-a2.m3u8?v=" #EXT-X-MEDIA:TYPE=AUD
+      variante cubeembed.rpmvid.com/hls/0vk7unmkIoe2Luc35tptng/cvo/cvam3f5i/x6nczh/tt/index-f1-v1.m3u8?v= -> 200 | #EXTM3U #EXT-X-TARGETDURATION:4 #EXT-X-ALLOW-CACHE:YES #EXT-X-PLAYLIST-TYPE:VOD #EXT-X-VERSION:3 #EXT-X-MEDIA-SEQUENCE:1 #EXTINF:4.000, http
+
+===== Coraje 1x1 (fm8vz)
+  claves: ['delivery', 'hlsVideoTiktok', 'metric', 'pk', 'player', 'poster', 'streamingConfig', 'thumbnail', 'title', 'userId', 'version', 'visitorCountry']
+   hlsVideoTiktok       "/hls/qhMVD-uyAdA0vsWVzMzUAQ/cvo/cvam3f5i/s9ywbo/tt/master.m3u8"
+   pk                   {"k": "MYidjBaXAyC3z8oCvXaObg", "kx": 1793475245}
+   poster               "/aw6-IAoQ9eZaGKUYeMWVtA/lob/b6ikxr9l/s9ywbo/poster.png"
+   thumbnail            "/ngC-It6qiRSho0h4BqK5mQ/lob/b6ikxr9l/s9ywbo/thumbnail.vtt"
+   title                "S01E01-Dr. Le Quack Amnesia Specialist [1080p].mkv"
+   userId               "dir"
+   version              "1788100230"
+   visitorCountry       "US"
+   delivery: {"capacityToken": "09rB1eP6SKXup4LtYQoovQ", "inHouse": "saturated", "status": "degraded", "capacityTokenExpire": 1793473535, "cloudflare": "unavailable", "retryAfter": 3}
+   hlsVideoTiktok         200    https://cubeembed.rpmvid.com/hls/qhMVD-uyAdA0vsWVzMzUAQ/cvo/cvam3f5i/s9ywbo/tt/master.m3u8
+      PLAYLIST: #EXTM3U  #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="English",LANGUAGE="en",AUTOSELECT=NO,DEFAULT=NO,CHANNELS="2",URI="index-f1-a1.m3u8?v=" #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="Português",LANGUAGE="pt",AUTOSELECT=NO,DEFAULT=NO,CHANNELS="2",URI="index-f1-a2.m3u8?v=" #EXT-X-MEDIA:TYPE=A
+      variante cubeembed.rpmvid.com/hls/qhMVD-uyAdA0vsWVzMzUAQ/cvo/cvam3f5i/s9ywbo/tt/index-f1-v1.m3u8?v= -> 200 | #EXTM3U #EXT-X-TARGETDURATION:4 #EXT-X-ALLOW-CACHE:YES #EXT-X-PLAYLIST-TYPE:VOD #EXT-X-VERSION:3 #EXT-X-MEDIA-SEQUENCE:1 #EXTINF:4.000, http
