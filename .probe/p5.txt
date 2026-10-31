@@ -1,0 +1,35 @@
+== vpu: ficha Venom 3 ==
+  HLS: 4
+   · 720p https://iplayerhls.com/stream/yrbygUlIVfzyPd6wjRZw_w/kjhhiuahiuhgihdf/1793526958/36249934/master.m3u8
+   · 720p https://iplayerhls.com/stream/F7Hgx0oyCUUeHkaQ8HLTsA/kjhhiuahiuhgihdf/1793526960/36249984/master.m3u8
+   · Auto https://4fw4gd.cfglobalcdn.com/secip/1/861rQM940fF8R1fZDCdglg/OTQuMjUuMTcwLjI2/1606597200/hls-vod-s03/flv/api/files/videos/2018/08
+   · Auto https://WzrlxFlI3sZHGR0.cdn-centaurus.com/hls2/01/07249/7tzhtrrph1ce_n/master.m3u8?t=KE20Jr0yLo_iHDNAp31l4pLkVWptOt39Bi1GPlW5SWo&s
+  diag: {"embeds":[{"url":"https://iplayerhls.com/e/k3os41m7hrf5","host":"iplayerhls.com","kind":"generic","ms":1693,"ok":true,"status":null,"bytes":null,"hasM3u8":null,"reason":null,"probe":null},{"url":"https://vpge.link/e/UjF4U3RDUm5kRzVqRERnanZqRG45dz09","host":"vpge.link","kind":"generic","ms":587,"ok":true,"status":null,"bytes":null,"hasM3u8":null,"reason":null,"probe":null},{"url":"https://iplayerhls.com/e/t04wdbdhzh3l","host":"iplayerhls.com","kind":"generic","ms":1808,"ok":true,"status":null,"bytes":null,"hasM3u8":null,"reason":null,"probe":null},{"url":"https://vpge.link/e/Y05ST0NDZkZGSEtDV3
+
+== cv3: tokens descifrados ==
+  servidores: {"1":"https://ikhjerbhye3wjkhoduh5xiczuvd.lol/v/","2":"https://filemoon.sx/e/","3":"https://lkhjerbhye3wjkhodvh5xlczuvd.lol/e/","4":"https://dood.li/e/"}
+  key: a45f04ce-2394-47c3-b718-0ecd97ce51d6
+   → https://ikhjerbhye3wjkhoduh5xiczuvd.lol/v/nbhfx599cey3
+   → https://lkhjerbhye3wjkhodvh5xlczuvd.lol/e/f6vlidxx92mr
+   → https://ikhjerbhye3wjkhoduh5xiczuvd.lol/v/4o9c5oczazs0
+   → https://lkhjerbhye3wjkhodvh5xlczuvd.lol/e/asz1sh556qih
+  HLS: 5
+   · 720p https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/gMiV7H2Gt9FEx-D_1n0UIA/hjkrhuihghfvu/1793526968/43357059/master.m3u8
+   · 720p https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/a6QxlUm4QFz2sw3Lsd6L4Q/hjkrhuihghfvu/1793526968/43357069/master.m3u8
+   · 720p https://lkhjerbhye3wjkhodvh5xlczuvd.lol/stream/ukJW3EI3mkbRxZivjlt8-g/kjhhiuahiuhgihdf/1793526968/75667987/master.m3u8
+   · 720p https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/jw5E_to7e3x2aNttTF4JkQ/hjkrhuihghfvu/1793526969/43114854/master.m3u8
+   · 720p https://lkhjerbhye3wjkhodvh5xlczuvd.lol/stream/xiKPMx1aeKYL7Caw911gPA/kjhhiuahiuhgihdf/1793526969/75667977/master.m3u8
+  diag: {"embeds":[{"url":"https://ikhjerbhye3wjkhoduh5xiczuvd.lol/v/nbhfx599cey3","host":"ikhjerbhye3wjkhoduh5xiczuvd.lol","kind":"generic","ms":1429,"ok":true,"status":null,"bytes":null,"hasM3u8":null,"reason":null,"probe":null},{"url":"https://lkhjerbhye3wjkhodvh5xlczuvd.lol/e/f6vlidxx92mr","host":"lkhjerbhye3wjkhodvh5xlczuvd.lol","kind":"generic","ms":1731,"ok":true,"status":null,"bytes":null,"hasM3u8":null,"reason":null,"probe":null},{"url":"https://ikhjerbhye3wjkhoduh5xiczuvd.lol/v/4o9c5oczazs0","
+
+== cv3: /explorar?s= ==
+  200 len=54781 menciones venom=16
+  hrefs: https://cuevana3c.pro/peliculas | https://cuevana3c.pro/peliculas?orden=tendencias | https://cuevana3c.pro/series | https://cuevana3c.pro/series?orden=tendencias | https://cuevana3c.pro/pelicula/medusa-s-venom | https://cuevana3c.pro/pelicula/venom-el-ultimo-baile | https://cuevana3c.pro/pelicula/envenenados | https://cuevana3c.pro/pelicula/venom-habra-matanza
+  ctx: nect" href="https://cdnjs.cloudflare.com"><link rel="preconnect" href="https://static-assets.bamgrid.com"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1.0"><meta name=referrer content="strict-origin-when-cross-origin"><title>Explorar «venom» - Cuevana 3</title><meta name=robots content="noindex"><meta property="og:title" content="Explorar «venom»" ><meta property="og:type" content="website" ><meta property="og:image" content="https://cuevana3c.pro/image/cover.jpg" ><meta property="og:image:width" content="600" ><meta property="og:image:height" content="315" ><meta name=twitter:card content="summary" ><meta name=twitter:title content="Explorar «venom»" ><meta name=author content="Cuevana 3"><meta name=msapplication-TileColor c
+
+== cv3: serie ==
+  200 len=63810 enlaces=4 https://cuevana3c.pro/episodios/recientes | https://cuevana3c.pro/serie/la-casa-del-dragon/temporada-1 | https://cuevana3c.pro/serie/la-casa-del-dragon/temporada-2 | https://cuevana3c.pro/serie/la-casa-del-dragon/temporada-3
+  T3 200 len=60956 episodios=9 https://cuevana3c.pro/episodios/recientes | https://cuevana3c.pro/serie/la-casa-del-dragon/episodio-3x1 | https://cuevana3c.pro/serie/la-casa-del-dragon/episodio-3x2 | https://cuevana3c.pro/serie/la-casa-del-dragon/episodio-3x3 | https://cuevana3c.pro/serie/la-casa-del-dragon/episodio-3x4 | https://cuevana3c.pro/serie/la-casa-del-dragon/episodio-3x5
+  ejemplo episodio: https://cuevana3c.pro/episodios/recientes
+  episodio -> 0 len=16 tokens=0
+
+DONE
