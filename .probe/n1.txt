@@ -1,0 +1,107 @@
+
+======================================================================
+## animeyt https://animeyt.cc
+
+robots 200 735ms: # As a condition of accessing this website, you agree to abide by the following # content signals: # (a) If a Content-Signal = yes, you may collect content for the corresponding # use. # (b) If a Content-Signal = no, you may not collect content for the # corresponding use. # (c) If the website operator does not include a Content-Signal for a # corresponding use, the website operator neither grants
+
+sitemap 403 125ms locs=0
+   <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=Edge"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scal
+
+home 403 122ms len=5603 url=https://animeyt.cc/
+  title: Just a moment...
+  tech: -
+  hosts: -
+  rutas:
+
+wp-json 403 ms=121 rutas=0
+
+======================================================================
+## utelevision https://utelevision.to
+
+robots 200 1473ms: User-agent: * Allow: / Sitemap: https://utelevision.to/utelevision-to-sitemap-index.xml
+
+sitemap 404 950ms locs=0
+   <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><center>nginx</center> <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJ
+
+home 200 1468ms len=8686 url=https://utelevision.to/
+  title: Vea series y películas online GRATIS - uTelevision
+  tech: tema?
+  hosts: -
+  rutas:
+    /style/…×17 (/style/dark-xt/webfonts/inter/Inter-Regular.woff2)
+    /×3 (/)
+    /new×1 (/new)
+    /movies×1 (/movies)
+    /series×1 (/series)
+    /oscar-nominations-2026×1 (/oscar-nominations-2026)
+    /trending-movies×1 (/trending-movies)
+    /trending-series×1 (/trending-series)
+    /request×1 (/request)
+    /contact×1 (/contact)
+
+wp-json 404 ms=1477 rutas=0
+
+======================================================================
+## princess https://www.doramasprincess.com
+
+robots 200 1318ms: User-agent: * Allow: / Disallow: /admin Disallow: /*.php$ Disallow: /*.js$ Disallow: /*.css$ Usuario-agente: Googlebot Disallow: Usuario-agente: AdsBot-Google Disallow: Usuario-agente: Googlebot-Image Disallow:
+
+sitemap 404 1424ms locs=0
+   <!DOCTYPE html> <html lang="ACTIVE_LANG"> <head> <title> Page not found </title> <script src="https://quge5.com/88/tag.min.js" data-zone="244231" async data-cfasync="false"></script> <meta charset="UTF-8"> <meta http-equiv="X-UA-Compatible" content="IE=edge"> <meta name="description" content="Page n
+
+home 200 1863ms len=65931 url=https://www.doramasprincess.com/
+  title: Ver doramas gratis sub español online | Doramas online completos
+  tech: tema?
+  hosts: -
+  rutas:
+    /serie/…×77 (/serie/the-double-582)
+    /public/…×46 (/public/assets/webfonts/inter/Inter-Regular.woff2)
+    /actor/…×12 (/actor/janice-wu-10)
+    /×5 (/)
+    /register×2 (/register)
+    /login×2 (/login)
+    /series×2 (/series)
+    /actors×2 (/actors)
+    /app/…×1 (/app/theme/assets/css/app.css)
+    /discovery×1 (/discovery)
+    /trends×1 (/trends)
+    /movies×1 (/movies)
+    /categories×1 (/categories)
+    /discussions×1 (/discussions)
+
+wp-json 404 ms=1808 rutas=0
+
+======================================================================
+## lat https://doramaslat.com
+
+robots 200 473ms: User-agent: * Disallow: /wp-admin/ Allow: /wp-admin/admin-ajax.php Sitemap: https://doramaslat.com/wp-sitemap.xml Sitemap: https://doramaslat.com/sitemap.xml Sitemap: https://doramaslat.com/sitemap.html
+
+sitemap 200 538ms locs=3
+   https://doramaslat.com/sitemap-misc.xml
+   https://doramaslat.com/post-sitemap.xml
+   https://doramaslat.com/page-sitemap.xml
+
+home 200 661ms len=211424 url=https://doramaslat.com/
+  title: DORAMAS LATINO &#8211; Los mejores Doramas en Latino aqui!
+  tech: wordpress,dooplay,tema?
+  hosts: hls×10
+  rutas:
+    /tvshows/…×20 (/tvshows/acaramelados-doramas-latino/)
+    /movies/…×20 (/movies/mision-secreta-pelicula-en-espanol-latino/)
+    /wp-content/…×11 (/wp-content/uploads/2023/04/logo-dorama1df-1.png)
+    /genero/…×10 (/genero/descargar-peliculas/)
+    /seasons/…×10 (/seasons/el-asesino-del-impermeable-a-la-caza-de-un-depredad)
+    /×5 (/)
+    /series-de-tv/…×4 (/series-de-tv/descargar-dorama-cuando-el-telefono-suena/)
+    /path/…×3 (/path/to/critical.css)
+    /descargas/…×2 (/descargas/descargar-light-shop-entre-la-vida-y-la-muerte/)
+    /feed×1 (/feed/)
+    /comments/…×1 (/comments/feed/)
+    /wp-json×1 (/wp-json/)
+    /xmlrpc.php×1 (/xmlrpc.php)
+    /styles.css×1 (/styles.css)
+
+wp-json 200 ms=715 rutas=undefined
+  namespaces: 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14
+
+DONE
