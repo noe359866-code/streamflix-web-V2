@@ -334,6 +334,19 @@ async function getMeta(slug, opts = {}) {
       const n = count ? Math.min(Number(count[1]), 120) : 0;
       if (n > 0) eps = Array.from({ length: n }, (_, i) => ({ s: 1, e: i + 1 }));
     }
+    // La ficha suele enlazar solo los primeros capítulos (lazy/paginado):
+    // si declara más, se completan T1 hasta el total (los no emitidos dan 0).
+    const declared = />\s*(\d{1,3})\s*episodios\s*</i.exec(html)
+      || /"total_episodes"\s*:\s*(\d{1,3})/i.exec(html)
+      || /(\d{1,3})\s*Episodios\b/i.exec(html);
+    if (declared) {
+      const total = Math.min(Number(declared[1]) || 0, 200);
+      if (total > eps.length && eps.every((x) => x.s === 1)) {
+        const have = new Set(eps.map((x) => x.e));
+        for (let i = 1; i <= total; i++) if (!have.has(i)) eps.push({ s: 1, e: i });
+        eps.sort((a, b) => a.e - b.e);
+      }
+    }
     if (!eps.length) throw new Error(`Sin episodios: ${slug}`);
 
     // Guardar las URLs reales de los episodios que aparezcan enlazados
@@ -496,7 +509,7 @@ async function getStreams(slug, season, episode, opts = {}) {
   const direct = collectM3u8(html, page.url);
   const audio = langOf(slug);
   const diag = {
-    page: epUrl,
+    page: candidates[0],
     mirror: mirror.key,
     tried: candidates,
     finalUrl: page.url,

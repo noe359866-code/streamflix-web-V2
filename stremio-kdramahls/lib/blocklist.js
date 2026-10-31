@@ -66,16 +66,17 @@ function detectChallenge(status, body, headers) {
   if (status === 429) return 'http-429';
   const s = String(body || '');
   if (s.length > 60_000) return null;
-  const h = headers || {};
-  const server = String((h.get ? h.get('server') : '') || '').toLowerCase();
-  const cfRay = !!(h.get && h.get('cf-ray'));
-  if (/just a moment|attention required|checking your browser|enable javascript and cookies|challenge-platform|cf_chl_|cf-browser-verification/i.test(s)) {
+  if (/just a moment|attention required|checking your browser|enable javascript and cookies|challenge-platform|cf_chl_|cf-browser-verification|cf-mitigated/i.test(s)) {
     return 'cloudflare-challenge';
   }
-  if (s.length < 2500 && /(captcha|verify you are human|access denied|rate limit)/i.test(s)) {
-    return 'bloqueo';
+  // Páginas de error de Cloudflare (1020 = firewall, 1015 = rate limit…)
+  if (/error\s*(?:10[0-9]{2}|5\d{2})|ray id:|cf-error-details|access denied/i.test(s) && s.length < 8000) {
+    return 'cloudflare-block';
   }
-  if ((cfRay || /cloudflare/.test(server)) && s.length < 1200) return 'cloudflare-challenge';
+  // Captcha explícito, pero nunca en respuestas JSON/JS de la propia web
+  if (s.length < 3000 && !/^\s*[[{]/.test(s) && /(verify you are human|complete the captcha|unusual traffic)/i.test(s)) {
+    return 'captcha';
+  }
   return null;
 }
 

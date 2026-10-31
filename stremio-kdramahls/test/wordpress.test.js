@@ -146,3 +146,25 @@ test('createSource: expone el interfaz que espera el pipeline', () => {
     assert.equal(typeof src[fn], 'function', fn);
   }
 });
+
+test('parseDetail: completa los episodios que la ficha solo enlaza a medias', () => {
+  const html = `
+    <h1>Vincenzo</h1>
+    <p><strong>Año:</strong> 2021</p>
+    <p>21 Episodios</p>
+    <a href="https://doramasflix.beer/episodios/vincenzo-1x01/">1x1</a>
+    <a href="https://doramasflix.beer/episodios/vincenzo-1x08/">1x8</a>`;
+  const d = wp.parseDetail(html, { ...DFB, episodeRe: /\/episodios\/([a-z0-9][a-z0-9-]*?)-(\d{1,2})x(\d{1,3})\/?/gi });
+  assert.equal(d.episodes.length, 21);
+  assert.equal(d.episodes[d.episodes.length - 1].episode, 21);
+});
+
+test('parseSearchResults: usa el <h3> como título si lo hay', () => {
+  const html = `
+    <article>
+      <a href="https://tudorama.com/serie/vincenzo/"><img src="v.jpg"></a>
+      <h3><a href="https://tudorama.com/serie/vincenzo/">Vincenzo</a></h3>
+    </article>`;
+  const out = wp.parseSearchResults(html, TDR);
+  assert.equal(out[0].title, 'Vincenzo');
+});

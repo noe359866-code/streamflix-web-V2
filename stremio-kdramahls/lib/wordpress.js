@@ -94,10 +94,12 @@ function parseSearchResults(html, site = SITES[0]) {
     if (!raw || raw.length < 2) continue;
     const slug = cleanSlug(raw);
     if (seen.has(slug)) continue;
-    // Texto del ancla: desde el final del match hasta </a>
-    const tail = s.slice(m.index + m[0].length, m.index + m[0].length + 400);
-    const text = stripTags((/<[^>]*>([^<]{2,120})<\/a>/i.exec(tail) || [])[1] || '')
-      || stripTags((/<\/a>/i.exec(tail) ? '' : ''));
+    // Título: <h3> cercano, texto del ancla o, si no hay nada, el slug
+    const start = Math.max(0, m.index - 300);
+    const around = s.slice(start, m.index + m[0].length + 400);
+    const text = stripTags((/<h3[^>]*>([\s\S]{2,160}?)<\/h3>/i.exec(around) || [])[1] || '')
+      || stripTags((/<a\b[^>]*>[\s\S]{0,400}?<\/a>/i.exec(s.slice(m.index - 200, m.index + 600)) || [])[0] || '')
+      || '';
     seen.add(slug);
     out.push({ slug, title: decodeHtml(text || slug.replace(/-/g, ' ')) });
   }
@@ -126,6 +128,20 @@ function parseDetail(html, site = SITES[0]) {
     const season = Number(m[2]);
     const episode = Number(m[3]);
     if (season >= 0 && season < 30 && episode > 0 && episode < 500) eps.push({ season, episode, url: absoluteUrl(m[0], site.base + '/') });
+  }
+
+  // Muchas fichas solo enlazan parte del listado: si declaran el total, se
+  // completa la temporada 1 (los capítulos que no existan darán 0 streams).
+  const declared = /(\d{1,3})\s*(?:Episodios|Episodes|Capítulos)/i.exec(s);
+  if (declared && eps.every((x) => x.season === 1)) {
+    const total = Math.min(Number(declared[1]) || 0, 300);
+    if (total > eps.length) {
+      const have = new Set(eps.map((x) => x.episode));
+      for (let i = 1; i <= total; i++) {
+        if (!have.has(i)) eps.push({ season: 1, episode: i, url: null });
+      }
+      eps.sort((a, b) => a.episode - b.episode);
+    }
   }
   return { title, year, poster, episodes: eps };
 }
@@ -217,7 +233,7 @@ async function getMeta(slug, site = SITES[0]) {
     const info = parseDetail(page.body, site);
     if (!info.episodes.length) throw new Error(`${site.label}: sin episodios en ${url}`);
     for (const ep of info.episodes) {
-      epUrlCache.set(`wp:url:${site.key}:${cleanSlug(slug)}:${ep.season}x${ep.episode}`, ep.url);
+      if (ep.url) epUrlCache.set(`wp:url:${site.key}:${cleanSlug(slug)}:${ep.season}x${ep.episode}`, ep.url);
     }
     const videos = info.episodes.map((ep) => ({
       id: `${site.key}:${slug}:${ep.season}:${ep.episode}`,
