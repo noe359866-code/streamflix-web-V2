@@ -171,7 +171,7 @@ async function fetchPage(site, url, opts = {}) {
  * GET con dos redes de seguridad:
  *   1. `getPage` directo; si falla por red, el lector de texto.
  *   2. ante un 403 de Cloudflare, un último intento por el lector: algunos
- *      sitios (p. ej. PelisForte lo hacía) devuelven el HTML completo por ahí.
+ *      sitios devuelven el HTML completo por ahí aunque el fetch directo dé 403.
  * Solo si ambos fallan se abre el cortacircuitos.
  */
 async function read(site, url, scope, opts = {}) {
@@ -220,14 +220,18 @@ function metaContent(html, prop) {
 }
 
 function cleanTitle(raw) {
-  return stripTags(raw || '')
+  let t = stripTags(raw || '')
     .replace(/\s+/g, ' ')
     .replace(/^ver\s+/i, '')
     .replace(/^pel[ií]cula\s+/i, '')
-    .replace(/\s*[-–|]\s*(?:pelis\w*|cine\w*|lamovie|pelisgo|pelispedia|online)\b.*$/i, '')
+    .replace(/\s*[-–|]\s*(?:pelis\w*|cine\w*|cuevana\w*|verpeliculas\w*|lamovie|online)\b.*$/i, '')
     .replace(/\s+online\s*(?:gratis|hd|completo|latino|castellano)?\b.*$/i, '')
-    .replace(/\s*\(\s*((?:19|20)\d{2})\s*\)\s*$/, '')
-    .trim();
+    .replace(/\s*\(\s*((?:19|20)\d{2})\s*\)\s*$/, '');
+  // "… Gratis", "… HD", "… online" tras quitar la coletilla del sitio.
+  for (let i = 0; i < 2; i += 1) {
+    t = t.replace(/\s+(?:gratis|completa?|online|hd|latino|castellano|subtitulada?)\s*$/i, '');
+  }
+  return t.trim();
 }
 
 function yearOf(text) {

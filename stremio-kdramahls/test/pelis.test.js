@@ -240,6 +240,17 @@ test('pelis: iframesOf acepta data-src y descarta anuncios', () => {
   assert.deepEqual(frames, [], 'los servidores de vpu no van en <iframe>');
 });
 
+test('pelis: cleanTitle limpia las coletillas de los sitios', () => {
+  assert.equal(
+    pelis.cleanTitle('Película Venom: El último baile Gratis Online (2024) - Cuevana 3'),
+    'Venom: El último baile',
+  );
+  assert.equal(
+    pelis.cleanTitle('Ver Venom 2018 Online Gratis en Español, Latino o Subtitulada'),
+    'Venom 2018',
+  );
+});
+
 test('pelis: titleFromSlug sirve de respaldo', () => {
   assert.equal(pelis.titleFromSlug('https://verpeliculasultra.com/estrenos/734-venom.html'), 'Venom');
   assert.equal(pelis.titleFromSlug('https://cuevana3c.pro/pelicula/venom-habra-matanza'), 'Venom Habra Matanza');
