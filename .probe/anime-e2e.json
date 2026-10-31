@@ -1,475 +1,193 @@
-[
- {
-  "case": "Black Clover T1E1",
-  "id": "tt7440726:1:1",
-  "ok": false,
-  "reason": "sin coincidencias en las webs",
-  "ms": 1764,
-  "names": [
-   "Your Honor"
-  ],
-  "queries": [
-   "Your Honor"
-  ],
-  "search": [
-   {
-    "source": "an-lat",
-    "query": "Your Honor",
-    "found": 0,
-    "error": null,
-    "ranked": [],
-    "picked": []
+{
+ "direct": [
+  {
+   "site": "lat",
+   "query": "black clover",
+   "hits": [
+    "Black Clover Castellano|black-clover-castellano",
+    "Black Butler S3 Latino|black-butler-temporada-3",
+    "BLACK TORCH Castellano|black-torch-castellano",
+    "BLACK TORCH Latino|black-torch",
+    "Black Jack 21 Latino|black-jack-21-latino",
+    "Black Jack OVA Latino|black-jack-ova-latino"
+   ],
+   "picked": "Black Butler S3 Latino",
+   "meta": {
+    "name": "Black Butler S3 Latino",
+    "episodes": 10
    },
-   {
-    "source": "an-aj",
-    "query": "Your Honor",
-    "found": 0,
-    "error": "AnimeJara está detrás de un reto de Cloudflare desde esta IP (403). Hace falta una IP residencial, ANIME_UA/ANIME_COOKIE de un navegador ya validado, o ANIME_READERS=1 con un reader que resuelva el reto.",
-    "ranked": [],
-    "picked": []
-   },
-   {
-    "source": "an-ia",
-    "query": "Your Honor",
-    "found": 0,
-    "error": null,
-    "ranked": [],
-    "picked": []
-   }
-  ],
-  "streams": [],
-  "sources": []
- },
- {
-  "case": "Black Clover T1E3",
-  "id": "tt7440726:1:3",
-  "ok": false,
-  "reason": "sin coincidencias en las webs",
-  "ms": 587,
-  "names": [
-   "Your Honor"
-  ],
-  "queries": [
-   "Your Honor"
-  ],
-  "search": [
-   {
-    "source": "an-lat",
-    "query": "Your Honor",
-    "found": 0,
-    "error": null,
-    "ranked": [],
-    "picked": []
-   },
-   {
-    "source": "an-aj",
-    "query": "Your Honor",
-    "found": 0,
-    "error": "AnimeJara: en pausa tras un bloqueo de Cloudflare",
-    "ranked": [],
-    "picked": []
-   },
-   {
-    "source": "an-ia",
-    "query": "Your Honor",
-    "found": 0,
-    "error": null,
-    "ranked": [],
-    "picked": []
-   }
-  ],
-  "streams": [],
-  "sources": []
- },
- {
-  "case": "Jujutsu Kaisen T1E1",
-  "id": "tt12343534:1:1",
-  "ok": true,
-  "ms": 30415,
-  "names": [
-   "Jujutsu Kaisen"
-  ],
-  "queries": [
-   "Jujutsu Kaisen"
-  ],
-  "search": [
-   {
-    "source": "an-lat",
-    "query": "Jujutsu Kaisen",
-    "found": 6,
-    "error": null,
-    "ranked": [
-     {
-      "title": "Jujutsu Kaisen Latino",
-      "score": 0.86
-     },
-     {
-      "title": "Jujutsu Kaisen 0 Movie Latino",
-      "score": 0.86
-     },
-     {
-      "title": "Jujutsu Kaisen S3 Castellano",
-      "score": 0.86
-     },
-     {
-      "title": "Jujutsu Kaisen S3 Latino",
-      "score": 0.86
-     },
-     {
-      "title": "Jujutsu Kaisen S2 Castellano",
-      "score": 0.86
-     }
-    ],
-    "picked": [
-     {
-      "title": "Jujutsu Kaisen Latino",
-      "score": 0.86
-     },
-     {
-      "title": "Jujutsu Kaisen 0 Movie Latino",
-      "score": 0.86
-     }
-    ]
-   },
-   {
-    "source": "an-aj",
-    "query": "Jujutsu Kaisen",
-    "found": 0,
-    "error": "AnimeJara: en pausa tras un bloqueo de Cloudflare",
-    "ranked": [],
-    "picked": []
-   },
-   {
-    "source": "an-ia",
-    "query": "Jujutsu Kaisen",
-    "found": 4,
-    "error": null,
-    "ranked": [
-     {
-      "title": "Jujutsu Kaisen: Shimetsu Kaiyuu – Zenpen",
-      "score": 0.86
-     },
-     {
-      "title": "Jujutsu Kaisen 2nd Season",
-      "score": 0.86
-     },
-     {
-      "title": "Jujutsu Kaisen (TV)",
-      "score": 0.86
-     },
-     {
-      "title": "Jujutsu Kaisen 0 Movie",
-      "score": 0.86
-     }
-    ],
-    "picked": [
-     {
-      "title": "Jujutsu Kaisen: Shimetsu Kaiyuu – Zenpen",
-      "score": 0.86
-     },
-     {
-      "title": "Jujutsu Kaisen 2nd Season",
-      "score": 0.86
-     }
+   "streams": [],
+   "diag": {
+    "page": "https://latanime.org/ver/black-butler-temporada-3-episodio-1",
+    "embeds": 8,
+    "hls": 0,
+    "reason": "los embeds no devolvieron .m3u8",
+    "resolved": [
+     "bysekoze.com:sin .m3u8 en el embed",
+     "voe.sx:sin .m3u8 en el embed",
+     "playmogo.com:HTTP 403 en https://playmogo.com/e/xja01oijs46r",
+     "hexload.com:sin .m3u8 en el embed",
+     "savefiles.com:HTTP 403 en https://savefiles.com/e/fe6uf07msv9j",
+     "mega.nz:host descartado",
+     "mixdrop.top:host descartado",
+     "www.mp4upload.com:host descartado"
     ]
    }
-  ],
-  "streams": [
-   {
-    "url": "https://vd748.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793552982623&srcIp=40.116.72.215&pr=10&srcAg=CHR",
-    "quality": "1080p",
-    "server": "Ok",
-    "source": "Latanime",
-    "audio": "Latino",
-    "season": 1,
-    "episode": 1,
-    "match": "Jujutsu Kaisen 0 Movie Latino"
+  },
+  {
+   "site": "lat",
+   "query": "naruto",
+   "hits": [],
+   "error": "sin coincidencias"
+  },
+  {
+   "site": "ia",
+   "query": "jujutsu kaisen",
+   "hits": [
+    "Jujutsu Kaisen: Shimetsu Kaiyuu – Zenpen|jujutsu-kaisen-shimetsu-kaiyuu-zenpen",
+    "Jujutsu Kaisen 2nd Season|jujutsu-kaisen-2nd-season",
+    "Jujutsu Kaisen (TV)|jujutsu-kaisen-tv",
+    "Jujutsu Kaisen 0 Movie|jujutsu-kaisen-0-movie"
+   ],
+   "picked": "Jujutsu Kaisen: Shimetsu Kaiyuu – Zenpen",
+   "meta": {
+    "name": "Jujutsu Kaisen: Shimetsu Kaiyuu – Zenpen",
+    "episodes": 12
    },
-   {
-    "url": "https://4fw4gd.cfglobalcdn.com/secip/1/861rQM940fF8R1fZDCdglg/OTQuMjUuMTcwLjI2/1606597200/hls-vod-s03/flv/api/",
-    "quality": "Auto",
-    "server": "Netu",
-    "source": "InfinityAnime",
-    "audio": "Latino",
-    "season": 1,
-    "episode": 1,
-    "match": "Jujutsu Kaisen 2nd Season"
-   }
-  ],
-  "sources": [
-   {
-    "source": "an-lat",
-    "count": 1,
-    "error": null,
-    "diag": [
-     {
-      "title": "Jujutsu Kaisen Latino",
-      "steps": [
-       "ref",
-       "title",
-       "kind",
-       "meta",
-       "episode",
-       "detail",
-       "hls"
-      ],
-      "hls": 0,
-      "ep": {
-       "season": 1,
-       "episode": 1,
-       "exact": true
-      },
-      "detail": {
-       "embeds": 8,
-       "hls": 0,
-       "reason": "los embeds no devolvieron .m3u8",
-       "page": "https://latanime.org/ver/jujutsu-kaisen-latino-episodio-1",
-       "resolved": [
-        {
-         "host": "filemoon.sx",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        },
-        {
-         "host": "luluvid.com",
-         "ok": false,
-         "reason": "HTTP 403 en https://luluvid.com/e/73b7poto8c9h"
-        },
-        {
-         "host": "voe.sx",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        },
-        {
-         "host": "d-s.io",
-         "ok": false,
-         "reason": "Red https://d-s.io/e/mo53ej8p8tyd: fetch failed"
-        },
-        {
-         "host": "uqload.cx",
-         "ok": false,
-         "reason": "host descartado"
-        },
-        {
-         "host": "mxdrop.to",
-         "ok": false,
-         "reason": "host descartado"
-        },
-        {
-         "host": "listeamed.net",
-         "ok": false,
-         "reason": "HTTP 401 en http://ww547.listeamed.net/?tkn=19vnMT3S"
-        },
-        {
-         "host": "www.mp4upload.com",
-         "ok": false,
-         "reason": "host descartado"
-        }
-       ]
-      }
-     },
-     {
-      "title": "Jujutsu Kaisen 0 Movie Latino",
-      "steps": [
-       "ref",
-       "title",
-       "kind",
-       "meta",
-       "episode",
-       "detail",
-       "hls"
-      ],
-      "hls": 1,
-      "ep": {
-       "season": 1,
-       "episode": 1,
-       "exact": true
-      },
-      "detail": {
-       "embeds": 5,
-       "hls": 1,
-       "reason": null,
-       "page": "https://latanime.org/ver/jujutsu-kaisen-0-movie-latino-episodio-1",
-       "resolved": [
-        {
-         "host": "ok.ru",
-         "ok": true,
-         "reason": null
-        },
-        {
-         "host": "player.odycdn.com",
-         "ok": false,
-         "reason": "HTTP 401 en https://player.odycdn.com/api/v4/streams/free/JUJU0Lat/5a3cfa41e55e9e8ab6e4d13a0ed2e7aae9ef0a38/7a83ae"
-        },
-        {
-         "host": "uqload.com",
-         "ok": false,
-         "reason": "host descartado"
-        },
-        {
-         "host": "doodstream.com",
-         "ok": false,
-         "reason": "host descartado"
-        },
-        {
-         "host": "www.fembed.com",
-         "ok": false,
-         "reason": "Red https://www.fembed.com/v/36776amn-ew-z32: fetch failed"
-        }
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "source": "an-ia",
-    "count": 1,
-    "error": null,
-    "diag": [
-     {
-      "title": "Jujutsu Kaisen: Shimetsu Kaiyuu – Zenpen",
-      "steps": [
-       "ref",
-       "title",
-       "kind",
-       "meta",
-       "episode",
-       "detail",
-       "hls"
-      ],
-      "hls": 0,
-      "ep": {
-       "season": 1,
-       "episode": 1,
-       "exact": true
-      },
-      "detail": {
-       "embeds": 12,
-       "hls": 0,
-       "reason": "los embeds no devolvieron .m3u8",
-       "page": "https://infinityanime.net/jujutsu-kaisen-shimetsu-kaiyuu-zenpen/episodio-1/",
-       "resolved": [
-        {
-         "host": "byseraguci.com",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        },
-        {
-         "host": "mianime.upns.xyz",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        },
-        {
-         "host": "animeonline.ezplayer.stream",
-         "ok": false,
-         "reason": "Red https://animeonline.ezplayer.stream/#o55jp: timeout"
-        },
-        {
-         "host": "streamup.ws",
-         "ok": false,
-         "reason": "HTTP 401 en http://ww547.streamup.ws/?tkn=19vnMT3S"
-        },
-        {
-         "host": "www.mp4upload.com",
-         "ok": false,
-         "reason": "host descartado"
-        },
-        {
-         "host": "animeonline.rpmhub.site",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        },
-        {
-         "host": "hglink.to",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        },
-        {
-         "host": "mianime.upns.xyz",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        },
-        {
-         "host": "animeonline.ezplayer.stream",
-         "ok": false,
-         "reason": "Red https://animeonline.ezplayer.stream/#lpwt3: timeout"
-        },
-        {
-         "host": "streamup.ws",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        }
-       ]
-      }
-     },
-     {
-      "title": "Jujutsu Kaisen 2nd Season",
-      "steps": [
-       "ref",
-       "title",
-       "kind",
-       "meta",
-       "episode",
-       "detail",
-       "hls"
-      ],
-      "hls": 1,
-      "ep": {
-       "season": 1,
-       "episode": 1,
-       "exact": true
-      },
-      "detail": {
-       "embeds": 8,
-       "hls": 1,
-       "reason": null,
-       "page": "https://infinityanime.net/jujutsu-kaisen-2nd-season/episodio-1/",
-       "resolved": [
-        {
-         "host": "streamwish.to",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        },
-        {
-         "host": "byseraguci.com",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        },
-        {
-         "host": "ok.ru",
-         "ok": false,
-         "reason": "sin .m3u8 en el embed"
-        },
-        {
-         "host": "mega.nz",
-         "ok": false,
-         "reason": "host descartado"
-        },
-        {
-         "host": "www.yourupload.com",
-         "ok": false,
-         "reason": "HTTP 404 en https://www.yourupload.com/embed/S672BxY7hO15"
-        },
-        {
-         "host": "my.mail.ru",
-         "ok": false,
-         "reason": "HTTP 404 en https://my.mail.ru/video/embed/7512958666216051104"
-        },
-        {
-         "host": "hqq.tv",
-         "ok": true,
-         "reason": null
-        },
-        {
-         "host": "streamtape.com",
-         "ok": false,
-         "reason": "host descartado"
-        }
-       ]
-      }
-     }
+   "streams": [],
+   "diag": {
+    "page": "https://infinityanime.net/jujutsu-kaisen-shimetsu-kaiyuu-zenpen/episodio-1/",
+    "embeds": 12,
+    "hls": 0,
+    "reason": "los embeds no devolvieron .m3u8",
+    "resolved": [
+     "byseraguci.com:sin .m3u8 en el embed",
+     "mianime.upns.xyz:sin .m3u8 en el embed",
+     "animeonline.ezplayer.stream:Red https://animeonline.ezplayer.stream/#o55jp: timeout",
+     "streamup.ws:HTTP 401 en http://ww547.streamup.ws/?tkn=19vnMT3S",
+     "www.mp4upload.com:host descartado",
+     "animeonline.rpmhub.site:sin .m3u8 en el embed",
+     "hglink.to:sin .m3u8 en el embed",
+     "mianime.upns.xyz:sin .m3u8 en el embed",
+     "animeonline.ezplayer.stream:Red https://animeonline.ezplayer.stream/#lpwt3: timeout",
+     "streamup.ws:sin .m3u8 en el embed"
     ]
    }
-  ]
- }
-]
+  },
+  {
+   "site": "ia",
+   "query": "black clover",
+   "hits": [
+    "Black Clover 2nd Season|black-clover-2nd-season",
+    "Black Clover (TV)|black-clover-tv",
+    "Black Clover Ova|black-clover-ova",
+    "Black Clover: Mahou Tei no Ken|black-clover-mahou-tei-no-ken"
+   ],
+   "picked": "Black Clover 2nd Season",
+   "meta": {
+    "name": "Black Clover 2nd Season",
+    "episodes": 5
+   },
+   "streams": [
+    {
+     "url": "https://s14-s1001604.97bf1.com/hls/vIsb7maxiw4oiHsBU81qzXBCPv3mZa1e/master.m3u8?token=61c08739051895",
+     "quality": "1080p",
+     "server": "Vidara",
+     "audio": "Latino"
+    }
+   ],
+   "diag": {
+    "page": "https://infinityanime.net/black-clover-2nd-season/episodio-1/",
+    "embeds": 5,
+    "hls": 1,
+    "reason": null,
+    "resolved": [
+     "vidara.so:ok",
+     "byseraguci.com:sin .m3u8 en el embed",
+     "play.abyssplayer.com:sin .m3u8 en el embed",
+     "www.mp4upload.com:host descartado",
+     "streamtape.com:host descartado"
+    ]
+   }
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "tt0409591:1:1",
+   "ok": true,
+   "names": [
+    "Naruto"
+   ],
+   "streams": [
+    {
+     "url": "https://dd2stliwt0bc.dramiyos-cdn.com/hls2/01/01688/1mq68w7uuz46_l/master.m3u8?t=LMzPov8rX",
+     "quality": "360p",
+     "source": "InfinityAnime",
+     "server": "Vidhide",
+     "match": "Naruto",
+     "se": "1x1",
+     "audio": "Latino"
+    }
+   ],
+   "search": [
+    "an-lat=0",
+    "an-aj=0!AnimeJara está detrás de un reto de Clou",
+    "an-ia=12"
+   ],
+   "picks": [
+    "an-ia:1"
+   ]
+  },
+  {
+   "id": "tt12343534:1:1",
+   "ok": true,
+   "names": [
+    "Jujutsu Kaisen"
+   ],
+   "streams": [
+    {
+     "url": "https://vd748.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793553492574&srcIp=135.233.1",
+     "quality": "1080p",
+     "source": "Latanime",
+     "server": "Ok",
+     "match": "Jujutsu Kaisen 0 Movie Latino",
+     "se": "1x1",
+     "audio": "Latino"
+    },
+    {
+     "url": "https://4fw4gd.cfglobalcdn.com/secip/1/861rQM940fF8R1fZDCdglg/OTQuMjUuMTcwLjI2/1606597200/",
+     "quality": "Auto",
+     "source": "InfinityAnime",
+     "server": "Netu",
+     "match": "Jujutsu Kaisen 2nd Season",
+     "se": "1x1",
+     "audio": "Latino"
+    }
+   ],
+   "search": [
+    "an-lat=6",
+    "an-aj=0!AnimeJara: en pausa tras un bloqueo de C",
+    "an-ia=4"
+   ],
+   "picks": [
+    "an-lat:1",
+    "an-ia:1"
+   ]
+  },
+  {
+   "id": "tt2560140:1:1",
+   "ok": false,
+   "reason": "sin coincidencias en las webs",
+   "names": [
+    "Attack on Titan"
+   ],
+   "streams": [],
+   "search": [
+    "an-lat=0",
+    "an-aj=0!AnimeJara: en pausa tras un bloqueo de C",
+    "an-ia=0"
+   ],
+   "picks": []
+  }
+ ]
+}
