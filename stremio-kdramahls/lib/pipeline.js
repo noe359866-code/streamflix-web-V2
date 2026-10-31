@@ -3,15 +3,20 @@
 /**
  * Pipeline "solo streams":
  *
- *   ID de IMDb -> título(s) -> búsqueda en DoramasYT / DoramasFlix /
- *   AsiaLiveAction -> ficha -> episodio equivalente -> embeds -> .m3u8
+ *   ID de IMDb -> título(s) -> búsqueda en las webs configuradas ->
+ *   ficha -> episodio equivalente -> embeds -> .m3u8
+ *
+ * Fuentes (todas se pueden filtrar con ADDON_SOURCES):
+ *   dyt              DoramasYT
+ *   dfx-dfx/dfi/dsa  DoramasFlix (.co), DoramasFlix.in, Doramasia
+ *   wp-tdr/wp-dex/wp-dfb  TuDorama, DoramaExpress, DoramasFlix.beer
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
 
 const dyt = require('./doramasyt');
 const dfx = require('./doramasflix');
-const ala = require('./asialiveaction');
+const wp = require('./wordpress');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
@@ -52,24 +57,38 @@ const DYT = {
     return cards.map((c) => ({ title: c.title, ref: c.slug, poster: c.poster, kind: c.kind }));
   },
   async resolve(candidates, want, ctx = {}) {
+    const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
     for (const cand of candidates) {
+      const step = { ref: cand.ref, title: cand.title };
       try {
         let meta = null;
         try {
           // eslint-disable-next-line no-await-in-loop
           meta = await dyt.getMeta(cand.ref);
+          step.meta = { ok: true, episodes: (meta.videos || []).length };
         } catch (e) {
+          step.meta = { ok: false, error: e.message };
           if (!want.movie) throw e;
         }
         const ep = meta
           ? mapEpisode(meta, want, ctx)
           : (want.movie ? { season: 1, episode: 0, exact: true } : null);
-        if (!ep) continue;
+        if (!ep) {
+          step.episode = { found: false, want: `T${want.season}E${want.episode}` };
+          diag.push(step);
+          continue;
+        }
+        step.episode = { season: ep.season, episode: ep.episode, exact: ep.exact !== false };
         // eslint-disable-next-line no-await-in-loop
-        const list = await dyt.getStreams(cand.ref, ep.episode);
+        const list = await dyt.getStreams(cand.ref, ep.episode, { probe: !!ctx.deepDiag });
+        step.detail = list && list.diag ? list.diag : null;
         const out = decorate(list, cand, ep, DYT.label);
+        step.hls = out.length;
+        diag.push(step);
         if (out.length) return out;
       } catch (e) {
+        step.error = e.message;
+        diag.push(step);
         log('pipeline', `dyt ${cand.ref}:`, e.message);
       }
     }
@@ -77,85 +96,73 @@ const DYT = {
   },
 };
 
-const DFX = {
-  key: 'dfx',
-  label: 'DoramasFlix',
-  supportsMovies: false,
-  async search(query) {
-    const hits = await dfx.searchShows(query);
-    return hits.map((h) => ({ title: h.name, year: h.year, ref: h.slug, poster: h.poster }));
-  },
-  async resolve(candidates, want, ctx = {}) {
-    if (want.movie) return [];
-    for (const cand of candidates) {
-      try {
-        // eslint-disable-next-line no-await-in-loop
-        const meta = await dfx.getMeta(cand.ref);
-        const ep = mapEpisode(meta, want, ctx);
-        if (!ep) continue;
-        // eslint-disable-next-line no-await-in-loop
-        const list = await dfx.getStreams(cand.ref, ep.season, ep.episode);
-        const out = decorate(list, cand, ep, DFX.label);
-        if (out.length) return out;
-      } catch (e) {
-        log('pipeline', `dfx ${cand.ref}:`, e.message);
+/**
+ * Adaptador genérico para fuentes con ficha + episodio.
+ *
+ * `def` expone searchShows(), getMeta() y getStreams(); aquí se les añade el
+ * emparejamiento por título/temporada, el mapeo de episodio y el diagnóstico.
+ */
+function makeSeriesAdapter(def) {
+  return {
+    key: def.key,
+    label: def.label,
+    supportsMovies: false,
+    async search(query) {
+      const hits = await def.searchShows(query);
+      return (hits || []).map((h) => ({
+        title: h.name || h.title,
+        year: h.year,
+        ref: h.slug,
+        poster: h.poster,
+      }));
+    },
+    async resolve(candidates, want, ctx = {}) {
+      if (want.movie) return [];
+      const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+      for (const cand of candidates) {
+        const step = { ref: cand.ref, title: cand.title };
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          const meta = await def.getMeta(cand.ref);
+          step.meta = { ok: true, episodes: (meta.videos || []).length };
+          const ep = mapEpisode(meta, want, ctx);
+          if (!ep) {
+            step.episode = { found: false, want: `T${want.season}E${want.episode}` };
+            diag.push(step);
+            continue;
+          }
+          step.episode = { season: ep.season, episode: ep.episode, exact: ep.exact !== false };
+          // eslint-disable-next-line no-await-in-loop
+          const list = await def.getStreams(cand.ref, ep.season, ep.episode, { probe: !!ctx.deepDiag });
+          step.detail = list && list.diag ? list.diag : null;
+          const out = decorate(list, cand, ep, def.label);
+          step.hls = out.length;
+          diag.push(step);
+          if (out.length) return out;
+        } catch (e) {
+          step.error = e.message;
+          diag.push(step);
+          log('pipeline', `${def.key} ${cand.ref}:`, e.message);
+        }
       }
-    }
-    return [];
-  },
-};
+      return [];
+    },
+  };
+}
 
-const ALA = {
-  key: 'ala',
-  label: 'AsiaLiveAction',
-  supportsMovies: false,
-  async search(query) {
-    const tvs = await ala.searchShows(query);
-    return tvs.map((t) => ({
-      title: t.title,
-      season: t.season,
-      ref: { tmdbId: t.tmdbId, season: t.season, slug: t.slug },
-      poster: t.poster,
-    }));
-  },
-  /**
-   * Atajo exacto: AsiaLiveAction indexa por id de TMDB, así que no hace falta
-   * acertar el título. Funciona aunque IMDb use un título distinto al español.
-   */
-  async resolveByTmdbId(tmdbId, want, ctx = {}) {
-    if (want.movie || !tmdbId) return [];
-    const season = Number(want.season || 1);
-    const episode = Number(want.episode);
-    const list = await ala.getStreams(String(tmdbId), season, '', episode);
-    const title = String(ctx.title || '').trim() || `TMDB ${tmdbId}`;
-    const cand = { title, ref: { tmdbId: String(tmdbId), season, slug: '' } };
-    return decorate(list, cand, { season, episode, exact: true }, ALA.label);
-  },
-  async resolve(candidates, want, ctx = {}) {
-    if (want.movie) return [];
-    // Primero la temporada pedida (AsiaLiveAction indexa por temporada).
-    const sorted = candidates.slice().sort((a, b) => {
-      const am = Number(a.season) === Number(want.season) ? 0 : 1;
-      const bm = Number(b.season) === Number(want.season) ? 0 : 1;
-      return am - bm;
-    });
-    for (const cand of sorted) {
-      try {
-        const season = Number(cand.season || want.season || 1);
-        // eslint-disable-next-line no-await-in-loop
-        const list = await ala.getStreams(cand.ref.tmdbId, season, cand.ref.slug, want.episode);
-        const ep = { season, episode: want.episode, exact: season === Number(want.season) };
-        const out = decorate(list, cand, ep, ALA.label);
-        if (out.length) return out;
-      } catch (e) {
-        log('pipeline', `ala ${cand.ref && cand.ref.tmdbId}:`, e.message);
-      }
-    }
-    return [];
-  },
-};
+const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
+const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
 
-const DEFAULT_SOURCES = [DYT, DFX, ALA];
+// ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
+const ALL_SOURCES = [DYT, ...DFX_SOURCES, ...WP_SOURCES];
+const ONLY = process.env.ADDON_SOURCES
+  ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
+  : null;
+const DEFAULT_SOURCES = ONLY
+  ? ALL_SOURCES.filter((s) => ONLY.includes(s.key) || ONLY.includes(s.label))
+  : ALL_SOURCES;
+
+
 
 // ---------------------------------------------------------------------------
 // Búsqueda + selección
@@ -199,6 +206,7 @@ async function resolveStreams({
   type = 'series',
   budgetMs = 45000,
   fresh = false,
+  deepDiag = false,
   infoProvider = imdb.getTitleInfo,
   sources = DEFAULT_SOURCES,
 } = {}) {
@@ -241,7 +249,7 @@ async function resolveStreams({
   const absolute = info.videos && info.videos.length
     ? imdb.absoluteEpisode(info, want.season, want.episode)
     : null;
-  const ctx = { absolute, title: (info.names && info.names[0]) || '' };
+  const ctx = { absolute, deepDiag: !!deepDiag, title: (info.names && info.names[0]) || '' };
 
   const infoOut = {
     imdbId: parsed.imdbId,
@@ -263,29 +271,29 @@ async function resolveStreams({
   let streams = [];
   let anyPick = false;
 
-  // Atajo independiente del título: si conocemos el id de TMDB, AsiaLiveAction
-  // puede resolver la ficha directamente. Se lanza ya para que corra en
-  // paralelo con las búsquedas y no añada latencia.
+  // Atajo independiente del título para fuentes que indexan por id de TMDB
+  // (hoy ninguna lo implementa, pero el hueco sigue disponible).
   const tmdbId = String((info && info.tmdbId) || '').replace(/\D/g, '');
   const directSources = (!want.movie && tmdbId)
     ? activeSources.filter((s) => typeof s.resolveByTmdbId === 'function')
     : [];
   const directPromise = directSources.length ? Promise.all(directSources.map(async (source) => {
     const started = Date.now();
+    const diag = [];
     try {
       const list = await withTimeout(
-        source.resolveByTmdbId(tmdbId, want, ctx),
+        source.resolveByTmdbId(tmdbId, want, { ...ctx, diag }),
         Math.max(12000, Math.min(DIRECT_TIMEOUT, deadline - Date.now())),
         `direct ${source.key}`
       );
       return {
         source: source.key, label: source.label, direct: true,
-        query: `tmdb:${tmdbId}`, ms: Date.now() - started, streams: list || [],
+        query: `tmdb:${tmdbId}`, ms: Date.now() - started, streams: list || [], diag,
       };
     } catch (e) {
       return {
         source: source.key, label: source.label, direct: true,
-        query: `tmdb:${tmdbId}`, ms: Date.now() - started, error: e.message, streams: [],
+        query: `tmdb:${tmdbId}`, ms: Date.now() - started, error: e.message, streams: [], diag,
       };
     }
   })).catch(() => []) : null;
@@ -315,9 +323,10 @@ async function resolveStreams({
     // eslint-disable-next-line no-await-in-loop
     const resolvedRound = await Promise.all(chosen.map(async (pick) => {
       const started = Date.now();
+      const diag = [];
       try {
         const list = await withTimeout(
-          pick.source.resolve(pick.picked, want, ctx),
+          pick.source.resolve(pick.picked, want, { ...ctx, diag }),
           remaining,
           `resolve ${pick.source.key}`
         );
@@ -327,6 +336,7 @@ async function resolveStreams({
           query: q,
           ms: Date.now() - started,
           streams: list || [],
+          diag,
         };
       } catch (e) {
         return {
@@ -336,6 +346,7 @@ async function resolveStreams({
           ms: Date.now() - started,
           error: e.message,
           streams: [],
+          diag,
         };
       }
     }));
@@ -397,6 +408,7 @@ async function resolveStreams({
       ms: s.ms,
       count: (s.streams || []).length,
       error: s.error || null,
+      diag: s.diag || [],
     })),
     streams: finalStreams,
     ms: Date.now() - t0,
@@ -410,9 +422,9 @@ async function resolveStreams({
 module.exports = {
   resolveStreams,
   DEFAULT_SOURCES,
+  ALL_SOURCES,
+  makeSeriesAdapter,
   DYT,
-  DFX,
-  ALA,
   decorate,
   resultCache,
   SEARCH_TIMEOUT,

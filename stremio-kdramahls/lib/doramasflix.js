@@ -1,12 +1,16 @@
 'use strict';
 
 /**
- * DoramasFlix (https://doramasflix.co con respaldo .in)
- * - Sitio Next.js + API GraphQL pública para buscar.
- * - Ficha: /doramas/<slug>
+ * Familia "doramasgo" (Next.js + API GraphQL): un mismo motor para varios
+ * espejos que comparten plantilla pero cambian de rutas.
+ *
+ *   doramasflix.co   ficha /doramas/<slug>          capítulo /capitulos/<slug>-SxE
+ *   doramasflix.in   ficha /doramas-online/<slug>   capítulo /episodios/<slug>-SxE
+ *   doramasia.com    ficha /doramas/<slug>          capítulo /capitulos/<slug>-SxE
+ *
  * - Temporada: /temporadas/<slug>-<s>
- * - Episodio: /episodios/<slug>-<s>x<e>
- * - Embeds: <iframe> + __NEXT_DATA__ (apolloState server.json.link)
+ * - Embeds: <iframe> + __NEXT_DATA__ (apolloState server.json.link) y, cada vez
+ *   más, wrappers embedshortener.co con la URL real dentro de un JWT.
  *
  * Solo se indexan doramas (no películas) y en búsqueda se filtran
  * los que son claramente de otro país (fail-open si no se sabe).
@@ -15,36 +19,79 @@
 const { getPage, postJson } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
+const { extractEmbeds } = require('./embeds');
 const {
   stripTags, absoluteUrl, hostOf, pMap,
-  langOf, prettyServer, log,
+  langOf, prettyServer, log, tagDiag,
 } = require('./util');
 
-const BASES = process.env.DFX_BASES
-  ? String(process.env.DFX_BASES).split(',').map((s) => s.trim()).filter(Boolean)
-  : ['https://doramasflix.co', 'https://doramasflix.in'];
+const MIRRORS = [
+  {
+    key: 'dfx',
+    label: 'DoramasFlix',
+    base: 'https://doramasflix.co',
+    detailPath: '/doramas/',
+    episodePaths: ['/capitulos/', '/episodios/'],
+  },
+  {
+    key: 'dfi',
+    label: 'DoramasFlix.in',
+    base: 'https://doramasflix.in',
+    detailPath: '/doramas-online/',
+    episodePaths: ['/episodios/', '/capitulos/'],
+  },
+  {
+    key: 'dsa',
+    label: 'Doramasia',
+    base: 'https://doramasia.com',
+    detailPath: '/doramas/',
+    episodePaths: ['/capitulos/', '/episodios/'],
+  },
+];
+
+// DFX_MIRRORS=dfx,dfi,dsa permite activar/desactivar espejos sin tocar código.
+const ENABLED = process.env.DFX_MIRRORS
+  ? String(process.env.DFX_MIRRORS).split(',').map((x) => x.trim()).filter(Boolean)
+  : MIRRORS.map((m) => m.key);
+const ACTIVE_MIRRORS = MIRRORS.filter((m) => ENABLED.includes(m.key));
+
+const BASES = ACTIVE_MIRRORS.map((m) => m.base);
 const API = process.env.DFX_API || 'https://doramasflix-api.dracot16.workers.dev/';
-const SOURCE = 'DoramasFlix';
+const SOURCE = MIRRORS[0].label;
+const PRIMARY = MIRRORS[0];
 
 const metaCache = new Cache(30 * 60 * 1000, 300);
+const epUrlCache = new Cache(30 * 60 * 1000, 500); // `${slug}:${SxE}` -> URL real
 const searchCache = new Cache(10 * 60 * 1000, 200);
-let baseState = { url: BASES[0], at: 0 };
+const baseState = new Map(); // base -> { ok, at }
 
-async function base() {
-  if (Date.now() - baseState.at < 30 * 60 * 1000) return baseState.url;
-  // Se prueban los dominios en paralelo para no sumar timeouts.
-  const checks = await Promise.all(BASES.map(async (b) => {
-    try {
-      const p = await getPage(b + '/', { timeoutMs: 6000 });
-      return (p.status === 200 && /doramasflix/i.test(p.body)) ? b : null;
-    } catch (e) {
-      log(SOURCE, 'base caída:', b, '-', e.message);
-      return null;
-    }
-  }));
-  const ok = checks.find(Boolean);
-  if (ok) baseState = { url: ok, at: Date.now() };
-  return baseState.url;
+/** ¿Responde bien el espejo? Cachea el resultado 30 min. */
+async function alive(mirror) {
+  const cached = baseState.get(mirror.base);
+  if (cached && Date.now() - cached.at < 30 * 60 * 1000) return cached.ok;
+  let ok = false;
+  try {
+    const p = await getPage(mirror.base + '/', { timeoutMs: 6000 });
+    ok = p.status === 200 && /doramas(flix|ia)|com\.asiapp/i.test(p.body);
+  } catch (e) {
+    log(mirror.label, 'base caída:', mirror.base, '-', e.message);
+  }
+  baseState.set(mirror.base, { ok, at: Date.now() });
+  return ok;
+}
+
+/** Devuelve la base del espejo si está viva (o null). */
+async function base(mirror = PRIMARY) {
+  return (await alive(mirror)) ? mirror.base : null;
+}
+
+/** Primer espejo vivo (compatibilidad). */
+async function anyBase() {
+  for (const m of ACTIVE_MIRRORS) {
+    // eslint-disable-next-line no-await-in-loop
+    if (await alive(m)) return m.base;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -70,8 +117,9 @@ async function searchApi(q) {
 }
 
 /** Fallback si la API cae: busca enlaces /doramas/ en páginas del sitio. */
-async function searchSiteFallback(q) {
-  const b = await base();
+async function searchSiteFallback(q, mirror = PRIMARY) {
+  const b = await base(mirror);
+  if (!b) return [];
   const paths = [`/buscar?q=${encodeURIComponent(q)}`, `/search?q=${encodeURIComponent(q)}`, `/?s=${encodeURIComponent(q)}`];
   for (const p of paths) {
     try {
@@ -79,7 +127,8 @@ async function searchSiteFallback(q) {
       const page = await getPage(b + p, { referer: b + '/', timeoutMs: 10000 });
       const hits = [];
       const seen = new Set();
-      const re = /\/doramas\/([a-z0-9][a-z0-9\-]*)/gi;
+      const detail = mirror.detailPath.replace(/\//g, '\/');
+      const re = new RegExp(`${detail}([a-z0-9][a-z0-9\\-]*)`, 'gi');
       let m;
       // eslint-disable-next-line no-cond-assign
       while ((m = re.exec(page.body)) !== null && hits.length < 12) {
@@ -145,7 +194,7 @@ function extractNextData(html) {
 /** Rastrea enlaces /episodios/<slug>-SxE en texto/JSON. */
 function scanEpisodeLinks(text, slug) {
   const out = new Map(); // `${s}x${e}` -> true
-  const re = /\/episodios\/([a-z0-9][a-z0-9\-]*)-(\d{1,2})x(\d{1,3})/gi;
+  const re = /\/(?:capitulos|episodios)\/([a-z0-9][a-z0-9\-]*)-(\d{1,2})x(\d{1,3})/gi;
   let m;
   // eslint-disable-next-line no-cond-assign
   while ((m = re.exec(String(text || ''))) !== null) {
@@ -153,6 +202,20 @@ function scanEpisodeLinks(text, slug) {
     out.set(`${Number(m[2])}x${Number(m[3])}`, { s: Number(m[2]), e: Number(m[3]) });
   }
   return [...out.values()];
+}
+
+/** Map `SxE` -> ruta real del enlace (/episodios/slug-SxE). */
+function scanEpisodeUrls(text, slug) {
+  const out = new Map();
+  const re = /\/(?:[a-z]{2}\/)?(?:capitulos|episodios)\/([a-z0-9][a-z0-9\-]*)-(\d{1,2})x(\d{1,3})(\/?)/gi;
+  let m;
+  // eslint-disable-next-line no-cond-assign
+  while ((m = re.exec(String(text || ''))) !== null) {
+    if (slug && m[1].toLowerCase() !== String(slug).toLowerCase()) continue;
+    const key = `${Number(m[2])}x${Number(m[3])}`;
+    if (!out.has(key)) out.set(key, m[0]);
+  }
+  return out;
 }
 
 function scanSeasonLinks(text, slug) {
@@ -239,9 +302,11 @@ function parseYear(html) {
 }
 
 async function getMeta(slug, opts = {}) {
-  return metaCache.getOrSet(`dfx:meta:${slug}`, async () => {
-    const b = await base();
-    const detailUrl = `${b}/doramas/${slug}`;
+  const mirror = opts.mirror || PRIMARY;
+  return metaCache.getOrSet(`dfx:meta:${mirror.key}:${slug}`, async () => {
+    const b = await base(mirror);
+    if (!b) throw new Error(`${mirror.label}: espejo caído`);
+    const detailUrl = `${b}${mirror.detailPath}${slug}`;
     const page = await getPage(detailUrl, { referer: b + '/', timeoutMs: 15000 });
     const html = page.body;
 
@@ -270,7 +335,25 @@ async function getMeta(slug, opts = {}) {
       const n = count ? Math.min(Number(count[1]), 120) : 0;
       if (n > 0) eps = Array.from({ length: n }, (_, i) => ({ s: 1, e: i + 1 }));
     }
+    // La ficha suele enlazar solo los primeros capítulos (lazy/paginado):
+    // si declara más, se completan T1 hasta el total (los no emitidos dan 0).
+    const declared = />\s*(\d{1,3})\s*episodios\s*</i.exec(html)
+      || /"total_episodes"\s*:\s*(\d{1,3})/i.exec(html)
+      || /(\d{1,3})\s*Episodios\b/i.exec(html);
+    if (declared) {
+      const total = Math.min(Number(declared[1]) || 0, 200);
+      if (total > eps.length && eps.every((x) => x.s === 1)) {
+        const have = new Set(eps.map((x) => x.e));
+        for (let i = 1; i <= total; i++) if (!have.has(i)) eps.push({ s: 1, e: i });
+        eps.sort((a, b) => a.e - b.e);
+      }
+    }
     if (!eps.length) throw new Error(`Sin episodios: ${slug}`);
+
+    // Guardar las URLs reales de los episodios que aparezcan enlazados
+    for (const [k, path] of scanEpisodeUrls(haystack, slug)) {
+      epUrlCache.set(`dfxurl:${mirror.key}:${slug}:${k}`, absoluteUrl(path, detailUrl) || `${b}${path}`);
+    }
 
     const bySeason = new Map();
     for (const x of eps) {
@@ -308,7 +391,7 @@ async function getMeta(slug, opts = {}) {
       poster,
       posterShape: 'poster',
       background: backdrop,
-      description: `${audio} · Fuente: ${SOURCE}${ccName ? ` · ${ccName}` : ''}\n\n${parseSynopsis(html) || 'Sin sinopsis.'}`,
+      description: `${audio} · Fuente: ${mirror.label}${ccName ? ` · ${ccName}` : ''}\n\n${parseSynopsis(html) || 'Sin sinopsis.'}`,
       genres,
       releaseInfo: year || '',
       videos,
@@ -317,10 +400,11 @@ async function getMeta(slug, opts = {}) {
   });
 }
 
-async function searchShows(q) {
+async function searchShows(q, opts = {}) {
+  const mirror = opts.mirror || PRIMARY;
   const query = String(q || '').trim();
   if (query.length < 2) return [];
-  return searchCache.getOrSet(`dfx:search:${query.toLowerCase()}`, async () => {
+  return searchCache.getOrSet(`dfx:search:${mirror.key}:${query.toLowerCase()}`, async () => {
     let hits = [];
     try {
       hits = await searchApi(query);
@@ -331,9 +415,9 @@ async function searchShows(q) {
     // se intenta el buscador del propio sitio.
     if (!Array.isArray(hits) || !hits.length) {
       try {
-        hits = await searchSiteFallback(query);
+        hits = await searchSiteFallback(query, mirror);
       } catch (e) {
-        log(SOURCE, 'buscador del sitio falló:', e.message);
+        log(mirror.label, 'buscador del sitio falló:', e.message);
         hits = [];
       }
     }
@@ -341,15 +425,16 @@ async function searchShows(q) {
     if (!hits.length) return [];
 
     // Filtro K-Drama: descarta solo si el país es claramente otro (fail-open)
-    const b = await base();
+    const b = await base(mirror);
+    if (!b) return [];
     const checked = await pMap(hits, async (h) => {
       try {
-        const p = await getPage(`${b}/doramas/${h.slug}`, { referer: b + '/', timeoutMs: 10000 });
+        const p = await getPage(`${b}${mirror.detailPath}${h.slug}`, { referer: b + '/', timeoutMs: 10000 });
         const cc = countryOf(p.body);
         if (cc === 'OTHER') return null;
         const { poster } = pickArt(unwrapNextImages(p.body));
         const year = parseYear(p.body);
-        return { ...h, name: parseTitle(p.body, h.slug) || h.name, poster, year, country: countryName(p.body) };
+        return { ...h, name: parseTitle(p.body, h.slug) || h.name, poster, year, mirror, country: countryName(p.body) };
       } catch (_) {
         return h; // fail-open
       }
@@ -362,44 +447,60 @@ async function searchShows(q) {
 // Streams HLS
 // ---------------------------------------------------------------------------
 
-function extractEmbedLinks(html) {
-  const out = [];
-  const seen = new Set();
-  const push = (url, via) => {
-    const u = String(url || '').replace(/\\\//g, '/').trim();
-    if (!/^https?:\/\//i.test(u) || seen.has(u)) return;
-    if (/doramasflix|googletag|facebook|twitter|telegram|whatsapp/i.test(u)) return;
-    seen.add(u);
-    out.push({ url: u, via });
-  };
-  const s = String(html || '');
-  // iframes
-  const reFrame = /<iframe\b[^>]*\bsrc=["']([^"']+)["']/gi;
-  let m;
-  // eslint-disable-next-line no-cond-assign
-  while ((m = reFrame.exec(s)) !== null) push(m[1], 'iframe');
-  // __NEXT_DATA__ apollo: "link":"https://..."
-  const reLink = /"link"\s*:\s*"(https?:[^"]+)"/gi;
-  // eslint-disable-next-line no-cond-assign
-  while ((m = reLink.exec(s)) !== null) push(m[1], 'next');
-  // server.json.link con comillas escapadas
-  const reLink2 = /\\"link\\"\s*:\s*\\"(https?:[^\\"]+)\\"/gi;
-  // eslint-disable-next-line no-cond-assign
-  while ((m = reLink2.exec(s)) !== null) push(m[1], 'next');
-  return out.slice(0, 12);
+/**
+ * Compatibilidad: mismo interfaz de siempre, pero con el extractor compartido
+ * (más patrones: data-*, reproductores conocidos, endpoints de descarga…).
+ */
+function extractEmbedLinks(html, pageUrl = '') {
+  return extractEmbeds(html, pageUrl);
 }
 
-async function getStreams(slug, season, episode) {
-  const b = await base();
-  const epUrl = `${b}/episodios/${slug}-${Number(season)}x${Number(episode)}`;
-  const page = await getPage(epUrl, { referer: `${b}/doramas/${slug}`, timeoutMs: 15000 });
+async function getStreams(slug, season, episode, opts = {}) {
+  const mirror = opts.mirror || PRIMARY;
+  const b = await base(mirror);
+  if (!b) throw new Error(`${mirror.label}: espejo caído`);
+  const referer = `${b}${mirror.detailPath}${slug}`;
+  const se = `${Number(season)}x${Number(episode)}`;
+  // El sitio puede exigir la barra final y, sobre todo, la ruta real del
+  // enlace (cada espejo usa /capitulos/ o /episodios/). Se prueban en orden.
+  const realUrl = epUrlCache.get(`dfxurl:${mirror.key}:${slug}:${se}`);
+  const candidates = [];
+  const add = (u) => { if (u && !candidates.includes(u)) candidates.push(u); };
+  add(realUrl);
+  for (const path of mirror.episodePaths) {
+    add(`${b}${path}${slug}-${se}`);
+    add(`${b}${path}${slug}-${se}/`);
+  }
+  let page = null;
+  let lastErr = null;
+  for (const u of candidates) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      page = await getPage(u, { referer, timeoutMs: 15000 });
+      break;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (!page) throw lastErr || new Error('Episodio no encontrado');
   const html = page.body;
 
-  const links = extractEmbedLinks(html);
+  const links = extractEmbedLinks(html, page.url);
   // Atajo: m3u8 directo en la página
   const { collectM3u8 } = require('./resolvers');
   const direct = collectM3u8(html, page.url);
   const audio = langOf(slug);
+  const diag = {
+    page: candidates[0],
+    mirror: mirror.key,
+    tried: candidates,
+    finalUrl: page.url,
+    pageChars: html.length,
+    direct: direct.length,
+    embeds: links.length,
+    hls: 0,
+    reason: null,
+  };
   const found = [];
   for (const u of [...new Set(direct)].slice(0, 4)) {
     found.push({
@@ -413,23 +514,54 @@ async function getStreams(slug, season, episode) {
   }
 
   const embeds = links.map((l) => ({ url: l.url, server: prettyServer(l.url), referer: page.url }));
-  const resolved = await resolveEmbedList(embeds, { referer: page.url, concurrency: 3, budgetMs: 22000 });
-  for (const r of resolved) found.push({ ...r, audio, source: SOURCE, slug, episode: Number(episode) });
+  const resolved = await resolveEmbedList(embeds, {
+    referer: page.url, concurrency: 3, budgetMs: 22000, probe: !!opts.probe,
+  });
+  diag.resolve = resolved && resolved.diag ? resolved.diag : null;
+  const label = mirror.label;
+  for (const r of resolved) found.push({ ...r, audio, source: label, slug, episode: Number(episode) });
+
+  diag.hls = found.length;
+  if (!found.length) {
+    diag.reason = links.length || direct.length
+      ? 'los embeds no devolvieron .m3u8'
+      : 'la página del episodio no trae embeds';
+  }
 
   // Dedupe por URL
   const seen = new Set();
-  return found.filter((x) => !seen.has(x.url) && (seen.add(x.url), true));
+  return tagDiag(found.filter((x) => !seen.has(x.url) && (seen.add(x.url), true)), diag);
+}
+
+/**
+ * Fuente independiente por espejo: cada una busca, resuelve y etiqueta con su
+ * propio nombre, para que en Stremio se vea de qué web sale cada stream.
+ */
+function createSource(mirror) {
+  return {
+    key: `dfx-${mirror.key}`,
+    label: mirror.label,
+    mirror,
+    searchShows: (q) => searchShows(q, { mirror }),
+    getMeta: (slug) => getMeta(slug, { mirror }),
+    getStreams: (slug, season, episode, opts = {}) => getStreams(slug, season, episode, { ...opts, mirror }),
+  };
 }
 
 module.exports = {
+  MIRRORS,
+  ACTIVE_MIRRORS,
   BASES,
   SOURCE,
   base,
+  anyBase,
+  createSource,
   searchShows,
   getMeta,
   getStreams,
   countryOf,
   scanEpisodeLinks,
+  scanEpisodeUrls,
   scanSeasonLinks,
   extractEmbedLinks,
   pickArt,

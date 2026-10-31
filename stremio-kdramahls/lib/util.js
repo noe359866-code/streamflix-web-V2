@@ -217,6 +217,17 @@ function log(tag, ...args) {
   try { console.log(`[${tag}]`, ...args); } catch (_) {}
 }
 
+/**
+ * Adjunta diagnóstico a una lista sin alterar su forma (sigue siendo Array,
+ * no se serializa en JSON). Lo lee el pipeline para `/debug`.
+ */
+function tagDiag(arr, diag) {
+  try {
+    Object.defineProperty(arr, 'diag', { value: diag, enumerable: false, configurable: true });
+  } catch (_) {}
+  return arr;
+}
+
 module.exports = {
   DESKTOP_UA,
   MOBILE_UA,
@@ -238,4 +249,5 @@ module.exports = {
   sleep,
   dedupeBy,
   log,
+  tagDiag,
 };

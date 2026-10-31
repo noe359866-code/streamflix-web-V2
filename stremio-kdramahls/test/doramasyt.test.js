@@ -86,3 +86,16 @@ test('parseLatestEpisodes: del home a fichas', () => {
   assert.equal(out[0].episode, 2);
   assert.equal(out[0].title, 'Times');
 });
+
+test('parseDownloadLinks: saca los hosts de la sección Descargas', () => {
+  const html = `
+    <a href="https://filemoon.sx/d/5ee1dhb27ysg">Filemoon</a>
+    <a href="https://mixdrop.is/e/9w4l6me8u0gnzr">Mixdrop</a>
+    <a href="https://1cloudfile.com/2MRl5">Cloud</a>
+    <a href="https://www.mediafire.com/file/x/file">Mediafire</a>`;
+  const out = dyt.parseDownloadLinks(html);
+  assert.deepEqual(out.map((o) => o.url), [
+    'https://filemoon.sx/d/5ee1dhb27ysg',
+    'https://mixdrop.is/e/9w4l6me8u0gnzr',
+  ]);
+});

@@ -8,7 +8,7 @@
  * pasa el ID de IMDb (`tt1234567` o `tt1234567:1:3`); entonces:
  *
  *   IMDb -> título (ES/EN) -> búsqueda en DoramasYT / DoramasFlix /
- *   AsiaLiveAction -> episodio equivalente -> streams HLS (.m3u8)
+ *   DoramasFlix / Doramasia / TuDorama -> episodio equivalente -> HLS (.m3u8)
  *
  * Cualquier MP4/MKV se descarta.
  */
@@ -30,7 +30,8 @@ const manifest = {
   name: ADDON_NAME,
   description:
     'Solo streams HLS para series. Abre cualquier serie en Stremio y busca su título ' +
-    'en DoramasYT, DoramasFlix y AsiaLiveAction (K-dramas y dramas asiáticos con ' +
+    'en DoramasYT, DoramasFlix, Doramasia, TuDorama y DoramasFlix.beer ' +
+    '(K-dramas y dramas asiáticos con ' +
     'subtítulos en español). Sin catálogo: únicamente enlaces .m3u8.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],

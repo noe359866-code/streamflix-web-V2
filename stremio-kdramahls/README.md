@@ -5,9 +5,11 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 
 > **Cómo funciona:** abres cualquier serie en Stremio → el addon recibe
 > el ID de IMDb (`tt1234567` o `tt1234567:1:3`) → resuelve el título real
-> (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix** y
-> **AsiaLiveAction** → devuelve únicamente enlaces **HLS (`.m3u8`)** del episodio
-> que estás viendo. Cualquier MP4/MKV se descarta.
+> (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix**
+> (`.co` y `.in`), **Doramasia**, **TuDorama**, **DoramaExpress** y
+> **DoramasFlix.beer** → devuelve
+> únicamente enlaces **HLS (`.m3u8`)** del episodio que estás viendo.
+> Cualquier MP4/MKV se descarta.
 
 ## Qué hace exactamente
 
@@ -64,6 +66,21 @@ Sub Español · DoramasYT · E3
 > Android/Android TV y iOS. Stremio Web no puede enviar cabeceras personalizadas,
 > así que algunos streams no reproducirán ahí.
 
+### Actualizar el addon en Stremio
+
+El servidor envía `Cache-Control: no-store` + `X-Accel-Expires: 0` en
+`/manifest.json`, `/stream/...` y `/health` para que nginx/Cloudflare de BeamUp
+no dejen el manifest viejo cacheado (si se cachea, Stremio sigue anunciando la
+versión anterior —p. ej. la v1.1.0 con catálogos y prefijo `kd:`— y **no pide
+streams** para los IDs `tt…`).
+
+Si aún así sigue apareciendo la versión antigua:
+
+1. `Addons → K-Drama HLS → Actualizar` (o desinstalar y volver a instalar).
+2. Como último recurso, instala el manifest con un parámetro para saltar la
+   caché: `.../manifest.json?v=230`. Stremio ignora la query al guardar el
+   addon; solo sirve para esquivar la caché del borde.
+
 ## Diagnóstico (`/debug`)
 
 Si algo no devuelve streams, abre en el navegador:
@@ -92,8 +109,122 @@ Ejemplo de respuesta (resumida):
 }
 ```
 
+Cada entrada de `sources` lleva una traza `diag` con el recorrido por ficha y
+candidato: `meta` (episodios detectados), `episode` (mapeo T/E), `detail`
+(players encontrados, embeds abiertos) y, en `/debug`, `resolve.embeds` con la
+URL de cada embed, su host, el estado HTTP, el tamaño de la respuesta y si esa
+página contenía un `.m3u8`. Así se distingue un embed muerto (404), uno
+bloqueado (200 con 1–2 KB, típico de un desafío de Cloudflare) o uno que
+sencillamente no es HLS (MP4).
+
 Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
-`[AsiaLiveAction]`, `[IMDb]`) muestran el mismo recorrido.
+`[TuDorama]`, `[IMDb]`) muestran el mismo recorrido.
+
+## Fuentes
+
+| Clave | Web | Búsqueda | Ficha | Capítulo |
+|---|---|---|---|---|
+| `dyt` | DoramasYT | `/buscar?q=` | `/dorama/<slug>` | `/ver/<slug>-episodio-<n>` |
+| `dfx-dfx` | DoramasFlix | GraphQL + `/buscar?q=` | `/doramas/<slug>` | `/capitulos/<slug>-SxE` |
+| `dfx-dfi` | DoramasFlix.in | GraphQL + `/?s=` | `/doramas-online/<slug>` | `/episodios/<slug>-SxE` |
+| `dfx-dsa` | Doramasia | GraphQL + `/?s=` | `/doramas/<slug>` | `/capitulos/<slug>-SxE` |
+| `wp-tdr` | TuDorama | `/?s=` | `/serie/<slug>/` | `/ver/<slug>-s<S>x<E>/` |
+| `wp-dex` | DoramaExpress | `/?s=` | `/serie/<slug>/` | `/episodio/<slug>-<S>x<E>/` |
+| `wp-dfb` | DoramasFlix.beer | `/?s=` | `/series/<slug>/` | `/episodios/<slug>-<S>x<EE>/` |
+
+Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
+API GraphQL); las tres últimas usan el adaptador WordPress genérico
+(`lib/wordpress.js`). El `label` que aparece en cada stream es el de la web de
+la que sale, así que en Stremio se distingue el origen.
+
+### Estado y notas
+
+- **DoramasFlix (`.co`)** ✅ funciona: los embeds van por `embedshortener.co`,
+  que lleva la URL real dentro de un JWT base64; se desenvuelve y se resuelve el
+  host final (normalmente **ok.ru**, que sí entrega `.m3u8`).
+- **DoramasFlix.in** y **Doramasia** ⚠️ registradas y funcionando en búsqueda,
+  ficha y mapa de episodios, pero su build nueva de Next.js (Turbopack) **carga
+  los reproductores por JavaScript**: el HTML de 595 KB no trae ningún embed.
+  El addon lo intenta todo (API relativa `/api/…`, `__NEXT_DATA__`, iframes) y
+  las usará en cuanto el servidor vuelva a renderizar los players; hoy
+  devuelven 0 streams y `/debug` lo dice explícitamente.
+- **TuDorama** ⚠️ búsqueda, ficha (`/serie/…`) y episodios (`/ver/<slug>-s1x3/`)
+  funcionan (20 capítulos detectados). La página solo expone los enlaces de
+  *Descargas* (`cdn.tudorama.com/esp/download-N.php?id=…`), que sirven una
+  página intermedia sin el reproductor: el addon la sigue y busca dentro
+  (iframes, JSON, hosts conocidos) pero hoy no hay `.m3u8`.
+- **DoramaExpress** ⚠️ búsqueda `/?s=` → ficha `/serie/<slug>/` (declara
+  “Temporadas N / Episodios M” y, si el listado no está en el HTML, el addon
+  genera `1x01…1xN` con `/episodio/<slug>-<S>x<E>/`) → el capítulo monta sus
+  players con JavaScript tras un temporizador de 60 s y ofrece servidores
+  propios (“Abyss”, “Dual Latino”), así que hoy devuelve 0 embeds. El mapeo de
+  temporada/episodio sí funciona, que es lo que faltaba para tenerla como
+  fuente propia.
+- **DoramasFlix.beer** ⚠️ es otro sitio (WordPress) con catálogo propio, mucho
+  más centrado en estrenos 2026 (`tigers-sniff-the-rose-2026`); el slug del
+  episodio no lleva el año. Búsqueda `/?s=` operativa, pero su índice no
+  devuelve los títulos clásicos.
+- **DoramasYT**: ver abajo.
+- Los `.m3u8` de ok.ru llevan `srcIp=<ip del servidor>`: si la reproducción
+  falla en tu red, es por eso (no es un fallo del addon).
+
+Usa `/debug/<id>` para ver el detalle de cada embed si algo deja de funcionar.
+
+## DoramasYT: qué pasa y qué se puede hacer
+
+**Diagnóstico.** DoramasYT se navega bien desde el hosting (búsqueda, ficha y
+lista de capítulos funcionan), pero los reproductores
+(filemoon.sx, luluvdo.com, voe.sx, playerwish.com…) responden con páginas de
+1–2 KB que son el desafío de Cloudflare para IPs de datacenter, y Listeamed
+devuelve 429/401. Sin HTML real no hay `.m3u8` que extraer: no es un bug del
+parser, es el borde de Cloudflare.
+
+**Qué hace el addon ahora:**
+
+1. **Lista negra por host** (`lib/blocklist.js`): al detectar un desafío, un
+   403, 401 o 429, el host se aparca 20 minutos y el pipeline deja de
+   intentarlo. Evita gastar el presupuesto de 40 s en hosts que no van a
+   responder y el motivo aparece en `/debug` y en `/health` (`blocked`).
+2. **Plan B de descargas**: si los players no dan nada, se prueban los enlaces
+   de la sección *Descargas* del episodio (`filemoon.sx/d/…`, `mixdrop.is/e/…`),
+   que a veces sirven el HLS cuando el embed está limitado.
+3. **Proxy opcional**: `PROXY_TEMPLATE` enruta todas las peticiones por un
+   proxy o un servicio de scraping (IP residencial / rotativa):
+
+   ```bash
+   # El {url} se sustituye por la URL codificada
+   PROXY_TEMPLATE='https://mi-proxy.example/?url={url}' npm start
+   ```
+
+   Con IP residencial, Cloudflare deja de desafiar y DoramasYT vuelve a
+   entregar HLS sin tocar código.
+
+**Qué NO se puede hacer desde el addon:** resolver el desafío de Cloudflare
+por software (requiere navegador real o servicio de terceros) ni saltarse el
+bloqueo cambiando de región del hosting: BeamUp/Render son datacenter igual.
+La vía real es el proxy o self-hosting en una IP doméstica.
+
+**Si prefieres no gastar tiempo en DoramasYT**, desactívala y quédate con las
+que sí responden desde el hosting:
+
+```bash
+ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb   # por defecto: todas
+ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb      # sin DoramasYT
+```
+
+## Variables de entorno
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb` |
+| `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
+| `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
+| `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
+| `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasarla al proxy |
+| `BLOCK_MS` | `1200000` | minutos (ms) que un host bloqueado queda aparcado |
+| `VERIFY_HLS` | `1` | verificar que el `.m3u8` es un manifiesto real |
+| `STREAM_BUDGET_MS` | `40000` | presupuesto por petición de streams |
 
 ## Despliegue
 
@@ -127,6 +258,20 @@ despliega al hacer push a `main` (tras pasar los tests). Configura estos
 Secrets en GitHub → Settings → Secrets → Actions: `SSH_PRIVATE_KEY` (clave
 dedicada, con su pública en tu GitHub), `BEAMUP_HOST` (`a.baby-beamup.club`),
 `USERNAME_GITHUB`, `PROJECT_NAME` (`kdrama-hls`).
+
+El job **no se fía del código de salida del push**: BeamUp tiene un fallo en su
+hook `beamup-sync-swarm` que, al terminar el despliegue, revienta con
+`SyntaxError: Unexpected end of JSON input` y responde
+`! [remote rejected] HEAD -> master (pre-receive hook declined)` aunque el build
+y el arranque del contenedor hayan ido bien. Por eso, después del push el
+workflow consulta `https://<hash>-<proyecto>.baby-beamup.club/health?v=<sha>` y:
+
+- da el despliegue por bueno si `version` es la de `package.json` y `rev`
+  (que expone `/health` desde `GIT_REV`) empieza por el commit desplegado;
+- si el push fue rechazado pero la versión nueva ya está publicada, el job sale
+  **en verde** con un *warning* explicando que el fallo es de BeamUp;
+- solo falla si el addon **no** quedó actualizado (y entonces publica el log del
+  push como anotaciones del job, que sí se pueden leer desde la API).
 
 ### Render (gratis)
 
@@ -172,10 +317,11 @@ stremio-kdramahls/
 │   ├── match.js          # similitud de títulos + mapeo de temporada/episodio
 │   ├── pipeline.js       # IMDb -> búsqueda -> ficha -> embeds -> HLS
 │   ├── doramasyt.js      # ficha, caplist, players, /reproductor
-│   ├── doramasflix.js    # búsqueda GraphQL, Next.js, __NEXT_DATA__
-│   ├── asialiveaction.js # búsqueda WP, allVideos, embeds multinivel
+│   ├── doramasflix.js    # familia Next.js: .co / .in / Doramasia (espejos)
+│   ├── wordpress.js      # adaptador WP: TuDorama, DoramaExpress y .beer
+│   ├── blocklist.js      # hosts bloqueados (Cloudflare) con caducidad
 │   ├── resolvers.js      # Filemoon, Vidhide, StreamWish, Lulu, Byse, genérico
-│   ├── http.js           # fetch con cookies, redirects manuales, límites
+│   ├── http.js           # fetch con cookies, redirects manuales, proxy, límites
 │   ├── cache.js          # caché TTL en memoria
 │   └── util.js           # URLs, filtro HLS, packer, concurrencia
 └── test/               # tests (node:test, sin red)
@@ -200,14 +346,15 @@ Variables de entorno:
   como con el inglés) → ficha `/dorama/<slug>` → episodios por POST caplist
   (con jar de cookies para el token CSRF) → players `data-player`
   → `/reproductor?video=` → embed → resolver HLS.
-- **DoramasFlix:** búsqueda por GraphQL (`searchAll`); si la API responde vacía
-  o falla se usa el buscador del sitio (`/buscar?q=`) → ficha `/doramas/<slug>`
-  (temporadas/episodios desde `__NEXT_DATA__`) → `/episodios/<slug>-SxE`
-  (iframes + `server.json.link`) → resolver HLS.
-- **AsiaLiveAction:** búsqueda `/?s=` (solo `/tv/`) → ficha con enlaces
-  `/e/<n>/<id>t<s>/<código>/` (el nº sale del texto “Episodio N”) →
-  `allVideos` + iframes hasta 2 niveles, incluyendo Byse (AES-256-GCM)
-  → solo `.m3u8`.
+- **Familia DoramasFlix / Doramasia:** búsqueda por GraphQL (`searchAll`); si
+  la API responde vacía o falla se usa el buscador del sitio → ficha según el
+  espejo (`/doramas/…` o `/doramas-online/…`) → capítulo
+  (`/capitulos/…` o `/episodios/…`, se prueban ambas) → iframes +
+  `server.json.link` + wrappers `embedshortener` → resolver HLS.
+- **TuDorama / DoramaExpress / DoramasFlix.beer:** búsqueda `/?s=` → ficha
+  (`/serie/…` o `/series/…`) para sacar el mapa de episodios → página del
+  capítulo → iframes, `data-*`, JSON embebido, enlaces a reproductores
+  conocidos y endpoints de descarga → resolver HLS.
 - **Filtro HLS:** verificación en cada resolver **y** en el handler de streams.
   Hosts solo-MP4 (MixDrop, StreamTape, Dood, OK.ru, etc.) se saltan sin descargar.
 - **Caché:** títulos IMDb 2 h · búsquedas 10 min · fichas 30 min ·
@@ -222,10 +369,10 @@ Variables de entorno:
 - El pipeline mantiene soporte de películas para diagnóstico (`?type=movie`),
   pero no se anuncia en el manifiesto.
 - Los catálogos de las webs son de dramas asiáticos (K-dramas, C-dramas,
-  J-dramas, lakorns). Si el título de IMDb no está en ninguna de las tres webs,
-  no hay streams.
+  J-dramas, lakorns). Si el título de IMDb no está en ninguna de las webs
+  configuradas, no hay streams.
 - DoramasFlix filtra resultados claramente no coreanos cuando el país es
-  legible (si no se puede saber, se muestra). AsiaLiveAction solo indexa series.
+  legible (si no se puede saber, se muestra).
 - Los sitios cambian su HTML con frecuencia: si algo deja de resolver, revisa
   `/debug/…` y los logs y ajusta los selectores regex del scraper correspondiente.
 

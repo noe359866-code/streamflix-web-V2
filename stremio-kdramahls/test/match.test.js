@@ -56,7 +56,7 @@ test('rankMatches: prefiere la ficha de la temporada pedida', () => {
   assert.ok(['s3', 's3b'].includes(rankMatches(names, list, { season: 3 })[0].ref));
 });
 
-test('rankMatches: usa la temporada declarada por la web (AsiaLiveAction)', () => {
+test('rankMatches: usa la temporada declarada por la web', () => {
   const list = [
     { title: 'Vincenzo', season: 1, ref: 's1' },
     { title: 'Vincenzo', season: 2, ref: 's2' },

@@ -118,17 +118,17 @@ test('resolveStreams: si la ficha no da HLS, prueba la siguiente consulta', asyn
   assert.equal(res.streams.length, 1);
 });
 
-test('resolveStreams: atajo por TMDB id (ALA) cuando el título no coincide', async () => {
+test('resolveStreams: atajo por TMDB id cuando el título no coincide', async () => {
   const source = fakeSource({
     key: 'ala',
-    label: 'AsiaLiveAction',
+    label: 'FuenteTMDB',
     search: async () => [], // ninguna coincidencia por título
     resolve: async () => [],
     resolveByTmdbId: async (tmdbId, want) => ([{
-      url: 'https://cdn.example.com/ala/720p/master.m3u8',
+      url: 'https://cdn.example.com/tmdb/720p/master.m3u8',
       quality: '720p',
       server: 'Lulu',
-      source: 'AsiaLiveAction',
+      source: 'FuenteTMDB',
       matchTitle: `TMDB ${tmdbId}`,
       matchedSeason: want.season,
       matchedEpisode: want.episode,
@@ -141,7 +141,7 @@ test('resolveStreams: atajo por TMDB id (ALA) cuando el título no coincide', as
   });
   assert.equal(res.ok, true);
   assert.equal(res.streams.length, 1);
-  assert.equal(res.streams[0].source, 'AsiaLiveAction');
+  assert.equal(res.streams[0].source, 'FuenteTMDB');
   assert.equal(res.sources.length, 1);
   assert.equal(res.sources[0].direct, true);
   assert.equal(res.sources[0].query, 'tmdb:93405');

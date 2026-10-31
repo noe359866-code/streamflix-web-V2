@@ -17,7 +17,7 @@ const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
 const {
   decodeHtml, stripTags, absoluteUrl, hostOf, pMap,
-  langOf, prettyServer, log,
+  langOf, prettyServer, log, tagDiag,
 } = require('./util');
 
 const SITE = 'https://www.doramasyt.com';
@@ -151,6 +151,32 @@ function parsePlayers(html) {
     const name = stripTags(inner) || 'Servidor';
     const usaApi = (/\bdata-usa-api="([^"]*)"/.exec(tag) || [])[1] === '1';
     out.push({ name, value: decodeHtml(value), usaApi });
+  }
+  return out;
+}
+
+/**
+ * Enlaces de la sección "Descargas" del episodio.
+ *
+ * Son páginas de descarga del mismo host (filemoon.sx/d/…, mixdrop, 1cloudfile…)
+ * que a veces sí sirven el HLS cuando el embed está limitado. Se usan como
+ * candidatos de último recurso, con prioridad baja.
+ */
+function parseDownloadLinks(html) {
+  const out = [];
+  const seen = new Set();
+  const re = /<a\b[^>]*\bhref=["'](https?:\/\/[^"']+)["'][^>]*>([\s\S]{0,120}?)<\/a>/gi;
+  const src = String(html || '');
+  let m;
+  // eslint-disable-next-line no-cond-assign
+  while ((m = re.exec(src)) !== null) {
+    const url = m[1];
+    if (seen.has(url)) continue;
+    if (!/filemoon|mixdrop|ok\.ru|uqload|voe|streamwish|earnvids|streamhg|dood|streamtape|vidhide/i.test(url)) continue;
+    if (!/\/(d|e|embed|v)\/|videoembed|embed-/i.test(url)) continue;
+    seen.add(url);
+    out.push({ url, name: stripTags(m[2]) || hostOf(url) });
+    if (out.length >= 6) break;
   }
   return out;
 }
@@ -411,7 +437,7 @@ async function openPlayer(player, epUrl, key) {
   return null;
 }
 
-async function getStreams(slug, episode) {
+async function getStreams(slug, episode, opts = {}) {
   const ep = Number(episode);
   const base = baseOf(slug);
   const candidates = [];
@@ -442,10 +468,23 @@ async function getStreams(slug, episode) {
   if (!html) throw lastErr || new Error('Episodio no encontrado');
 
   const key = playerKeyOf(html);
-  let players = parsePlayers(html).filter((p) => !SKIP_PLAYERS.test(p.name));
+  const allPlayers = parsePlayers(html);
+  const diag = {
+    page: epUrl,
+    pageChars: html.length,
+    hasPlayerAttr: /data-player=/i.test(html),
+    players: allPlayers.map((p) => p.name).slice(0, 12),
+    skipped: allPlayers.filter((p) => SKIP_PLAYERS.test(p.name)).map((p) => p.name).slice(0, 12),
+    opened: 0,
+    embeds: 0,
+    hls: 0,
+    reason: null,
+  };
+  let players = allPlayers.filter((p) => !SKIP_PLAYERS.test(p.name));
   if (!players.length) {
     log(SOURCE, 'sin players HLS viables en', epUrl);
-    return [];
+    diag.reason = allPlayers.length ? 'todos los players están en la lista de descartados' : 'la página del episodio no tiene players';
+    return tagDiag([], diag);
   }
   players = players.sort((a, b) => playerRank(a.name) - playerRank(b.name)).slice(0, 6);
 
@@ -453,16 +492,60 @@ async function getStreams(slug, episode) {
   const opened = (await pMap(players, (pl) => openPlayer(pl, epUrl, key), 3))
     .filter(Boolean)
     .slice(0, 8);
-  if (!opened.length) return [];
+  diag.opened = opened.length;
+  if (!opened.length) {
+    // Sin players: probar los enlaces de descarga del propio episodio
+    const dl = parseDownloadLinks(html);
+    diag.downloads = dl.map((d) => d.url);
+    if (!dl.length) {
+      diag.reason = 'ningún reproductor devolvió un embed';
+      return tagDiag([], diag);
+    }
+    const resolvedDl = await resolveEmbedList(
+      dl.map((d) => ({ url: d.url, server: prettyServer(hostOf(d.url)), referer: epUrl })),
+      { referer: epUrl, concurrency: 2, budgetMs: 14000, probe: !!opts.probe }
+    );
+    diag.resolve = resolvedDl && resolvedDl.diag ? resolvedDl.diag : null;
+    diag.hls = resolvedDl.length;
+    if (!resolvedDl.length) {
+      diag.reason = 'ni los players ni las descargas devolvieron .m3u8';
+      return tagDiag([], diag);
+    }
+    const audioDl = langOf(`${slug} ${stripTags((/<title>([^<]*)/.exec(html) || [])[1])}`);
+    return tagDiag(resolvedDl.map((r) => ({
+      ...r, audio: audioDl, source: SOURCE, slug, episode: ep,
+    })), diag);
+  }
 
   const audio = langOf(`${slug} ${stripTags((/<title>([^<]*)/.exec(html) || [])[1])}`);
   const embeds = opened.map((o) => ({ url: o.url, server: prettyServer(o.player && /filemoon|do7go|lulu|voe|mixdrop|cybervynx|listeamed/i.test(o.player) ? o.player : hostOf(o.url)), referer: epUrl }));
-  const resolved = await resolveEmbedList(embeds, { referer: epUrl, concurrency: 3, budgetMs: 22000 });
-  return resolved.map((r) => ({ ...r, audio, source: SOURCE, slug, episode: ep }));
+  diag.embeds = embeds.length;
+  let resolved = await resolveEmbedList(embeds, {
+    referer: epUrl, concurrency: 3, budgetMs: 22000, probe: !!opts.probe,
+  });
+  diag.resolve = resolved && resolved.diag ? resolved.diag : null;
+  diag.hls = resolved.length;
+
+  // Plan B: los enlaces de descarga del episodio (otro endpoint del mismo host)
+  let extra = [];
+  if (!resolved.length) {
+    const dl = parseDownloadLinks(html);
+    diag.downloads = dl.map((d) => d.url);
+    if (dl.length) {
+      extra = await resolveEmbedList(
+        dl.map((d) => ({ url: d.url, server: prettyServer(hostOf(d.url)), referer: epUrl })),
+        { referer: epUrl, concurrency: 2, budgetMs: 14000, probe: !!opts.probe }
+      );
+      if (extra.length) diag.hls = extra.length;
+    }
+  }
+  if (!resolved.length && !extra.length) diag.reason = 'los embeds no devolvieron .m3u8';
+  return tagDiag(resolved.map((r) => ({ ...r, audio, source: SOURCE, slug, episode: ep })), diag);
 }
 
 module.exports = {
   SITE,
+  parseDownloadLinks,
   SOURCE,
   PER_PAGE,
   slugOf,

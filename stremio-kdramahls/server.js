@@ -19,16 +19,49 @@ const { getRouter } = require('stremio-addon-sdk');
 const { builder, manifest } = require('./addon');
 const { resolveStreams } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
+const { blockedHosts } = require('./lib/blocklist');
+const { ALL_SOURCES } = require('./lib/pipeline');
 
 const PORT = Number(process.env.PORT || 7000);
 
+// Revisión desplegada. Dokku/BeamUp exporta GIT_REV; Heroku usa
+// HEROKU_SLUG_COMMIT y Render RENDER_GIT_COMMIT. Sirve para que el CI pueda
+// comprobar que el contenedor nuevo está realmente en producción.
+const BUILD_REV = String(
+  process.env.GIT_REV
+  || process.env.SOURCE_VERSION
+  || process.env.HEROKU_SLUG_COMMIT
+  || process.env.RENDER_GIT_COMMIT
+  || ''
+).trim();
+
 const addonRouter = getRouter(builder.getInterface());
+
+/**
+ * Cabeceras anti-caché.
+ *
+ * BeamUp pone nginx (y Cloudflare) delante del contenedor. Si se cachea
+ * `/manifest.json`, Stremio sigue viendo la versión vieja del addon y no
+ * llega a pedir streams para los IDs `tt…`. `X-Accel-Expires: 0` es lo que
+ * nginx respeta por defecto para no guardar la respuesta en `proxy_cache`.
+ */
+const NO_CACHE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+  'Pragma': 'no-cache',
+  'X-Accel-Expires': '0',
+};
+
+function applyNoCache(res) {
+  for (const name of Object.keys(NO_CACHE_HEADERS)) {
+    res.setHeader(name, NO_CACHE_HEADERS[name]);
+  }
+}
 
 function sendJson(res, status, body) {
   const data = JSON.stringify(body, null, 2);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
+    ...NO_CACHE_HEADERS,
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': '*',
   });
@@ -83,7 +116,9 @@ function landingPage(req) {
     <div class="tag">Solo streams HLS · sin catálogo</div>
     <h1>${manifest.name}</h1>
     <p>Series asiáticas (K-dramas) con subtítulos en español desde
-       <strong>DoramasYT</strong>, <strong>DoramasFlix</strong> y <strong>AsiaLiveAction</strong>.</p>
+       <strong>DoramasYT</strong>, <strong>DoramasFlix</strong> (co / .in),
+       <strong>Doramasia</strong>, <strong>TuDorama</strong> y
+       <strong>DoramasFlix.beer</strong>.</p>
     <p>Este addon <strong>no añade catálogos</strong>: no verás listas ni fichas nuevas.
        Abre cualquier serie en Stremio y el addon buscará su título de IMDb en
        esas webs y devolverá los enlaces <code>.m3u8</code> disponibles.</p>
@@ -130,7 +165,7 @@ async function handleDebug(req, res, url) {
   const budget = Math.min(90000, Math.max(15000, Number(url.searchParams.get('budget')) || 45000));
 
   try {
-    const result = await resolveStreams({ id, type, budgetMs: budget, fresh });
+    const result = await resolveStreams({ id, type, budgetMs: budget, fresh, deepDiag: true });
     sendJson(res, 200, {
       ok: result.ok,
       id: result.id,
@@ -191,6 +226,10 @@ const server = http.createServer((req, res) => {
       version: manifest.version,
       resources: manifest.resources,
       catalogs: manifest.catalogs.length,
+      sources: ALL_SOURCES.map((s) => s.key),
+      blocked: blockedHosts(),
+      rev: BUILD_REV || null,
+      node: process.version,
       uptime: Math.round(process.uptime()),
     });
     return;
@@ -203,6 +242,16 @@ const server = http.createServer((req, res) => {
   }
 
   // Protocolo de addons (manifest, stream, etc.)
+  //
+  // El router del SDK reescribe `Cache-Control` (p. ej. `max-age=60, public`)
+  // en las respuestas de recursos. Con nginx/Cloudflare delante, eso deja el
+  // manifest viejo "pegado" y Stremio no actualiza el addon, así que aquí se
+  // fuerza nuestra política: el router no puede sobrescribirla.
+  applyNoCache(res);
+  const rawSetHeader = res.setHeader.bind(res);
+  res.setHeader = (name, value) => (
+    String(name).toLowerCase() === 'cache-control' ? res : rawSetHeader(name, value)
+  );
   addonRouter(req, res, () => {
     res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ err: 'not found' }));

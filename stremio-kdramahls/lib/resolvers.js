@@ -15,9 +15,11 @@
 
 const crypto = require('node:crypto');
 const { getPage } = require('./http');
+const { isBlocked } = require('./blocklist');
+const { extractEmbeds } = require('./embeds');
 const {
   absoluteUrl, hostOf, originOf, isHlsUrl, qualityFromUrl, qualityRank,
-  prettyServer, decodeHtml, DESKTOP_UA, withTimeout, log,
+  prettyServer, decodeHtml, DESKTOP_UA, withTimeout, log, tagDiag,
 } = require('./util');
 
 // ---------------------------------------------------------------------------
@@ -194,6 +196,38 @@ function wrapperRedirect(html, base) {
   if (js2) {
     const u = absoluteUrl(js2[1], base);
     if (u && u !== base) return u;
+  }
+  return null;
+}
+
+/**
+ * Wrappers que esconden la URL real en el path.
+ *
+ * `embedshortener.co/e/<jwt>` lleva un payload { link: base64(url), server }
+ * (lo usan DoramasFlix y otros): decodificarlo evita depender de que el
+ * wrapper haga el salto por JavaScript.
+ */
+function unwrapBase64Embed(url) {
+  const s = String(url || '');
+  const m = /^https?:\/\/[^/]+\/e\/([A-Za-z0-9_\-.=]+)/i.exec(s);
+  if (!m) return null;
+  const token = m[1];
+  // 1) JWT (header.payload.signature) -> payload.link
+  const parts = token.split('.');
+  const candidates = [];
+  if (parts.length >= 2) candidates.push(parts[1]);
+  candidates.push(token);
+  for (const part of candidates) {
+    try {
+      const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+      const json = Buffer.from(b64, 'base64').toString('utf8');
+      if (!json || json[0] !== '{') continue;
+      const data = JSON.parse(json);
+      const inner = data && typeof data.link === 'string' ? data.link : '';
+      if (!inner) continue;
+      const decoded = Buffer.from(inner, 'base64').toString('utf8');
+      if (/^https?:\/\//i.test(decoded)) return decoded;
+    } catch (_) {}
   }
   return null;
 }
@@ -694,6 +728,20 @@ async function resolveGeneric(embedUrl, referer, depth = 1, seen = null) {
         if (r) return r;
       } catch (_) {}
     }
+
+    // Enlaces a reproductores dentro de la página: típico de las páginas de
+    // "descarga" (cdn.*/download-N.php?id=…) y de wrappers intermedios.
+    const inner = extractEmbeds(html, page.url)
+      .filter((e) => e.url !== embedUrl && !visited.has(e.url))
+      .slice(0, 3);
+    for (const e of inner) {
+      visited.add(e.url);
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const r = await resolveEmbed(e.url, { referer: page.url, depth: depth - 1 });
+        if (r) return r;
+      } catch (_) {}
+    }
   }
   return null;
 }
@@ -821,7 +869,7 @@ const SERVER_RANK = { filemoon: 0, vidhide: 1, streamwish: 2, packed: 3, lulu: 4
  * o null. Nunca rechaza.
  */
 async function resolveEmbed(embedUrl, opts = {}) {
-  const { referer = '', depth = 1, serverHint = '' } = opts;
+  const { referer = '', depth = 1, serverHint = '', trace = null } = opts;
   try {
     const url = String(embedUrl || '').trim();
     if (!url || !/^https?:\/\//i.test(url)) return null;
@@ -830,7 +878,23 @@ async function resolveEmbed(embedUrl, opts = {}) {
     }
     const host = hostOf(url);
     const kind = classify(host);
-    if (kind === 'skip') return null;
+    if (trace) { trace.host = host; trace.kind = kind; }
+
+    // Wrapper con la URL real dentro del path (embedshortener y similares)
+    const inner = unwrapBase64Embed(url);
+    if (inner && depth > 0) {
+      if (trace) trace.unwrapped = inner;
+      // serverHint vacío: que etiquete el servidor real (OK.ru, Voe…), no el wrapper
+      const deep = await resolveEmbed(inner, {
+        referer, depth: depth - 1, serverHint: '', trace,
+      });
+      if (deep) return deep;
+    }
+
+    if (kind === 'skip') {
+      if (trace) trace.reason = 'host descartado';
+      return null;
+    }
 
     let r = null;
     if (kind === 'filemoon') r = await resolveFilemoon(url, referer);
@@ -843,9 +907,14 @@ async function resolveEmbed(embedUrl, opts = {}) {
     else if (kind === 'byse') r = await resolveByse(url, referer);
     else r = await resolveGeneric(url, referer, depth);
 
-    if (!r || !isHlsUrl(r.url)) return null;
+    if (!r || !isHlsUrl(r.url)) {
+      if (trace) trace.reason = 'sin .m3u8 en el embed';
+      return null;
+    }
+    if (trace) { trace.ok = true; trace.media = r.url; }
     return { ...r, server: serverHint || prettyServer(url), kind };
   } catch (e) {
+    if (trace) trace.error = e.message;
     return null;
   }
 }
@@ -865,9 +934,24 @@ async function resolveEmbedList(embeds, opts = {}) {
     serverHintFn = null,
     verify = VERIFY_DEFAULT,
     verifyBudgetMs = 9000,
+    probe = false,
   } = opts;
-  const list = (embeds || []).filter((e) => e && e.url).slice(0, 10);
-  if (!list.length) return [];
+  const all = (embeds || []).filter((e) => e && e.url);
+  const blocked = all.filter((e) => isBlocked(hostOf(e.url)));
+  const list = all.filter((e) => !isBlocked(hostOf(e.url))).slice(0, 10);
+  if (!list.length) {
+    return tagDiag([], {
+      embeds: blocked.map((e) => ({
+        url: e.url, host: hostOf(e.url), ok: false, reason: 'host bloqueado temporalmente',
+      })),
+    });
+  }
+  const traces = blocked.map((e) => ({
+    url: e.url,
+    host: hostOf(e.url),
+    ok: false,
+    reason: 'host bloqueado temporalmente',
+  }));
 
   const t0 = Date.now();
   const deadline = t0 + budgetMs;
@@ -882,6 +966,9 @@ async function resolveEmbedList(embeds, opts = {}) {
     while (idx < ranked.length && Date.now() < deadline) {
       const i = idx++;
       const item = ranked[i];
+      const trace = { url: item.url, server: item.server || '' };
+      traces.push(trace);
+      const tItem = Date.now();
       try {
         // timeout por embed: un host lento no bloquea al resto
         // eslint-disable-next-line no-await-in-loop
@@ -889,9 +976,29 @@ async function resolveEmbedList(embeds, opts = {}) {
           referer: item.referer || referer,
           depth: 1,
           serverHint: (serverHintFn && serverHintFn(item)) || item.server || '',
+          trace,
         }), 12000, 'embed').catch(() => null);
         if (r) out.push(r);
       } catch (_) {}
+      trace.ms = Date.now() - tItem;
+      if (!trace.ok && !trace.error) trace.error = trace.reason || 'timeout o sin resultado';
+      if (!trace.ok && probe && !trace.status) {
+        // Solo en /debug: comprobar qué responde el embed (403, 404, HTML sin m3u8…)
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          const p = await withTimeout(getPage(item.url, { referer: item.referer || referer, timeoutMs: 8000 }), 9000, 'probe')
+            .catch((e) => ({ error: e }));
+          if (p && p.error) {
+            trace.status = p.error.status || null;
+            trace.probeError = p.error.message;
+          } else if (p) {
+            trace.status = p.status;
+            trace.bytes = (p.body || '').length;
+            trace.hasM3u8 = /\.m3u8/i.test(p.body || '');
+            trace.finalUrl = p.url;
+          }
+        } catch (_) {}
+      }
     }
   });
   await Promise.all(workers);
@@ -917,7 +1024,20 @@ async function resolveEmbedList(embeds, opts = {}) {
     (qualityRank(b.quality) - qualityRank(a.quality))
     || ((SERVER_RANK[classify(hostOf(a.url))] ?? 9) - (SERVER_RANK[classify(hostOf(b.url))] ?? 9))
   ));
-  return items;
+  return tagDiag(items, {
+    embeds: traces.map((t) => ({
+      url: t.url,
+      host: t.host || hostOf(t.url),
+      kind: t.kind || classify(hostOf(t.url)),
+      ms: t.ms,
+      ok: !!t.ok,
+      status: t.status || null,
+      bytes: t.bytes != null ? t.bytes : null,
+      hasM3u8: t.hasM3u8 != null ? t.hasM3u8 : null,
+      reason: t.ok ? null : (t.reason || t.error || null),
+      probe: t.probeError || null,
+    })),
+  });
 }
 
 module.exports = {
@@ -929,6 +1049,7 @@ module.exports = {
   collectFromMediaTags,
   scanTexts,
   wrapperRedirect,
+  unwrapBase64Embed,
   isDeadPage,
   parseJwTracks,
   parsePlayerSources,
