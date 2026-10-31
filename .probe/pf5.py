@@ -40,7 +40,7 @@ def brief(t, n=500):
 # ------------------------------------------------------------------ PELISFORTE
 log("################# PELISFORTE r.php")
 pf = "https://www2.pelisforte.se"
-st, f, ct, page = get(pf + "/pelicula/amos-del-universo-2026-1782087198", pf + "/portal003")
+st, f, page = get(pf + "/pelicula/amos-del-universo-2026-1782087198", pf + "/portal003")
 ifr = list(dict.fromkeys(re.findall(r'<iframe[^>]*\bsrc="([^"]+)"', page)))
 log("iframes: %d" % len(ifr))
 for u in ifr[:2]:
@@ -56,7 +56,7 @@ for u in ifr[:2]:
 # ------------------------------------------------------------------ VIMEOS
 log("\n################# VIMEOS (PelisJuanita)")
 base = "https://pelisjuanita.org"
-st, f, ct, j = get(base + "/api/rest/v1/content/movie/spider-man-un-nuevo-dia-2026", base + "/", "application/json")
+st, f, j = get(base + "/api/rest/v1/content/movie/spider-man-un-nuevo-dia-2026", base + "/", "application/json")
 player_url = ""
 try:
     player_url = (json.loads(j).get("item") or {}).get("player_url") or ""
@@ -81,7 +81,7 @@ if player_url:
 # ------------------------------------------------------------------ CINEHDPLUS
 log("\n################# CINEHDPLUS goto body")
 page_url = "https://cinehdplus.org/pelicula-282119/un-taxi-en-tokio/"
-st, f, ct, page = get(page_url, "https://cinehdplus.org/")
+st, f, page = get(page_url, "https://cinehdplus.org/")
 tabs = re.findall(r'data-url="(//api\.cinehdplus\.org/ir/player\.php\?h=[^"]+)"[^>]*data-domain="([^"]*)"', page)
 for u, domain in tabs[:3]:
     st1, f1, pl = get("https:" + u, page_url)
@@ -108,4 +108,8 @@ log("\n  home cards:", brief(", ".join(re.findall(r"<a[^>]+href=\"([^\"]+)\"[^>]
 log("  home hrefs:", sorted(set(re.findall(r'href="(https://lamovie\.org/[^"?#]{4,70})"', body2)))[:12])
 log("  post ids:", sorted(set(re.findall(r"post-(\d+)", body2)))[:10])
 
+try:
+    import traceback
+except Exception:
+    traceback = None
 open("/tmp/out.txt", "w").write("\n".join(OUT)[:200000])
