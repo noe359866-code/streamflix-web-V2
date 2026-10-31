@@ -1,0 +1,15 @@
+== vpu: buscador ==
+  "venom" -> 200  → /accion/4763-venom-el-ultimo-baile.html  ||  Venom: El Último Baile → /accion/4763-venom-el-ultimo-baile.html  ||  Venom: El Último Baile ver online → /accion/4763-venom-el-ultimo-baile.html  ||   → /accion/4134-venom-habra-matanza.html  ||  Venom: Habrá Matanza → /accion/4134-venom-habra-matanza.html  ||  Venom: Habrá Matanza ver online → /accion/4134-venom-habra-matanza.html
+  "animales" -> 200  → /accion/5245-goat-como-cabras.html  ||  GOAT: Como Cabras → /accion/5245-goat-como-cabras.html  ||  GOAT: Como Cabras ver online → /accion/5245-goat-como-cabras.html  ||   → /animacion/5272-intercambiados.html  ||  Intercambiados → /animacion/5272-intercambiados.html  ||  Intercambiados ver online → /animacion/5272-intercambiados.html
+  "avatar" -> 200 La Leyenda De Aang: El Último Airbender → /accion/5256-la-leyenda-de-aang-el-ultimo-airbender.html  ||  La Leyenda De Aang: El Último Airbender ver online → /accion/5256-la-leyenda-de-aang-el-ultimo-airbender.html  ||   → /accion/5202-avatar-fuego-y-ceniza.html  ||  Avatar: Fuego Y Ceniza → /accion/5202-avatar-fuego-y-ceniza.html  ||  Avatar: Fuego Y Ceniza ver online → /accion/5202-avatar-fuego-y-ceniza.html  ||  Avatar 2: El Sentido Del Agua → /accion/4555-avatar-2-el-sentido-del-agua.html
+
+== vpu: pestañas de la ficha ==
+/home/runner/work/streamflix-web-V2/streamflix-web-V2/.probe/p2.js:51
+  console.log('  bloque tabs:', bool(tabBlock), brief(tabBlock ? tabBlock[0] : '', 900));
+          ^
+
+ReferenceError: bool is not defined
+    at /home/runner/work/streamflix-web-V2/streamflix-web-V2/.probe/p2.js:51:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+Node.js v24.22.1
