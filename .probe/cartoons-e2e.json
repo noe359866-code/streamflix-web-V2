@@ -11,25 +11,44 @@
     "name": "Dragon Ball Z",
     "episodes": 291,
     "first": [
-     "1x2864",
-     "1x2865"
+     "1x1",
+     "1x2"
     ]
    },
-   "streams": [
-    {
-     "url": "https://vd1.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793556883015&srcIp=20.220.102.194&pr=10&",
-     "quality": "480p",
-     "server": "Ok",
-     "audio": "Latino"
-    }
-   ],
+   "streams": [],
    "diag": {
-    "page": "https://www.lacartoons.com/serie/capitulo/1?t=1",
+    "page": "https://www.lacartoons.com/serie/capitulo/2864?t=1",
     "embeds": 1,
-    "hls": 1,
-    "reason": null,
+    "hls": 0,
+    "reason": "los embeds no devolvieron .m3u8",
     "resolved": [
-     "ok.ru:ok"
+     "cubeembed.rpmvid.com:sin .m3u8 en el embed"
+    ]
+   }
+  },
+  {
+   "site": "lc",
+   "query": "dragon ball z",
+   "hits": [
+    "Dragon Ball Z|41"
+   ],
+   "picked": "Dragon Ball Z",
+   "meta": {
+    "name": "Dragon Ball Z",
+    "episodes": 291,
+    "first": [
+     "1x1",
+     "1x2"
+    ]
+   },
+   "streams": [],
+   "diag": {
+    "page": "https://www.lacartoons.com/serie/capitulo/2868?t=1",
+    "embeds": 1,
+    "hls": 0,
+    "reason": "los embeds no devolvieron .m3u8",
+    "resolved": [
+     "cubeembed.rpmvid.com:sin .m3u8 en el embed"
     ]
    }
   },
@@ -44,25 +63,18 @@
     "name": "Coraje El Perro Cobarde",
     "episodes": 52,
     "first": [
-     "1x318",
-     "1x319"
+     "1x1",
+     "1x2"
     ]
    },
-   "streams": [
-    {
-     "url": "https://vd1.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793556885153&srcIp=20.220.102.194&pr=10&",
-     "quality": "480p",
-     "server": "Ok",
-     "audio": "Latino"
-    }
-   ],
+   "streams": [],
    "diag": {
-    "page": "https://www.lacartoons.com/serie/capitulo/1?t=1",
+    "page": "https://www.lacartoons.com/serie/capitulo/318?t=1",
     "embeds": 1,
-    "hls": 1,
-    "reason": null,
+    "hls": 0,
+    "reason": "los embeds no devolvieron .m3u8",
     "resolved": [
-     "ok.ru:ok"
+     "cubeembed.rpmvid.com:sin .m3u8 en el embed"
     ]
    }
   },
@@ -87,7 +99,7 @@
    },
    "streams": [
     {
-     "url": "https://ok6-30.vkuser.net/video.m3u8?cmd=videoPlayerCdn&expires=1793556887143&srcIp=20.220.102.194&p",
+     "url": "https://vd677.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793557264421&srcIp=172.172.237.68&pr=1",
      "quality": "480p",
      "server": "Okru",
      "audio": "Latino"
@@ -126,7 +138,7 @@
    },
    "streams": [
     {
-     "url": "https://callistanise.com/stream/B3aoBLN3yjxJsrOWDUhEVQ/hjkrhuihghfvu/1793513696/19208453/master.m3u8",
+     "url": "https://callistanise.com/stream/S6EbthwMWhoZwHbGaUxLxQ/hjkrhuihghfvu/1793514068/19208453/master.m3u8",
      "quality": "1080p",
      "server": "Vidhide",
      "audio": "Latino"
@@ -149,11 +161,36 @@
  ],
  "pipeline": [
   {
-   "id": "tt0088482:1:1",
+   "id": "tt0214341:1:1",
+   "ok": true,
+   "names": [
+    "Dragon Ball Z"
+   ],
+   "search": [
+    "ct-lc=1",
+    "ct-dm=8"
+   ],
+   "streams": [
+    {
+     "url": "https://callistanise.com/stream/l51KNv6mon2cE0Ql0UZgyg/hjkrhuihghfvu/1793514073/40825657/m",
+     "quality": "1080p",
+     "source": "Danimados",
+     "server": "Vidhide",
+     "match": "Dragon Ball Z",
+     "se": "1x1"
+    }
+   ],
+   "sources": [
+    "ct-lc:0",
+    "ct-dm:1"
+   ]
+  },
+  {
+   "id": "tt0220880:1:1",
    "ok": false,
    "reason": "sin coincidencias en las webs",
    "names": [
-    "The Best Times"
+    "Courage the Cowardly Dog"
    ],
    "search": [
     "ct-lc=0",
@@ -163,29 +200,17 @@
    "sources": []
   },
   {
-   "id": "tt0182621:1:1",
+   "id": "tt1671493:1:1",
    "ok": false,
    "reason": "sin coincidencias en las webs",
    "names": [
-    "The PJs"
+    "UFO: The Greatest Story Ever Denied II: Moon Rising"
    ],
    "search": [
     "ct-lc=0",
-    "ct-dm=0"
-   ],
-   "streams": [],
-   "sources": []
-  },
-  {
-   "id": "tt1442064:1:1",
-   "ok": false,
-   "reason": "sin coincidencias en las webs",
-   "names": [
-    "Brick City"
-   ],
-   "search": [
-    "ct-lc=0",
-    "ct-dm=0"
+    "ct-dm=0",
+    "ct-lc=1",
+    "ct-dm=2"
    ],
    "streams": [],
    "sources": []
