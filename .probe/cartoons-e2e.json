@@ -73,19 +73,12 @@
      "server": "CubeEmbed",
      "audio": "Latino",
      "subs": 2
-    },
-    {
-     "url": "https://cubeembed.rpmvid.com/hls/6HRiGKuAJMH1noAWCaBlqA/ic/krn5uxud/iscv6u/tt/master.m3u8",
-     "quality": "Auto",
-     "server": "CubeEmbed",
-     "audio": "Latino",
-     "subs": 2
     }
    ],
    "diag": {
     "page": "https://www.lacartoons.com/serie/capitulo/2868?t=1",
     "embeds": 1,
-    "hls": 3,
+    "hls": 2,
     "reason": null,
     "cube": {
      "code": "j6vdd",
@@ -204,7 +197,7 @@
    },
    "streams": [
     {
-     "url": "https://vd677.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793560535762&srcIp=20.55.213.194&pr=10&srcAg=CHR",
+     "url": "https://vd677.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793560766046&srcIp=20.98.141.168&pr=10&srcAg=CHR",
      "quality": "480p",
      "server": "Okru",
      "audio": "Latino",
@@ -244,7 +237,7 @@
    },
    "streams": [
     {
-     "url": "https://callistanise.com/stream/LwEAHYm4blFvqshPcSc55A/hjkrhuihghfvu/1793517341/19208453/master.m3u8",
+     "url": "https://callistanise.com/stream/sCXapmwGisLcTa58TmwF-A/hjkrhuihghfvu/1793517571/19208453/master.m3u8",
      "quality": "1080p",
      "server": "Vidhide",
      "audio": "Latino",
@@ -287,7 +280,7 @@
      "se": "1x1"
     },
     {
-     "url": "https://callistanise.com/stream/swpT54_MMBs6D9Q8txRpAQ/hjkrhuihghfvu/1793517345/40825657/m",
+     "url": "https://callistanise.com/stream/w1-lo4UamUAFRbmwdTWVGA/hjkrhuihghfvu/1793517576/40825657/m",
      "quality": "1080p",
      "source": "Danimados",
      "server": "Vidhide",
@@ -328,7 +321,7 @@
      "se": "1x2"
     },
     {
-     "url": "https://callistanise.com/stream/LpqteVG7PN_dpdyhUiGmBg/hjkrhuihghfvu/1793517348/40825674/m",
+     "url": "https://callistanise.com/stream/Gfe_1aPpiTN86tZIOF9a-A/hjkrhuihghfvu/1793517579/40825674/m",
      "quality": "1080p",
      "source": "Danimados",
      "server": "Vidhide",
