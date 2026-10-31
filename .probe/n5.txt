@@ -1,0 +1,73 @@
+
+========================================================================
+## animeyt.cc api
+
+  https://animeyt.cc/wp-json/aniyt/v1/catalog/search?q=naruto -> 0 HTTP 403 en https://animeyt.cc/wp-json/aniyt/v1/catalog/search?q=naruto · readers sin respuesta (This operation was aborted) · <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><m len=0
+    
+
+  https://animeyt.cc/wp-json/aniyt/v1/catalog/search?search=naruto -> 0 Host bloqueado temporalmente: animeyt.cc · readers sin respuesta (reader HTTP 522) len=0
+    
+
+  https://animeyt.cc/?rest_route=/aniyt/v1/catalog/search&q=naruto -> 0 Host bloqueado temporalmente: animeyt.cc · readers sin respuesta (?) len=0
+    
+
+  https://animeyt.cc/wp-json/aniyt/v1/ -> 0 Host bloqueado temporalmente: animeyt.cc · readers sin respuesta (?) len=0
+    
+
+  ficha naruto len= 0
+   hrefs naruto: -
+   eps: -
+   player tags: -
+
+========================================================================
+## utelevision reproductores
+
+  https://utelevision.to/mPlayer?movieid=hackers-1995&stream=stream1 -> 200 len=3932 m3u8=0
+    heads: <!doctype html> <html lang="en"> <head> <meta charset="UTF-8"> <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"> <meta http-equiv="X-UA-Compatible" content="ie=edge"> <link href="/style/player/template.min.css?v=1.2" rel="stylesheet" /> <link rel="stylesheet" href="/style/player/custom.min.css?v=1.2"> <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" integrity="sha256-eZrrJcwDc/3uDhsdt61sL2oOBY362qM3lon1gyExkL0=" crossorigin="anonymous"> <title>Hackers, piratas inform&aacute;ticos - 1995</title> <style> body{ background-color: var(--dm-card-bg-color) !im
+    m3u8 urls: -
+    iframes: <iframe id="ve-iframe" width="100%" scrolling="no" allowfullscreen="true" frameborder="0">
+    fuentes: src="/style/player/play-white.png" | src="/style/player/jquery-3.6.0.min.js" | src="/style/player/template.min.js?v=1.2" | src="/style/player/custom.min.js?v=1.2" | src="/style/player/player.min.js?v=1.2" | src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+
+  https://utelevision.to/sPlayer?serieid=gomorra-la-serie-2014&episodeid=S01E01&stream=stream1 -> 200 len=3947 m3u8=0
+    heads: <!doctype html> <html lang="en"> <head> <meta charset="UTF-8"> <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"> <meta http-equiv="X-UA-Compatible" content="ie=edge"> <link href="/style/player/template.min.css?v=1.2" rel="stylesheet" /> <link rel="stylesheet" href="/style/player/custom.min.css?v=1.2"> <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" integrity="sha256-eZrrJcwDc/3uDhsdt61sL2oOBY362qM3lon1gyExkL0=" crossorigin="anonymous"> <title>Gomorra - S01E01</title> <style> body{ background-color: var(--dm-card-bg-color) !important; } </style> <meta n
+    m3u8 urls: -
+    iframes: <iframe id="ve-iframe" width="100%" scrolling="no" allowfullscreen="true" frameborder="0">
+    fuentes: src="/style/player/play-white.png" | src="/style/player/jquery-3.6.0.min.js" | src="/style/player/template.min.js?v=1.2" | src="/style/player/custom.min.js?v=1.2" | src="/style/player/player.min.js?v=1.2" | src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+  https://utelevision.to/search?search=casa -> 200 len=7169 cards=0 
+  https://utelevision.to/search?s=casa -> 200 len=7169 cards=0 
+  https://utelevision.to/search/casa -> 0 len=0 cards=0 
+  https://utelevision.to/search?keyword=casa -> 200 len=24630 cards=4 href="/movie/casa-grande-2014" href="/movie/casa-de-mi-padre-2012" href="/movie/stasera-a-casa-di-alice-1990" href="/movie/la-casa-di-famiglia-2017"
+
+  ajax/embed -> 404 
+
+========================================================================
+## princess episodio
+
+  https://www.doramasprincess.com/serie/the-double-582-1-season-1-episode -> 200 len=72986 m3u8=0
+    iframes: -
+    data: data-target="#aside" | data-src="https://www.doramasprincess.com/public/upload/cover/large-cover-the-double.webp" | data-src="https://www.doramasprincess.com/public/upload/cover/thumb-the-double.webp" | data-src="https://www.doramasprincess.com/public/upload/cover/thumb-lighter-and-princess.webp" | data-src="https://www.doramasprincess.com/public/upload/cover/thumb-love-in-the-air.webp" | data-src="https://www.doramasprincess.com/public/upload/cover/thumb-dangerous-love.webp" | data-src="https://www.doramasprincess.com/public/upload/cover/thumb-aun-asi.webp" | data-src="https://www.doramasprincess.com/public/upload/cover/thumb-donovan-thee-rak-my-dear-donovan.webp" | data-src="https://www.doramasprincess.com/public/upload/cover/thumb-snow-eagle-lord.webp" | data-type="episode" | data-id="{%= id %}" | data-parent="{%= id %}"
+    scripts: <script src="https://quge5.com/88/tag.min.js" | <script async src="https://www.googletagmanager.com/gtag/js?id=G-7B93PBL7E3" | <script src="https://alwingulla.com/88/tag.min.js" | <script src='//ggplay-svc.e1372130d6ba.workers.dev/s.js' | <script src="https://www.google.com/recaptcha/api.js?render=6LevZ4MmAAAAAJtThhMOV6JPrn1z_7qtbFpKxRFi" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.min.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/bootstrap.bundle.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.lazy.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.snackbar.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.typeahead.js?v=1.0.1"
+    inline: <script type="application/ld+json"> { "@context": "http://schema.org", "@type": "TVEpisode", "name": "Ver The Double capitulo 1 online gratis", "image": "https://www.doramasprincess.com/public/upload/cover/the-double.webp", "datePublished": "2026-10-31T00:00:00+03:00", "description": "Cuenta la historia de Xue Fang Fei, la hija de un magistrado del condado acomodado que lo perdió todo después de una gran agitación. Salvada por Jiang Li, la hija del Director de la Secretaría, asumió la identidad de Jiang Li y regresó a la capital. Con la ayuda del duque Xiao Heng y otros, superó numerosas dificultades, luchó incansablemente contra la injusticia, rescató a su padre, que había sido encarcelado injustamente, ayudó a Xiao Heng a defender la justicia y protegió a la gente común. (Fuente: Youku) ~~ Adaptado de la novela web "El matrimonio de la hija Di"", "potentialAction": { "@type": "WatchAct
+    embeds: -
+    resolve: sin embeds
+
+  https://www.doramasprincess.com/serie/the-double-582-episode-1 -> 200 len=74020 m3u8=0
+    iframes: -
+    data: data-target="#aside" | data-src="https://www.doramasprincess.com/public/upload/cover/back-from-the-brink.webp" | data-id="{%= id %}" | data-parent="{%= id %}" | data-root="{%= parent_id || id %}"
+    scripts: <script src="https://quge5.com/88/tag.min.js" | <script async src="https://www.googletagmanager.com/gtag/js?id=G-7B93PBL7E3" | <script src="https://alwingulla.com/88/tag.min.js" | <script src='//ggplay-svc.e1372130d6ba.workers.dev/s.js' | <script src="https://www.google.com/recaptcha/api.js?render=6LevZ4MmAAAAAJtThhMOV6JPrn1z_7qtbFpKxRFi" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.min.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/bootstrap.bundle.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.lazy.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.snackbar.js?v=1.0.1" | <script src="https://www.doramasprincess.com/app/theme/assets/js/jquery.typeahead.js?v=1.0.1"
+    inline: <script type="application/ld+json"> { "@context": "http://schema.org", "@type": "TVSeries", "name": "Ver Back From The Brink sub español gratis online", "image": "https://www.doramasprincess.com/public/upload/cover/back-from-the-brink.webp", "datePublished": "2026-10-31T23:04:34+03:00", "actor": [ { "@type": "Person", "name": "Liu Feng", "url": "https://www.doramasprincess.com/actor/liu-feng-5080" } , { "@type": "Person", "name": "Zhou Ye", "url": "https://www.doramasprincess.com/actor/zhou-ye-2" } , { "@type": "Person", "name": "Hou Ming Hao (Neo Hou)", "url": "https://www.doramasprincess.com/actor/hou-ming-hao-neo-hou-1" } , { "@type": "Person", "name": "Yang Rong", "url": "https://www.doramasprincess.com/actor/yang-rong-8" } , { "@type": "Person", "name": "Wang Yi Lun (Riley Wang)", "url": "https://www.doramasprincess.com/actor/wang-yi-lun-riley-wang-3" } , { "@type": "Person", "name"
+    embeds: -
+    resolve: sin embeds
+
+========================================================================
+## doramaslat pelicula
+  https://doramaslat.com/movies/mision-secreta-pelicula-en-espanol-latino/ -> 200 len=214071
+   opciones: <li id='player-option-1' class='dooplay_player_option' data-type='movie' data-post='1895' data-nume='1'> | <li id='player-option-2' class='dooplay_player_option' data-type='movie' data-post='1895' data-nume='streamaly'>
+   data post/nume: data-type='movie' | data-post='1895' | data-nume='1' | data-nume='streamaly' | data-type="post"
+   ep links: href="https://doramaslat.com/movies/mision-secreta-pelicula-en-espanol-latino/" | href='whatsapp://send?text=Misión secreta &#8211; Pelicula en español latino%20-%20https://doramaslat.com/movies/mision-secreta-pelicula-en-espanol-latino/' | href="https://doramaslat.com/movies/todos-te-quieren-cuando-has-muerto-pelicula-en-espanol-latino/" | href="https://doramaslat.com/movies/la-salada-pelicula-en-espanol-latino/" | href="https://doramaslat.com/movies/alienoid-el-regreso-hacia-al-futuro-pelicula-en-espanol-latino/" | href="https://doramaslat.com/movies/mentes-peligrosas-pelicula-en-espanol-latino/" | href="https://doramaslat.com/movies/el-gran-golpe-pelicula-en-espanol-latino/" | href="https://doramaslat.com/movies/la-leyenda-de-hei-pelicula-en-espanol-latino/"
+
+  goblin ficha ep links: href='https://doramaslat.com/episodes/goblin-el-solitario-ser-inmortal-1x1/' | href='https://doramaslat.com/episodes/goblin-el-solitario-ser-inmortal-1x2/' | href='https://doramaslat.com/episodes/goblin-el-solitario-ser-inmortal-1x3/' | href='https://doramaslat.com/episodes/goblin-el-solitario-ser-inmortal-1x4/' | href='https://doramaslat.com/episodes/goblin-el-solitario-ser-inmortal-1x5/'
+  goblin poster/title: Goblin: El solitario ser inmortal &#8211; Doramas Latino &#8211; DORAMAS LATINO
+  https://doramaslat.com/episodes/goblin-el-solitario-ser-inmortal-doramas-latino-1x1/ -> 0
+
+DONE
