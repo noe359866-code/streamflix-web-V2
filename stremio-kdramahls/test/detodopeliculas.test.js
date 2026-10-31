@@ -254,6 +254,38 @@ test('langOfLabel: idiomas de las opciones', () => {
   assert.equal(dtp.langOfLabel('Opción 4'), '');
 });
 
+test('detectPlayerMode: distingue Dooplay clásico, player JS y desconocido', () => {
+  assert.equal(dtp.detectPlayerMode(PLAYER_HTML), 'dooplay');
+  assert.equal(
+    dtp.detectPlayerMode('<div class="player"><p>Cargando vídeo…</p><span>Servidor 1</span></div>'),
+    'js'
+  );
+  assert.equal(dtp.detectPlayerMode('<div id="player"></div>'), 'unknown');
+  assert.equal(
+    dtp.detectPlayerMode('<div id="player"><iframe src="https://filemoon.sx/e/x"></iframe></div>'),
+    'dooplay'
+  );
+});
+
+test('streamsFromPage: una redirección a otra temporada no devuelve streams', async () => {
+  const page = {
+    url: 'https://detodopeliculas.nu/serie/tierra-de-mafiosos/?ep_season=1',
+    body: SERIES_HTML,
+    status: 200,
+  };
+  const out = await dtp.streamsFromPage(page, {
+    slug: 'tierra-de-mafiosos',
+    episodeSlug: 'territorio-de-pajaros',
+    season: 2,
+    episode: 5,
+    movie: false,
+    requestedUrl: 'https://detodopeliculas.nu/episodio/territorio-de-pajaros/',
+  });
+  assert.equal(out.length, 0);
+  assert.match(out.diag.reason, /temporada 1/);
+  assert.match(out.diag.redirectedFrom, /\/episodio\/territorio-de-pajaros\//);
+});
+
 test('challengeReason: explica el bloqueo de Cloudflare', () => {
   const e = new Error('HTTP 403 en https://detodopeliculas.nu/serie/x/');
   e.status = 403;

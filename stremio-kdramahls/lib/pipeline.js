@@ -455,11 +455,20 @@ async function resolveStreams({
   }
 
   if (!settled.length) {
+    // Si NINGUNA fuente llegó a responder (403 de Cloudflare, DNS, timeouts…),
+    // decir "sin coincidencias" sería engañoso: se muestra el primer error.
+    const failed = searchLog.filter((x) => x.error);
+    const allFailed = searchLog.length > 0 && failed.length === searchLog.length;
+    const reason = anyPick
+      ? 'las webs no devolvieron HLS'
+      : (allFailed
+        ? `no se pudo consultar ninguna web (${failed[0].source}: ${failed[0].error})`
+        : 'sin coincidencias en las webs');
     const out = {
       ok: false,
       id,
       want,
-      reason: anyPick ? 'las webs no devolvieron HLS' : 'sin coincidencias en las webs',
+      reason,
       info: infoOut,
       queries,
       search: searchLog,

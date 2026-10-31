@@ -34,7 +34,7 @@
  * explícito en el diagnóstico en vez de "sin coincidencias".
  */
 
-const { getPageFallback, postForm } = require('./http');
+const { getPage, getPageFallback, postForm } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList, collectM3u8 } = require('./resolvers');
 const { extractEmbeds } = require('./embeds');
@@ -96,6 +96,27 @@ function breakerError() {
   const e = new Error(breaker.why || `${SOURCE}: sitio bloqueado temporalmente`);
   e.challenge = true;
   return e;
+}
+
+/**
+ * Los lectores públicos (r.jina.ai y compañía) NO pasan el managed challenge
+ * de este sitio, y cada intento cuesta segundos del presupuesto del pipeline.
+ * Por defecto se va directo y, si el fallo es un reto, se corta ahí.
+ * `DTP_READERS=1` fuerza el camino con lectores (útil con un reader capaz).
+ */
+const READERS_FORCED = process.env.DTP_READERS === '1';
+
+async function fetchPage(url, opts = {}) {
+  const { referer = `${base()}/`, timeoutMs = 10000, headers = {} } = opts;
+  const h = { ...extraHeaders(), ...headers };
+  if (READERS_FORCED) return getPageFallback(url, { referer, timeoutMs, headers: h });
+  try {
+    return await getPage(url, { referer, timeoutMs, headers: h });
+  } catch (e) {
+    if (isChallengeError(e)) throw e;
+    // 5xx/timeout del hosting (no del reto): ahí un lector sí puede ayudar.
+    return getPageFallback(url, { referer, timeoutMs, headers: h });
+  }
 }
 
 const searchCache = new Cache(10 * 60 * 1000, 200);
@@ -246,7 +267,7 @@ async function searchShows(query) {
     const url = `${base()}/?s=${encodeURIComponent(q)}`;
     let page;
     try {
-      page = await getPageFallback(url, { referer: `${base()}/`, timeoutMs: 12000, headers: extraHeaders() });
+      page = await fetchPage(url, { referer: `${base()}/`, timeoutMs: 8000 });
     } catch (e) {
       if (isChallengeError(e)) {
         const reason = challengeReason(e);
@@ -262,9 +283,9 @@ async function searchShows(query) {
     // información: id + URL + tipo) antes de darse por vencido.
     if (hits.length) return hits.slice(0, 12);
     try {
-      const api = await getPageFallback(
+      const api = await fetchPage(
         `${base()}/?rest_route=/wp/v2/search&search=${encodeURIComponent(q)}&per_page=10`,
-        { referer: `${base()}/`, timeoutMs: 12000, headers: extraHeaders() }
+        { referer: `${base()}/`, timeoutMs: 8000, headers: { Accept: 'application/json, */*' } }
       );
       const list = JSON.parse(api.body);
       if (!Array.isArray(list)) return [];
@@ -404,7 +425,7 @@ function cleanEpisodes(list) {
 async function fetchSeriesPage(slug, search = '') {
   const url = `${pageUrlFor({ kind: 'series', slug })}${search}`;
   const referer = search ? `${base()}/serie/${slug}/` : `${base()}/`;
-  return getPageFallback(url, { referer, timeoutMs: 18000, headers: extraHeaders() });
+  return fetchPage(url, { referer, timeoutMs: 10000 });
 }
 
 async function getMeta(ref) {
@@ -582,7 +603,7 @@ async function openPlayerOption(opt, pageUrl) {
   const referer = pageUrl || `${b}/`;
   const restUrl = `${b}/wp-json/dooplayer/v2/${encodeURIComponent(opt.post)}/${encodeURIComponent(opt.type)}/${encodeURIComponent(opt.nume)}`;
   try {
-    const p = await getPageFallback(restUrl, { referer, timeoutMs: 12000, headers: { ...extraHeaders(), Accept: 'application/json, */*' } });
+    const p = await fetchPage(restUrl, { referer, timeoutMs: 10000, headers: { Accept: 'application/json, */*' } });
     if (p.body) {
       let json = null;
       try { json = JSON.parse(p.body); } catch (_) {}
@@ -614,6 +635,7 @@ async function openPlayerOption(opt, pageUrl) {
 
 function isChallengeError(e) {
   if (!e) return false;
+  if (e.blocked) return true; // el host ya está aparcado por un 403/429
   if (e.status === 403 || e.status === 429 || e.status === 503) return true;
   return /cloudflare|just a moment|challenge|captcha/i.test(`${e.message || ''} ${e.snippet || ''}`);
 }
@@ -623,6 +645,71 @@ function challengeReason(e) {
   const extra = 'DeTodoPelículas solo responde bien desde IP residencial o con un reader/proxy que resuelva el reto (READERS / PROXY_TEMPLATE).';
   const detail = e && e.message ? ` · ${e.message}` : '';
   return `${base_}. ${extra}${detail}`;
+}
+
+/**
+ * ¿Cómo monta el tema el reproductor?
+ *
+ *   'dooplay' -> sirve las opciones en el HTML (lo que sabe leer este módulo)
+ *   'js'      -> un componente propio pinta los servidores y pide el iframe a
+ *                la API del sitio (`dtp/app/v1/sources/<id>`, firmada con HMAC);
+ *                el HTML no trae ni un embed, así que no hay nada que rascar
+ *   'unknown' -> no se reconoce ninguna de las dos cosas
+ */
+function detectPlayerMode(html) {
+  const s = String(html || '');
+  if (/dooplay_player_option|data-post\s*=\s*["']\d+["'][^>]*data-nume/i.test(s)) return 'dooplay';
+  if (/cargando v[ií]deo|servidor\s*1|inicia sesi[oó]n con telegram|dtp\/app\/v1|player-tokens/i.test(s)) return 'js';
+  if (/<iframe\b[^>]*\bsrc=/i.test(s)) return 'dooplay';
+  return 'unknown';
+}
+
+/** id del post en WordPress (películas/series/episodios) a partir del slug. */
+async function postIdFor({ kind, slug, episodeSlug }) {
+  const b = base();
+  const map = { movie: 'movies', series: 'tvshows', episode: 'episodes' };
+  const cpt = map[kind] || 'movies';
+  const target = kind === 'episode' ? episodeSlug : slug;
+  if (!target) return null;
+  const url = `${b}/?rest_route=/wp/v2/${cpt}&slug=${encodeURIComponent(target)}&_fields=id,slug&per_page=2`;
+  const p = await fetchPage(url, {
+    referer: `${b}/`, timeoutMs: 8000, headers: { Accept: 'application/json, */*' },
+  });
+  let list = [];
+  try { list = JSON.parse(p.body); } catch (_) { return null; }
+  if (!Array.isArray(list) || !list.length) return null;
+  const hit = list.find((x) => x && x.slug === target) || list[0];
+  return hit && hit.id ? String(hit.id) : null;
+}
+
+/**
+ * Plan B cuando la página no trae opciones: se pregunta al reproductor del
+ * tema por el id del post (`dooplayer/v2`) y, si no, por `admin-ajax`.
+ * Se prueban pocos tipos/índices: si el tema cambió el nombre del tipo, el
+ * diagnóstico dirá exactamente qué se intentó.
+ */
+async function restFallback({ kind, slug, episodeSlug, pageUrl }) {
+  const tried = [];
+  let postId = null;
+  try {
+    postId = await postIdFor({ kind, slug, episodeSlug });
+  } catch (e) {
+    tried.push({ step: 'post-id', error: e.message });
+  }
+  if (!postId) return { url: '', tried };
+
+  const types = kind === 'movie' ? ['movie', 'movies'] : ['episode', 'episodes', 'tv'];
+  const numes = ['1', '2'];
+  for (const type of types) {
+    for (const nume of numes) {
+      const opt = { post: postId, nume, type };
+      // eslint-disable-next-line no-await-in-loop
+      const r = await openPlayerOption(opt, pageUrl);
+      tried.push({ post: postId, type, nume, ok: !!(r && r.url), via: (r && r.via) || null });
+      if (r && r.url) return { url: r.url, tried, opt };
+    }
+  }
+  return { url: '', tried, postId };
 }
 
 /**
@@ -644,12 +731,24 @@ async function streamsFromPage(page, opts = {}) {
     reason: null,
   };
   // El episodio puede acabar redirigido a la ficha de la serie (el sitio lo
-  // hace cuando el player no es público). Queda anotado en el diagnóstico.
+  // hace cuando el player de esa build es JavaScript). Se anota siempre y, si
+  // la redirección cae en OTRA temporada, no se devuelve nada: sería el
+  // episodio equivocado.
   if (requestedUrl && pageUrl && requestedUrl !== pageUrl) {
     diag.redirectedFrom = requestedUrl;
+    const wantedSeason = Number(season);
+    const redirectedSeason = Number((/[?&]ep_season=(\d{1,2})/.exec(pageUrl) || [])[1]);
+    if (!movie && Number.isFinite(wantedSeason) && Number.isFinite(redirectedSeason)
+      && redirectedSeason !== wantedSeason) {
+      diag.reason = `la web redirige el episodio a la temporada ${redirectedSeason} (se pedía la ${wantedSeason})`;
+      log(SOURCE, `${slug} T${season}E${episode}: ${diag.reason}`);
+      return tagDiag([], diag);
+    }
+    if (!movie) diag.unverifiedEpisode = true;
   }
 
   const options = parsePlayerOptions(html);
+  diag.player = detectPlayerMode(html);
   diag.options = options.map((o) => ({ server: o.server, type: o.type, nume: o.nume, lang: o.lang })).slice(0, 12);
 
   // Embeds: primero las opciones del tema, luego lo que haya suelto en el HTML
@@ -669,6 +768,20 @@ async function streamsFromPage(page, opts = {}) {
   }, 3);
   for (const o of opened.filter(Boolean)) addEmbed(o.url, o.opt.server, requestedUrl, o.opt.lang);
   for (const e of extra.slice(0, 6)) addEmbed(e.url, '', pageUrl, '');
+
+  // Sin opciones en el HTML (build nueva con player en JavaScript): se prueba
+  // el reproductor del tema por id de post. Es lo último antes de rendirse.
+  if (!embeds.length) {
+    try {
+      const fb = await restFallback({
+        kind: movie ? 'movie' : 'episode', slug, episodeSlug: opts.episodeSlug, pageUrl: requestedUrl,
+      });
+      diag.rest = fb.tried;
+      if (fb.url) addEmbed(fb.url, '', requestedUrl, '');
+    } catch (e) {
+      diag.rest = [{ error: e.message }];
+    }
+  }
   diag.embeds = embeds.length;
 
   const audio = (opts.lang || langOfLabel(embeds.map((e) => e.lang).join(' ')) || 'Latino');
@@ -715,8 +828,10 @@ async function streamsFromPage(page, opts = {}) {
   }
   diag.hls = unique.length;
   if (!unique.length) {
-    if (!options.length && !extra.length) {
-      diag.reason = 'la página no trae opciones de reproductor ni embeds';
+    if (!options.length && !extra.length && !embeds.length) {
+      diag.reason = diag.player === 'js'
+        ? 'el reproductor se monta con JavaScript (API firmada del sitio): el HTML no trae ningún embed'
+        : 'la página no trae opciones de reproductor ni embeds';
     } else {
       diag.reason = 'los embeds no devolvieron .m3u8';
     }
@@ -750,7 +865,7 @@ async function getStreams(ref, want = {}, opts = {}) {
   if (breakerOpen()) throw breakerError();
   let page;
   try {
-    page = await getPageFallback(requestedUrl, { referer, timeoutMs: 15000, headers: extraHeaders() });
+    page = await fetchPage(requestedUrl, { referer, timeoutMs: 12000 });
   } catch (e) {
     if (isChallengeError(e)) {
       const reason = challengeReason(e);
@@ -765,8 +880,16 @@ async function getStreams(ref, want = {}, opts = {}) {
 
   // El sitio puede devolver la ficha en vez del episodio (redirect): sin
   // opciones de player no hay nada que hacer, pero se deja constancia.
+  const episodeSlug = (!movie && requestedUrl) ? (/\/episodio\/([^/?#]+)/i.exec(requestedUrl) || [])[1] : null;
   return streamsFromPage(page, {
-    slug, season, episode, movie, probe: !!opts.probe, requestedUrl, lang: opts.lang,
+    slug,
+    episodeSlug,
+    season,
+    episode,
+    movie,
+    probe: !!opts.probe,
+    requestedUrl,
+    lang: opts.lang,
   });
 }
 
@@ -787,6 +910,9 @@ module.exports = {
   langOfLabel,
   embedUrlFrom,
   embedFromJson,
+  detectPlayerMode,
+  postIdFor,
+  restFallback,
   openPlayerOption,
   isChallengeError,
   challengeReason,
@@ -796,6 +922,7 @@ module.exports = {
   searchShows,
   getMeta,
   episodeUrl,
+  streamsFromPage,
   getStreams,
   // expuesto para tests
   _caches: { searchCache, metaCache, epUrlCache },

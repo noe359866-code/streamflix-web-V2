@@ -188,8 +188,13 @@ la que sale, así que en Stremio se distingue el origen.
   devuelven `403 Just a moment…` a IPs de datacenter. Desde IP residencial (o
   con un reader/proxy que resuelva el reto) funciona; desde el hosting el
   addon devuelve 0 streams y `/debug` lo explica (`challenge: true`) en vez de
-  decir “sin coincidencias”. Un cortacircuitos de 10 min (`DTP_BREAKER_MS`)
-  evita que cada consulta gaste el presupuesto en timeouts ya conocidos.
+  decir “sin coincidencias”. Como los lectores públicos tampoco pasan el reto,
+  la fuente falla rápido (no insiste con `r.jina.ai`) y un cortacircuitos de
+  10 min (`DTP_BREAKER_MS`) evita repetir timeouts ya conocidos; con
+  `DTP_READERS=1` se fuerza el camino con lectores. Si `GET /pelicula/…` sí
+  responde pero el episodio acaba **redirigido a la ficha de la serie**, se
+  anota en `/debug` y, cuando la redirección cae en **otra temporada**, se
+  devuelve vacío a propósito para no entregar el episodio equivocado.
 - **DoramasYT**: ver abajo.
 - Los `.m3u8` de ok.ru llevan `srcIp=<ip del servidor>`: si la reproducción
   falla en tu red, es por eso (no es un fallo del addon).
@@ -251,6 +256,7 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | `DTP_COOKIE` | vacío | cookie `cf_clearance` (residencial) para pasar el reto de Cloudflare |
 | `DTP_UA` | vacío | User-Agent que acompaña a esa cookie (debe ser el mismo del navegador) |
 | `DTP_BREAKER_MS` | `600000` | cuánto se deja de intentar DeTodoPelículas tras un bloqueo |
+| `DTP_READERS` | `0` | `1` fuerza el camino con lectores públicos (solo sirve con uno que resuelva Cloudflare) |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
 | `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasarla al proxy |
 | `WP_READER_FALLBACK` | `1` | si un sitio WP rechaza la IP del hosting, reintentar por un lector público |
