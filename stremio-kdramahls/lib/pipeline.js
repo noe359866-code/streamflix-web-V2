@@ -20,7 +20,8 @@ const { withTimeout, isHlsUrl, qualityRank, dedupeBy, log } = require('./util');
 const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
 
 const SEARCH_TIMEOUT = 15000;
-const INFO_TIMEOUT = 20000;
+const INFO_TIMEOUT = 15000;
+const DIRECT_TIMEOUT = 25000;
 const MAX_QUERIES = 3;
 const MAX_PER_SOURCE = 2;
 
@@ -117,6 +118,19 @@ const ALA = {
       poster: t.poster,
     }));
   },
+  /**
+   * Atajo exacto: AsiaLiveAction indexa por id de TMDB, así que no hace falta
+   * acertar el título. Funciona aunque IMDb use un título distinto al español.
+   */
+  async resolveByTmdbId(tmdbId, want, ctx = {}) {
+    if (want.movie || !tmdbId) return [];
+    const season = Number(want.season || 1);
+    const episode = Number(want.episode);
+    const list = await ala.getStreams(String(tmdbId), season, '', episode);
+    const title = String(ctx.title || '').trim() || `TMDB ${tmdbId}`;
+    const cand = { title, ref: { tmdbId: String(tmdbId), season, slug: '' } };
+    return decorate(list, cand, { season, episode, exact: true }, ALA.label);
+  },
   async resolve(candidates, want, ctx = {}) {
     if (want.movie) return [];
     // Primero la temporada pedida (AsiaLiveAction indexa por temporada).
@@ -147,10 +161,11 @@ const DEFAULT_SOURCES = [DYT, DFX, ALA];
 // Búsqueda + selección
 // ---------------------------------------------------------------------------
 
-async function searchSource(source, query, info) {
+async function searchSource(source, query, info, want) {
   try {
     const list = await withTimeout(source.search(query), SEARCH_TIMEOUT, `search ${source.key}`);
-    const ranked = rankMatches(info.names, list, { year: info.year });
+    const season = want && !want.movie ? want.season : null;
+    const ranked = rankMatches(info.names, list, { year: info.year, season });
     const picked = selectMatches(ranked, { max: MAX_PER_SOURCE });
     return {
       source,
@@ -226,7 +241,7 @@ async function resolveStreams({
   const absolute = info.videos && info.videos.length
     ? imdb.absoluteEpisode(info, want.season, want.episode)
     : null;
-  const ctx = { absolute };
+  const ctx = { absolute, title: (info.names && info.names[0]) || '' };
 
   const infoOut = {
     imdbId: parsed.imdbId,
@@ -248,6 +263,33 @@ async function resolveStreams({
   let streams = [];
   let anyPick = false;
 
+  // Atajo independiente del título: si conocemos el id de TMDB, AsiaLiveAction
+  // puede resolver la ficha directamente. Se lanza ya para que corra en
+  // paralelo con las búsquedas y no añada latencia.
+  const tmdbId = String((info && info.tmdbId) || '').replace(/\D/g, '');
+  const directSources = (!want.movie && tmdbId)
+    ? activeSources.filter((s) => typeof s.resolveByTmdbId === 'function')
+    : [];
+  const directPromise = directSources.length ? Promise.all(directSources.map(async (source) => {
+    const started = Date.now();
+    try {
+      const list = await withTimeout(
+        source.resolveByTmdbId(tmdbId, want, ctx),
+        Math.max(12000, Math.min(DIRECT_TIMEOUT, deadline - Date.now())),
+        `direct ${source.key}`
+      );
+      return {
+        source: source.key, label: source.label, direct: true,
+        query: `tmdb:${tmdbId}`, ms: Date.now() - started, streams: list || [],
+      };
+    } catch (e) {
+      return {
+        source: source.key, label: source.label, direct: true,
+        query: `tmdb:${tmdbId}`, ms: Date.now() - started, error: e.message, streams: [],
+      };
+    }
+  })).catch(() => []) : null;
+
   for (let qi = 0; qi < Math.min(queries.length, MAX_QUERIES); qi++) {
     const q = queries[qi];
     if (!q) continue;
@@ -255,7 +297,7 @@ async function resolveStreams({
     if (qi > 0 && Date.now() > deadline - 18000) break;
 
     // eslint-disable-next-line no-await-in-loop
-    const round = await Promise.all(activeSources.map((s) => searchSource(s, q, info)));
+    const round = await Promise.all(activeSources.map((s) => searchSource(s, q, info, want)));
     searchLog.push(...round.map((r) => ({
       source: r.source.key,
       query: r.query,
@@ -302,6 +344,22 @@ async function resolveStreams({
     if (streams.length) break;
   }
 
+  // Si las búsquedas no dieron HLS, recoger el atajo por TMDB (ya lanzado).
+  if (!streams.length && directPromise) {
+    const waitMs = Math.max(8000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    const directSettled = await Promise.race([
+      directPromise,
+      new Promise((resolve) => {
+        const t = setTimeout(() => resolve([]), waitMs);
+        if (t && typeof t.unref === 'function') t.unref();
+      }),
+    ]).catch(() => []);
+    if (Array.isArray(directSettled) && directSettled.length) {
+      settled.push(...directSettled);
+      streams = settled.flatMap((x) => x.streams || []).filter((r) => r && isHlsUrl(r.url));
+    }
+  }
+
   if (!settled.length) {
     const out = {
       ok: false,
@@ -334,6 +392,8 @@ async function resolveStreams({
     sources: settled.map((s) => ({
       source: s.source,
       label: s.label,
+      query: s.query || null,
+      direct: !!s.direct,
       ms: s.ms,
       count: (s.streams || []).length,
       error: s.error || null,

@@ -82,10 +82,10 @@ function landingPage(req) {
   <div class="card">
     <div class="tag">Solo streams HLS · sin catálogo</div>
     <h1>${manifest.name}</h1>
-    <p>Películas y series asiáticas (K-dramas) con subtítulos en español desde
+    <p>Series asiáticas (K-dramas) con subtítulos en español desde
        <strong>DoramasYT</strong>, <strong>DoramasFlix</strong> y <strong>AsiaLiveAction</strong>.</p>
     <p>Este addon <strong>no añade catálogos</strong>: no verás listas ni fichas nuevas.
-       Abre cualquier película o serie en Stremio y el addon buscará su título de IMDb en
+       Abre cualquier serie en Stremio y el addon buscará su título de IMDb en
        esas webs y devolverá los enlaces <code>.m3u8</code> disponibles.</p>
 
     <a class="btn" href="${installUrl}">Instalar en Stremio</a>
@@ -94,7 +94,7 @@ function landingPage(req) {
     <ol>
       <li>Copia la URL del manifiesto.</li>
       <li>En Stremio: <strong>Addons → Pegar URL del addon</strong>.</li>
-      <li>Abre una película o serie y elige un stream de <strong>${manifest.name}</strong>.</li>
+      <li>Abre una serie y elige un stream de <strong>${manifest.name}</strong>.</li>
     </ol>
 
     <a class="url mono" href="${manifestUrl}">${manifestUrl}</a>
@@ -103,9 +103,9 @@ function landingPage(req) {
     <p class="muted">Añade un ID de IMDb al final de <code>/debug/</code> para ver qué título se
        resolvió, qué se buscó en cada web y qué streams se encontraron.</p>
     <ul>
-      <li><a class="mono" href="/debug/tt6751668">/debug/tt6751668</a> — película</li>
-      <li><a class="mono" href="/debug/tt1342967:1:3">/debug/tt1342967:1:3</a> — serie, T1E3</li>
-      <li><a class="mono" href="/debug/tt1342967:1:3?fresh=1">…?fresh=1</a> — sin caché</li>
+      <li><a class="mono" href="/debug/tt6751668?type=movie">/debug/tt6751668?type=movie</a> — película</li>
+      <li><a class="mono" href="/debug/tt13433812:1:3">/debug/tt13433812:1:3</a> — serie, T1E3</li>
+      <li><a class="mono" href="/debug/tt13433812:1:3?fresh=1">…?fresh=1</a> — sin caché</li>
     </ul>
     <p class="muted">Estado: <a class="mono" href="/health">/health</a></p>
   </div>
@@ -217,7 +217,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  ╚══════════════════════════════════════════╝');
   console.log('');
   console.log(`  Manifiesto: http://127.0.0.1:${PORT}/manifest.json`);
-  console.log(`  Diagnóstico: http://127.0.0.1:${PORT}/debug/tt1342967:1:3`);
+  console.log(`  Diagnóstico: http://127.0.0.1:${PORT}/debug/tt13433812:1:3`);
   console.log('  Pégalo en Stremio > Addons > Pegar URL del addon');
   console.log('');
 });

@@ -26,6 +26,33 @@ function candidateTitle(value) {
   return s.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Pista de temporada en el título de un resultado:
+ *   "Squid Game season 3" -> 3
+ *   "El Juego del Calamar 2 Latino" -> 2
+ *   "Vincenzo" -> null
+ * Ojo: solo es una pista para ORDENAR, no descarta resultados.
+ */
+function seasonMarker(title) {
+  const t = String(title || '');
+  const kw = /\b(?:season|temporada|parte|part)\s*0*(\d{1,2})\b/i.exec(t);
+  if (kw) {
+    const n = Number(kw[1]);
+    if (n >= 1 && n <= 30) return n;
+  }
+  const cleaned = t
+    .replace(/\s*[([][^)\]]*[)\]]\s*$/g, ' ')
+    .replace(/\s*[-–|]?\s*(?:latino|sub\s*espa[ñn]ol|espa[ñn]ol|castellano|subtitulado)\s*$/i, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const m = /\s0*(\d{1,2})$/i.exec(cleaned);
+  if (!m) return null;
+  const n = Number(m[1]);
+  if (n < 1 || n > 30) return null;
+  if (/\b(?:19|20)\d{2}$/.test(cleaned)) return null; // año, no temporada
+  return n;
+}
+
 function tokenSet(text) {
   const words = normText(text).split(' ').filter((w) => w && w.length > 1);
   const meaningful = words.filter((w) => !STOPWORDS.has(w));
@@ -71,22 +98,51 @@ function bestSimilarity(names, title) {
  * Puntúa y ordena resultados de una web.
  * `matchScore` = similitud de título; `score` añade año y posición del buscador.
  */
-function rankMatches(names, list, { year = null } = {}) {
-  const wanted = Number(year) || null;
-  return (Array.isArray(list) ? list : []).map((raw, index) => {
+function rankMatches(names, list, { year = null, season = null } = {}) {
+  const wantedYear = Number(year) || null;
+  const wantedSeason = Number(season) || null;
+
+  const rows = (Array.isArray(list) ? list : []).map((raw, index) => {
     const title = candidateTitle(raw && (raw.title || raw.name)) || '';
-    const matchScore = bestSimilarity(names, title);
+    let hintedSeason = Number(raw && raw.season);
+    if (!Number.isFinite(hintedSeason) || hintedSeason <= 0) hintedSeason = seasonMarker(title);
+    return { raw, index, title, matchScore: bestSimilarity(names, title), hintedSeason };
+  });
+
+  // Solo usamos la temporada como filtro si las pistas son coherentes: varias
+  // fichas numeradas (el sitio separa temporadas) o una que coincide con la
+  // pedida. Así un título como "Room No. 9" no se confunde con una temporada.
+  const markers = new Set(rows.map((r) => r.hintedSeason).filter((n) => n != null));
+  const seasonAware = !!(wantedSeason && markers.size
+    && (markers.size >= 2 || markers.has(wantedSeason)));
+
+  return rows.map(({ raw, index, title, matchScore, hintedSeason }) => {
     const candYear = Number(raw && raw.year) || null;
+    // El "año" que da IMDb es el de la 1ª temporada: en temporadas > 1 no
+    // sirve para comparar (los sitios ponen el año de emisión de esa temporada).
+    const useYear = !wantedSeason || wantedSeason <= 1;
     let yearMatch = null;
-    if (wanted && candYear) {
-      const diff = Math.abs(wanted - candYear);
-      yearMatch = diff <= 1;
+    if (useYear && wantedYear && candYear) {
+      yearMatch = Math.abs(wantedYear - candYear) <= 1;
     }
+
     let score = matchScore;
     if (yearMatch === true) score += 0.06;
     else if (yearMatch === false && matchScore < 0.9) score -= 0.12;
+
+    const seasonMismatch = !!(seasonAware && hintedSeason != null && hintedSeason !== wantedSeason);
+    if (seasonAware && hintedSeason != null) {
+      // Los sitios suelen partir cada temporada en una ficha distinta:
+      // "Squid Game season 3", "El Juego del Calamar 2 Latino", ...
+      if (hintedSeason === wantedSeason) score += 0.15;
+      else score -= 0.25;
+    }
+
     score += Math.max(0, 0.08 - index * 0.02); // el buscador del sitio ya ordena
-    return { ...raw, title, matchScore, yearMatch, score, rank: index };
+    return {
+      ...raw, title, matchScore, yearMatch, seasonMatch: hintedSeason,
+      seasonMismatch, seasonAware, score, rank: index,
+    };
   }).sort((a, b) => (b.score - a.score) || (a.rank - b.rank));
 }
 
@@ -97,7 +153,10 @@ function rankMatches(names, list, { year = null } = {}) {
  * - Único resultado del sitio con similitud >= 0.32 (el buscador ya filtró)
  */
 function selectMatches(ranked, { max = 2, minStrong = 0.6, minMedium = 0.42, minSingle = 0.32 } = {}) {
-  const list = Array.isArray(ranked) ? ranked : [];
+  const all = Array.isArray(ranked) ? ranked : [];
+  // No se usan fichas de OTRAS temporadas: devolverían el episodio equivocado.
+  // Si todas las pistas apuntan a otra temporada, es mejor no devolver nada.
+  const list = all.filter((r) => !r.seasonMismatch);
   const strong = list.filter((r) => r.matchScore >= minStrong).slice(0, max);
   if (strong.length) return strong;
   const medium = list.filter((r) => r.matchScore >= minMedium && r.yearMatch === true).slice(0, 1);
@@ -183,6 +242,7 @@ module.exports = {
   tokenSet,
   titleSimilarity,
   bestSimilarity,
+  seasonMarker,
   rankMatches,
   selectMatches,
   mapEpisode,

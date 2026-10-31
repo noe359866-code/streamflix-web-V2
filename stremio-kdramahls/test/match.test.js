@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   candidateTitle, titleSimilarity, bestSimilarity,
-  rankMatches, selectMatches, mapEpisode,
+  seasonMarker, rankMatches, selectMatches, mapEpisode,
 } = require('../lib/match');
 
 test('candidateTitle: limpia ruido de las webs', () => {
@@ -29,6 +29,40 @@ test('bestSimilarity: se queda con el mejor alias', () => {
   const names = ['Crash Landing on You', 'Amor de aterrizaje de emergencia'];
   assert.equal(bestSimilarity(names, 'Amor de aterrizaje de emergencia'), 1);
   assert.ok(bestSimilarity(names, 'Crash Landing on You') >= 0.99);
+});
+
+test('seasonMarker: detecta la temporada en el título de la web', () => {
+  assert.equal(seasonMarker('Squid Game season 3'), 3);
+  assert.equal(seasonMarker('El Juego del Calamar 3 Latino'), 3);
+  assert.equal(seasonMarker('El juego del calamar 2 Latino'), 2);
+  assert.equal(seasonMarker('Hospital Playlist 2'), 2);
+  assert.equal(seasonMarker('Temporada 4'), 4);
+  assert.equal(seasonMarker('Vincenzo'), null);
+  assert.equal(seasonMarker('Squid Game (El juego del calamar)'), null);
+  assert.equal(seasonMarker('Class of 2020'), null);
+  assert.equal(seasonMarker(''), null);
+});
+
+test('rankMatches: prefiere la ficha de la temporada pedida', () => {
+  const list = [
+    { title: 'Squid Game season 3', year: 2025, ref: 's3' },
+    { title: 'El Juego del Calamar 3 Latino', year: 2025, ref: 's3b' },
+    { title: 'El juego del calamar 2 Latino', year: 2024, ref: 's2' },
+    { title: 'Squid Game (El juego del calamar)', year: 2021, ref: 's1' },
+  ];
+  const names = ['Squid Game', 'El juego del calamar'];
+  assert.equal(rankMatches(names, list, { year: 2021, season: 1 })[0].ref, 's1');
+  assert.equal(rankMatches(names, list, { season: 2 })[0].ref, 's2');
+  assert.ok(['s3', 's3b'].includes(rankMatches(names, list, { season: 3 })[0].ref));
+});
+
+test('rankMatches: usa la temporada declarada por la web (AsiaLiveAction)', () => {
+  const list = [
+    { title: 'Vincenzo', season: 1, ref: 's1' },
+    { title: 'Vincenzo', season: 2, ref: 's2' },
+  ];
+  assert.equal(rankMatches(['Vincenzo'], list, { season: 2 })[0].ref, 's2');
+  assert.equal(rankMatches(['Vincenzo'], list, { season: 1 })[0].ref, 's1');
 });
 
 test('rankMatches: ordena por similitud, año y posición', () => {
@@ -83,6 +117,36 @@ test('selectMatches: fuerte, medio por año y único resultado', () => {
     [{ title: 'La casa de papel' }, { title: 'Sense8' }]
   ));
   assert.deepEqual(none, []);
+});
+
+test('selectMatches: no cae en fichas de otra temporada si hay opción', () => {
+  const ranked = rankMatches(
+    ['Squid Game'],
+    [
+      { title: 'Squid Game season 3', ref: 's3' },
+      { title: 'Squid Game 2 Latino', ref: 's2' },
+      { title: 'Squid Game', ref: 's1' },
+    ],
+    { season: 1 }
+  );
+  const picked = selectMatches(ranked, { max: 2 });
+  assert.deepEqual(picked.map((p) => p.ref), ['s1']);
+  assert.ok(!picked.some((p) => p.seasonMismatch));
+});
+
+test('rankMatches: un número del título no es temporada sin más pistas', () => {
+  const ranked = rankMatches(['Room No. 9'], [{ title: 'Room No. 9', ref: 'r' }], { season: 1 });
+  assert.equal(ranked[0].seasonMismatch, false);
+  assert.equal(selectMatches(ranked)[0].ref, 'r');
+});
+
+test('selectMatches: descarta otras temporadas cuando el sitio las separa', () => {
+  const ranked = rankMatches(
+    ['Squid Game'],
+    [{ title: 'Squid Game 2', ref: 's2' }, { title: 'Squid Game 3', ref: 's3' }],
+    { season: 1 }
+  );
+  assert.deepEqual(selectMatches(ranked), []);
 });
 
 test('mapEpisode: coincidencia exacta', () => {

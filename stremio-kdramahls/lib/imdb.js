@@ -73,7 +73,7 @@ function cleanName(value) {
 
 async function getJson(url, opts = {}) {
   const page = await getPage(url, {
-    timeoutMs: 8000,
+    timeoutMs: 6000,
     ...opts,
     headers: { Accept: 'application/json, text/plain, */*', ...(opts.headers || {}) },
   });
@@ -124,12 +124,20 @@ function parseCinemeta(json, fallbackType = 'series') {
   };
 }
 
-/** Respuesta de v3.sg.media-imdb.com/suggestion/x/<id>.json */
+/**
+ * Respuesta de v3.sg.media-imdb.com/suggestion/x/<id>.json.
+ * OJO: si se consulta por un tt-id, la API puede devolver coincidencias
+ * aproximadas de OTRO título; solo vale si el id coincide exactamente.
+ */
 function parseSuggestion(json, imdbId = '') {
   const list = (json && Array.isArray(json.d)) ? json.d : [];
   if (!list.length) return null;
   const want = String(imdbId || '').toLowerCase();
-  const hit = (want && list.find((x) => String(x && x.id || '').toLowerCase() === want)) || list[0];
+  let hit = list[0];
+  if (want) {
+    hit = list.find((x) => String((x && x.id) || '').toLowerCase() === want);
+    if (!hit) return null;
+  }
   if (!hit || !hit.l) return null;
   const q = String(hit.q || hit.qid || '');
   return {
@@ -188,12 +196,14 @@ function parseTmdbAltTitles(html) {
   const rows = String(html || '').matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi);
   for (const row of rows) {
     const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)]
-      .map((c) => stripTags(decodeHtml(c[1])).replace(/\s+/g, ' ').trim())
-      .filter(Boolean);
-    if (cells.length < 2) continue;
+      .map((c) => stripTags(decodeHtml(c[1])).replace(/\s+/g, ' ').trim());
+    if (!cells.length || !cells[0]) continue;
     const title = cleanName(cells[0]);
     if (!title || /^(t[ií]tulo|title|pa[ií]s|country|idioma|language)$/i.test(title)) continue;
-    const country = (cells[1].match(/\b([A-Z]{2})\b/) || [])[1] || '';
+    // La 2ª columna es el tipo de título; el país va aparte. Si aparece un
+    // código de 2 letras (ES, MX…) lo usamos como pista.
+    const meta = cells.slice(1).join(' ');
+    const country = (meta.match(/\b([A-Z]{2})\b/) || [])[1] || '';
     const key = `${title.toLowerCase()}|${country}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -212,18 +222,37 @@ function parseImdbAkas(html) {
   const s = String(html || '');
   const out = [];
   const seen = new Set();
-  const rows = s.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi);
-  for (const row of rows) {
+  const push = (title, place) => {
+    const key = String(title || '').toLowerCase();
+    if (!title || seen.has(key)) return;
+    seen.add(key);
+    out.push({ title, place: String(place || '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim() });
+  };
+
+  // Estructura clásica: tabla con <td class="aka-item__name">…
+  for (const row of s.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const block = row[1];
     const name = (/class="[^"]*aka-item__name[^"]*"[^>]*>([\s\S]*?)<\/td>/i.exec(block) || [])[1];
     if (!name) continue;
     const details = (/class="[^"]*aka-item__details[^"]*"[^>]*>([\s\S]*?)<\/td>/i.exec(block) || [])[1] || '';
-    const title = cleanName(name);
-    const place = stripTags(decodeHtml(details)).replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
-    const key = title.toLowerCase();
-    if (!title || seen.has(key)) continue;
-    seen.add(key);
-    out.push({ title, place });
+    push(cleanName(name), stripTags(decodeHtml(details)));
+    if (out.length >= 60) return out;
+  }
+  if (out.length) return out;
+
+  // Estructura nueva: lista <li> país + títulos, solo dentro de la sección AKA
+  // (fuera de ella hay más listas de metadatos que no son títulos).
+  const akaIdx = s.search(/id=["']akas["']/i);
+  const scope = akaIdx >= 0 ? s.slice(akaIdx, akaIdx + 250000) : s;
+  for (const item of scope.matchAll(/<li\b[^>]*class="[^"]*ipc-metadata-list__item[^"]*"[^>]*>([\s\S]*?)<\/li>/gi)) {
+    const block = item[1];
+    const label = (/class="[^"]*ipc-metadata-list-item__label[^"]*"[^>]*>([\s\S]*?)<\//i.exec(block) || [])[1] || '';
+    // El <li> exterior puede quedar cortado por un </li> interno: tomamos
+    // el texto hasta el siguiente '<'.
+    const contents = [...block.matchAll(/class="[^"]*(?:list-content-item|ipc-inline-list__item)[^"]*"[^>]*>([^<]+)/gi)]
+      .map((m) => cleanName(m[1]))
+      .filter(Boolean);
+    for (const title of contents) push(title, stripTags(decodeHtml(label)));
     if (out.length >= 60) break;
   }
   return out;
@@ -282,7 +311,7 @@ async function fetchSuggestion(imdbId) {
 async function fetchImdbPage(imdbId) {
   try {
     const page = await getPage(`${IMDB}/title/${imdbId}/`, {
-      timeoutMs: 7000,
+      timeoutMs: 6000,
       headers: { 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.6' },
     });
     return parseImdbHtml(page.body);
@@ -297,7 +326,7 @@ async function fetchTmdbTitles(tmdbId, type) {
   const kind = type === 'movie' ? 'movie' : 'tv';
   try {
     const page = await getPage(`${TMDB}/${kind}/${tmdbId}?language=es-MX`, {
-      timeoutMs: 7000,
+      timeoutMs: 6000,
       headers: { 'Accept-Language': 'es-MX,es;q=0.9,en;q=0.5' },
     });
     return parseTmdbTitles(page.body);
@@ -313,7 +342,7 @@ async function fetchTmdbAltTitles(tmdbId, type) {
   const kind = type === 'movie' ? 'movie' : 'tv';
   try {
     const page = await getPage(`${TMDB}/${kind}/${tmdbId}/titles?language=es-MX`, {
-      timeoutMs: 7000,
+      timeoutMs: 6000,
       headers: { 'Accept-Language': 'es-MX,es;q=0.9,en;q=0.5' },
     });
     return parseTmdbAltTitles(page.body);
@@ -327,7 +356,7 @@ async function fetchTmdbAltTitles(tmdbId, type) {
 async function fetchImdbAkas(imdbId) {
   try {
     const page = await getPage(`${IMDB}/title/${imdbId}/releaseinfo/`, {
-      timeoutMs: 7000,
+      timeoutMs: 6000,
       headers: { 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.6' },
     });
     return parseImdbAkas(page.body);
@@ -337,6 +366,12 @@ async function fetchImdbAkas(imdbId) {
   }
 }
 
+/** Extrae el primer id de TMDB de una página de resultados de búsqueda. */
+function parseTmdbSearchId(html, kind = 'tv') {
+  const m = new RegExp('/' + kind + '/([0-9]{2,8})(?=[-"/?])').exec(String(html || ''));
+  return m ? m[1] : '';
+}
+
 /** Busca el id de TMDB en la web (fallback si Cinemeta no lo trae). */
 async function findTmdbId(name, type) {
   if (!name) return '';
@@ -344,10 +379,9 @@ async function findTmdbId(name, type) {
   try {
     const page = await getPage(
       `${TMDB}/search/${kind}?query=${encodeURIComponent(name)}&language=es-MX`,
-      { timeoutMs: 6000, headers: { 'Accept-Language': 'es-MX,es;q=0.9,en;q=0.5' } }
+      { timeoutMs: 5000, headers: { 'Accept-Language': 'es-MX,es;q=0.9,en;q=0.5' } }
     );
-    const m = new RegExp('/' + kind + '/([0-9]{2,8})-').exec(page.body);
-    return m ? m[1] : '';
+    return parseTmdbSearchId(page.body, kind);
   } catch (e) {
     log('IMDb', 'búsqueda TMDB falló:', e.message);
     return '';
@@ -362,13 +396,13 @@ async function findTmdbId(name, type) {
 async function fetchAliases({ imdbId, tmdbId, name, type }) {
   let resolvedTmdbId = tmdbId || '';
   if (!resolvedTmdbId && name) {
-    resolvedTmdbId = await withTimeout(findTmdbId(name, type), 6000, 'tmdb search').catch(() => '');
+    resolvedTmdbId = await withTimeout(findTmdbId(name, type), 5000, 'tmdb search').catch(() => '');
   }
 
   const [tmdbMain, tmdbAlt, akas] = await Promise.all([
-    withTimeout(fetchTmdbTitles(resolvedTmdbId, type), 7000, 'tmdb').catch(() => []),
-    withTimeout(fetchTmdbAltTitles(resolvedTmdbId, type), 7000, 'tmdb titles').catch(() => []),
-    withTimeout(fetchImdbAkas(imdbId), 7000, 'imdb akas').catch(() => []),
+    withTimeout(fetchTmdbTitles(resolvedTmdbId, type), 6000, 'tmdb').catch(() => []),
+    withTimeout(fetchTmdbAltTitles(resolvedTmdbId, type), 6000, 'tmdb titles').catch(() => []),
+    withTimeout(fetchImdbAkas(imdbId), 6000, 'imdb akas').catch(() => []),
   ]);
 
   const names = [];
@@ -399,8 +433,8 @@ async function getTitleInfo({ imdbId, type = 'series' } = {}) {
   const kind = type === 'movie' ? 'movie' : 'series';
   return infoCache.getOrSet(`${id}:${kind}`, async () => {
     const [cineRes, sugRes] = await Promise.allSettled([
-      withTimeout(fetchCinemeta(id, kind), 7000, 'cinemeta'),
-      withTimeout(fetchSuggestion(id), 6000, 'suggestion'),
+      withTimeout(fetchCinemeta(id, kind), 6000, 'cinemeta'),
+      withTimeout(fetchSuggestion(id), 5000, 'suggestion'),
     ]);
     let cine = cineRes.status === 'fulfilled' ? cineRes.value : null;
     let sug = sugRes.status === 'fulfilled' ? sugRes.value : null;
@@ -408,7 +442,7 @@ async function getTitleInfo({ imdbId, type = 'series' } = {}) {
 
     // Plan B: si Cinemeta y suggestion fallan, se lee la ficha de IMDb.
     if (!cine && !sug) {
-      imdbPage = await withTimeout(fetchImdbPage(id), 7000, 'imdb page').catch(() => null);
+      imdbPage = await withTimeout(fetchImdbPage(id), 6000, 'imdb page').catch(() => null);
     }
     if (!cine && !sug && (!imdbPage || !imdbPage.name)) {
       const detail = [
@@ -422,7 +456,7 @@ async function getTitleInfo({ imdbId, type = 'series' } = {}) {
     const tmdbHint = (cine && cine.tmdbId) || '';
     const aliasData = await withTimeout(
       fetchAliases({ imdbId: id, tmdbId: tmdbHint, name: baseName, type: (cine && cine.type) || kind }),
-      14000,
+      8000,
       'aliases'
     ).catch(() => ({ names: [], tmdbId: tmdbHint }));
 
@@ -506,8 +540,10 @@ function absoluteEpisode(info, season, episode) {
     if (!per.has(Number(v.season))) per.set(Number(v.season), new Set());
     per.get(Number(v.season)).add(Number(v.episode));
   }
+  if (s <= 0) return e; // especiales: no hay offset
   let offset = 0;
-  for (const [sn, set] of per) if (sn < s) offset += set.size;
+  // Solo temporadas normales: la 0 son especiales y no cuentan para el absoluto.
+  for (const [sn, set] of per) if (sn > 0 && sn < s) offset += set.size;
   return offset + e;
 }
 
@@ -542,5 +578,6 @@ module.exports = {
   fetchTmdbAltTitles,
   fetchImdbAkas,
   findTmdbId,
+  parseTmdbSearchId,
   fetchAliases,
 };

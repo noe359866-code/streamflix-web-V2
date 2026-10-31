@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   parseImdbId, parseCinemeta, parseSuggestion, parseImdbHtml,
-  parseTmdbTitles, parseTmdbAltTitles, parseImdbAkas,
+  parseTmdbTitles, parseTmdbAltTitles, parseImdbAkas, parseTmdbSearchId,
   queriesFromInfo, absoluteEpisode, cleanName, yearOf,
 } = require('../lib/imdb');
 
@@ -66,6 +66,12 @@ test('parseSuggestion: elige el id exacto y detecta serie', () => {
   assert.equal(parseSuggestion({ d: [] }), null);
 });
 
+test('parseSuggestion: rechaza resultados de otro id', () => {
+  // Pasa de verdad: consultar por tt-id puede devolver coincidencias de otro título.
+  assert.equal(parseSuggestion({ d: [{ id: 'tt0000001', l: 'Otra cosa', q: 'short' }] }, 'tt13433812'), null);
+  assert.equal(parseSuggestion({ d: [{ id: 'tt13433812', l: 'Vincenzo', q: 'TV series' }] }, 'tt13433812').name, 'Vincenzo');
+});
+
 test('parseImdbHtml: og:title, año y alternateName', () => {
   const html = `
     <html><head>
@@ -112,6 +118,13 @@ test('parseTmdbAltTitles: filas título/país de /titles', () => {
   assert.deepEqual(parseTmdbAltTitles(''), []);
 });
 
+test('parseTmdbAltTitles: no pierde filas con la columna tipo vacía', () => {
+  const html = '<table><tr><td>Squid Game</td><td></td></tr><tr><td>Ojingeo Geim</td><td>Revised romanization</td></tr></table>';
+  const rows = parseTmdbAltTitles(html);
+  assert.ok(rows.some((r) => r.title === 'Squid Game'));
+  assert.ok(rows.some((r) => r.title === 'Ojingeo Geim'));
+});
+
 test('parseImdbAkas: filas "also known as" con país', () => {
   const html = `<table>
     <tr><td class="aka-item__name">Amor de aterrizaje de emergencia</td><td class="aka-item__details">(Spain)</td></tr>
@@ -121,6 +134,24 @@ test('parseImdbAkas: filas "also known as" con país', () => {
   assert.deepEqual(akas[0], { title: 'Amor de aterrizaje de emergencia', place: 'Spain' });
   assert.ok(akas.some((a) => a.title === 'Crash Landing on You'));
   assert.deepEqual(parseImdbAkas(''), []);
+});
+
+test('parseImdbAkas: estructura nueva en lista (<li>)', () => {
+  const html = `<ul>
+    <li class="ipc-metadata-list__item">
+      <span class="ipc-metadata-list-item__label">Argentina</span>
+      <ul><li class="ipc-inline-list__item">Aterrizaje de emergencia en tu corazón</li></ul>
+    </li>
+  </ul>`;
+  const akas = parseImdbAkas(html);
+  assert.ok(akas.some((a) => a.title === 'Aterrizaje de emergencia en tu corazón'));
+});
+
+test('parseTmdbSearchId: enlaces con y sin slug', () => {
+  assert.equal(parseTmdbSearchId('<a href="https://www.themoviedb.org/tv/94796?language=es-MX">x</a>', 'tv'), '94796');
+  assert.equal(parseTmdbSearchId('<a href="/tv/94796-crash-landing-on-you">x</a>', 'tv'), '94796');
+  assert.equal(parseTmdbSearchId('<a href="/movie/1460615">x</a>', 'movie'), '1460615');
+  assert.equal(parseTmdbSearchId('<a href="/tv/x">x</a>', 'tv'), '');
 });
 
 test('cleanName: quita sufijos de idioma, año y tipo', () => {
@@ -152,6 +183,17 @@ test('queriesFromInfo: variantes antes de ":" y sin paréntesis', () => {
     names: ['Vincenzo: City of Evil'],
   });
   assert.ok(q.includes('Vincenzo'));
+});
+
+test('absoluteEpisode: los especiales (temporada 0) no cuentan', () => {
+  const info = { videos: [
+    { season: 0, episode: 1 }, { season: 0, episode: 2 },
+    { season: 1, episode: 1 }, { season: 1, episode: 2 }, { season: 1, episode: 3 },
+    { season: 2, episode: 1 },
+  ] };
+  assert.equal(absoluteEpisode(info, 1, 3), 3);
+  assert.equal(absoluteEpisode(info, 2, 1), 4);
+  assert.equal(absoluteEpisode(info, 0, 2), 2);
 });
 
 test('absoluteEpisode: cuenta episodios de temporadas previas', () => {

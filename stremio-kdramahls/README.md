@@ -3,7 +3,7 @@
 Addon de Stremio que **solo devuelve streams**. No añade catálogos ni fichas:
 no vas a ver listas nuevas ni búsquedas dentro del addon.
 
-> **Cómo funciona:** abres cualquier película o serie en Stremio → el addon recibe
+> **Cómo funciona:** abres cualquier serie en Stremio → el addon recibe
 > el ID de IMDb (`tt1234567` o `tt1234567:1:3`) → resuelve el título real
 > (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix** y
 > **AsiaLiveAction** → devuelve únicamente enlaces **HLS (`.m3u8`)** del episodio
@@ -21,9 +21,13 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 2. **Búsqueda por título** en las 3 webs, probando primero el título en español
    y después el original/inglés.
 3. **Emparejamiento** (`lib/match.js`) por similitud de título (ignora artículos
-   y preposiciones), año y posición del buscador del sitio.
+   y preposiciones), año, posición del buscador y **temporada**:
+   los sitios suelen partir cada temporada en una ficha distinta
+   (“Squid Game season 3”, “El Juego del Calamar 2 Latino”), así que se prioriza
+   la ficha de la temporada pedida y se penalizan las demás.
 4. **Mapeo de episodio**: traduce `T2E3` de IMDb al episodio real de la ficha
-   (incluye el caso de sitios que juntan todas las temporadas en “Temporada 1”).
+   (incluye el caso de sitios que juntan todas las temporadas en “Temporada 1”,
+   usando el nº absoluto de episodio y sin contar los especiales de la T0).
 5. **Resolución de embeds** (Filemoon, Vidhide, StreamWish, Lulu, Byse, Voe…)
    y **doble filtro HLS**: en cada resolver y otra vez en el handler de streams.
 
@@ -32,19 +36,20 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 | Antes (v1) | Ahora (v2) |
 |---|---|
 | `resources: [catalog, meta, stream]` | `resources: [stream]` |
+| `types: [series]` + catálogos | `types: [series]` (sin catálogos) |
 | `idPrefixes: [kd:]` | `idPrefixes: [tt]` |
 | Catálogos “K-Dramas”, “En emisión”, “Buscar” | `catalogs: []` |
 | Había que buscar dentro del addon | Abres el título en Stremio y el addon entrega los streams |
 
-El addon aparece como **proveedor de streams** para cualquier película/serie de
-IMDb. Si el título no existe en las webs, devuelve una lista vacía (rápido).
+El addon aparece como **proveedor de streams** para cualquier **serie** de IMDb.
+Si el título no existe en las webs, devuelve una lista vacía.
 
 ## Instalación en Stremio
 
 1. Despliega el addon (ver abajo) y copia la URL del manifiesto:
    `https://TU-SERVIDOR/manifest.json`
 2. En Stremio: **Addons → Pegar URL del addon** (icono de pegar arriba a la derecha).
-3. Abre una película o serie y elige un stream de **K-Drama HLS**.
+3. Abre una serie y elige un stream de **K-Drama HLS**.
 
 Los streams se etiquetan con **servidor · calidad**, y debajo
 **audio · fuente · episodio**, por ejemplo:
@@ -65,10 +70,10 @@ Si algo no devuelve streams, abre en el navegador:
 
 | URL | Qué muestra |
 |---|---|
-| `/debug/tt1342967:3:7` | Serie: título resuelto, consultas, resultados de cada web y streams encontrados |
-| `/debug/tt6751668` | Película (sin temporada/episodio) |
-| `/debug/tt1342967:1:3?fresh=1` | Igual pero ignorando la caché |
-| `/debug/tt1342967:1:3?type=series&budget=60000` | Forzar tipo y presupuesto |
+| `/debug/tt13433812:1:3` | Serie (Vincenzo, T1E3): título resuelto, consultas, resultados de cada web y streams encontrados |
+| `/debug/tt6751668?type=movie` | Probar una película (solo diagnóstico; el addon se anuncia para series) |
+| `/debug/tt13433812:1:3?fresh=1` | Igual pero ignorando la caché |
+| `/debug/tt13433812:1:3?type=series&budget=60000` | Forzar tipo y presupuesto |
 | `/health` | Estado del servicio |
 
 Ejemplo de respuesta (resumida):
@@ -153,7 +158,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 80 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS)
+npm test    # 95 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS)
 ```
 
 Estructura:
@@ -181,6 +186,7 @@ Variables de entorno:
 | Variable | Defecto | Uso |
 |---|---|---|
 | `PORT` | `7000` | Puerto HTTP |
+| `STREAM_BUDGET_MS` | `40000` | Presupuesto máximo por petición de streams |
 | `DFX_BASES` | `doramasflix.co,.in` | Bases de DoramasFlix separadas por coma |
 | `DFX_API` | `doramasflix-api…workers.dev` | API GraphQL de búsqueda |
 
@@ -190,10 +196,12 @@ Variables de entorno:
   Después se añaden títulos alternativos desde TMDB (página localizada y
   `/titles`) y del “also known as” de IMDb, priorizando España/Latinoamérica.
   Todo cacheado 2 h. Esos alias en español se prueban primero en los buscadores.
-- **DoramasYT:** búsqueda `/buscar?q=` → ficha `/dorama/<slug>` → episodios por
-  POST caplist (con jar de cookies para el token CSRF) → players `data-player`
+- **DoramasYT:** búsqueda `/buscar?q=` (funciona tanto con el título español
+  como con el inglés) → ficha `/dorama/<slug>` → episodios por POST caplist
+  (con jar de cookies para el token CSRF) → players `data-player`
   → `/reproductor?video=` → embed → resolver HLS.
-- **DoramasFlix:** búsqueda por GraphQL (`searchAll`) → ficha `/doramas/<slug>`
+- **DoramasFlix:** búsqueda por GraphQL (`searchAll`); si la API responde vacía
+  o falla se usa el buscador del sitio (`/buscar?q=`) → ficha `/doramas/<slug>`
   (temporadas/episodios desde `__NEXT_DATA__`) → `/episodios/<slug>-SxE`
   (iframes + `server.json.link`) → resolver HLS.
 - **AsiaLiveAction:** búsqueda `/?s=` (solo `/tv/`) → ficha con enlaces
@@ -204,10 +212,15 @@ Variables de entorno:
   Hosts solo-MP4 (MixDrop, StreamTape, Dood, OK.ru, etc.) se saltan sin descargar.
 - **Caché:** títulos IMDb 2 h · búsquedas 10 min · fichas 30 min ·
   resultados con streams 10 min.
+- **Tiempos:** título ~1-4 s (Cinemeta + TMDB); búsquedas en paralelo; la
+  petición se corta a los `STREAM_BUDGET_MS` (40 s por defecto).
 
 ## Alcance y honestidad
 
-- El addon solo responde por IDs de IMDb; no crea catálogos ni fichas.
+- El addon solo responde por IDs de IMDb y se anuncia **solo para series**
+  (las webs de doramas indexan series). No crea catálogos ni fichas.
+- El pipeline mantiene soporte de películas para diagnóstico (`?type=movie`),
+  pero no se anuncia en el manifiesto.
 - Los catálogos de las webs son de dramas asiáticos (K-dramas, C-dramas,
   J-dramas, lakorns). Si el título de IMDb no está en ninguna de las tres webs,
   no hay streams.

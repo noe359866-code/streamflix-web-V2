@@ -8,7 +8,7 @@ test('manifiesto: solo stream, sin catálogo, IDs de IMDb', () => {
   assert.equal(manifest.id, ADDON_ID);
   assert.equal(manifest.id, 'com.streamflix.kdramahls');
   assert.deepEqual(manifest.resources, ['stream']);
-  assert.deepEqual(manifest.types, ['movie', 'series']);
+  assert.deepEqual(manifest.types, ['series']);
   assert.deepEqual(manifest.idPrefixes, ['tt']);
   assert.deepEqual(manifest.catalogs, []);
   assert.equal(manifest.resources.includes('catalog'), false);

@@ -118,6 +118,108 @@ test('resolveStreams: si la ficha no da HLS, prueba la siguiente consulta', asyn
   assert.equal(res.streams.length, 1);
 });
 
+test('resolveStreams: atajo por TMDB id (ALA) cuando el título no coincide', async () => {
+  const source = fakeSource({
+    key: 'ala',
+    label: 'AsiaLiveAction',
+    search: async () => [], // ninguna coincidencia por título
+    resolve: async () => [],
+    resolveByTmdbId: async (tmdbId, want) => ([{
+      url: 'https://cdn.example.com/ala/720p/master.m3u8',
+      quality: '720p',
+      server: 'Lulu',
+      source: 'AsiaLiveAction',
+      matchTitle: `TMDB ${tmdbId}`,
+      matchedSeason: want.season,
+      matchedEpisode: want.episode,
+    }]),
+  });
+  const res = await resolveStreams({
+    id: 'tt1342967:1:3', type: 'series', fresh: true, budgetMs: 20000,
+    infoProvider: async () => ({ ...INFO, tmdbId: '93405' }),
+    sources: [source],
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.streams.length, 1);
+  assert.equal(res.streams[0].source, 'AsiaLiveAction');
+  assert.equal(res.sources.length, 1);
+  assert.equal(res.sources[0].direct, true);
+  assert.equal(res.sources[0].query, 'tmdb:93405');
+  assert.equal(res.sources[0].count, 1);
+});
+
+test('resolveStreams: el atajo por TMDB no se usa en películas ni sin tmdbId', async () => {
+  for (const [type, tmdbId] of [['movie', '93405'], ['series', '']]) {
+    let called = false;
+    const source = fakeSource({
+      search: async () => [],
+      resolve: async () => [],
+      resolveByTmdbId: async () => { called = true; return []; },
+    });
+    // eslint-disable-next-line no-await-in-loop
+    const res = await resolveStreams({
+      id: type === 'movie' ? 'tt6751668' : 'tt1342967:1:1',
+      type, fresh: true, budgetMs: 20000,
+      infoProvider: async () => ({ ...INFO, tmdbId }),
+      sources: [source],
+    });
+    assert.equal(called, false);
+    assert.equal(res.ok, false);
+    assert.match(res.reason, /sin coincidencias/);
+  }
+});
+
+test('resolveStreams: si la búsqueda ya da HLS no espera al atajo por TMDB', async () => {
+  const source = fakeSource({
+    search: async () => [{ title: 'Vincenzo', year: 2021, ref: 'v' }],
+    resolveByTmdbId: async () => {
+      await new Promise((r) => setTimeout(r, 500));
+      return [{ url: 'https://cdn.example.com/lento.m3u8', quality: '4K' }];
+    },
+  });
+  const started = Date.now();
+  const res = await resolveStreams({
+    id: 'tt1342967:1:1', type: 'series', fresh: true, budgetMs: 20000,
+    infoProvider: async () => ({ ...INFO, tmdbId: '93405' }),
+    sources: [source],
+  });
+  assert.equal(res.ok, true);
+  assert.ok(Date.now() - started < 400);
+  assert.ok(!res.sources.some((s) => s.direct));
+});
+
+test('resolveStreams: elige la ficha de la temporada pedida', async () => {
+  const seen = [];
+  const source = fakeSource({
+    search: async () => ([
+      { title: 'Squid Game season 3', year: 2025, ref: 's3' },
+      { title: 'Squid Game 2 Latino', year: 2024, ref: 's2' },
+      { title: 'Squid Game', year: 2021, ref: 's1' },
+    ]),
+    resolve: async (cands, want) => {
+      seen.push(cands[0].ref);
+      return [{
+        url: `https://cdn.example.com/${cands[0].ref}/master.m3u8`,
+        quality: 'Auto',
+        matchTitle: cands[0].title,
+        matchedSeason: want.season,
+        matchedEpisode: want.episode,
+      }];
+    },
+  });
+  const info = {
+    ...INFO, name: 'Squid Game', names: ['Squid Game'], year: 2021,
+    videos: Array.from({ length: 9 }, (_, i) => ({ season: 1, episode: i + 1 })),
+  };
+  const run = (id) => resolveStreams({
+    id, type: 'series', fresh: true, budgetMs: 20000,
+    infoProvider: async () => info, sources: [source],
+  });
+  await run('tt10919420:1:3');
+  await run('tt10919420:2:3');
+  assert.deepEqual(seen, ['s1', 's2']);
+});
+
 test('resolveStreams: películas solo usan fuentes que las soportan', async () => {
   const used = [];
   const movieSource = fakeSource({ key: 's1', resolve: async () => { used.push('s1'); return [{ url: 'https://x.com/m.m3u8', quality: 'Auto' }]; } });

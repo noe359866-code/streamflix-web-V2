@@ -29,12 +29,12 @@ const manifest = {
   version: PKG.version,
   name: ADDON_NAME,
   description:
-    'Solo streams HLS. Abre cualquier película o serie en Stremio y busca su título ' +
+    'Solo streams HLS para series. Abre cualquier serie en Stremio y busca su título ' +
     'en DoramasYT, DoramasFlix y AsiaLiveAction (K-dramas y dramas asiáticos con ' +
     'subtítulos en español). Sin catálogo: únicamente enlaces .m3u8.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],
-  types: ['movie', 'series'],
+  types: ['series'],
   idPrefixes: ['tt'],
   catalogs: [], // addon de solo streams: no aporta catálogo
   behaviorHints: { configurable: false },
@@ -100,8 +100,9 @@ builder.defineStreamHandler(async (args) => {
     return { streams: [] };
   }
 
+  const budgetMs = Number(process.env.STREAM_BUDGET_MS) || 40000;
   try {
-    const result = await resolveStreams({ id, type, budgetMs: 45000 });
+    const result = await resolveStreams({ id, type, budgetMs });
     const streams = (result.streams || []).map(toStream).slice(0, 12);
     if (!streams.length) {
       log('stream', id, 'sin streams:', result.reason || 'sin HLS en las webs');
