@@ -25,7 +25,7 @@ const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
 const { parsePlayerOptions, embedUrlFrom } = require('./detodopeliculas');
 const {
-  stripTags, decodeHtml, absoluteUrl, qualityFromUrl, log, tagDiag,
+  stripTags, absoluteUrl, qualityFromUrl, log, tagDiag,
 } = require('./util');
 
 const SOURCE = 'DoramasLat';

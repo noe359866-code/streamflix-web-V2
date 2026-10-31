@@ -19,11 +19,11 @@
  * Se emiten solo los `.m3u8` que el resolvedor común consigue verificar.
  */
 
-const { getPageFallback, postForm } = require('./http');
+const { getPageFallback } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
 const {
-  stripTags, decodeHtml, absoluteUrl, pMap, qualityFromUrl, log, tagDiag,
+  stripTags, decodeHtml, absoluteUrl, qualityFromUrl, log, tagDiag,
 } = require('./util');
 
 const SOURCE = 'AnimeYT';

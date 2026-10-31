@@ -22,7 +22,7 @@ const { getPageFallback, postForm } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
 const {
-  stripTags, decodeHtml, absoluteUrl, hostOf, qualityFromUrl, log, tagDiag,
+  stripTags, decodeHtml, absoluteUrl, qualityFromUrl, tagDiag,
 } = require('./util');
 
 const SOURCE = 'DoramasPrincess';

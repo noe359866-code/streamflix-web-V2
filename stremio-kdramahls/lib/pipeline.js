@@ -478,12 +478,14 @@ function makeLibraryAdapter(def) {
                 && Number(e.episode) === Number(want.episode))
                 || eps.find((e) => Number(e.episode) === Number(want.episode));
               step.meta = { ok: true, episodes: eps.length };
-              if (!hit) {
+              if (!hit && !def.tryMissingEpisode) {
                 step.episode = { found: false, want: `T${want.season}E${want.episode}` };
                 diag.push(step);
                 continue;
               }
-              ep = { season: want.season, episode: want.episode, exact: true };
+              // Algunas webs listan solo parte de los episodios pero su URL es
+              // determinista: en ese caso se intenta igualmente.
+              ep = { season: want.season, episode: want.episode, exact: !!hit };
             } else {
               ep = { season: want.season, episode: want.episode, exact: false };
             }
@@ -526,6 +528,7 @@ const PRINCESS = makeLibraryAdapter({
   key: 'dr-prs',
   label: princess.SOURCE,
   supportsMovies: false,
+  tryMissingEpisode: true,
   searchShows: princess.searchShows,
   getMeta: princess.getMeta,
   getStreams: princess.getStreams,
