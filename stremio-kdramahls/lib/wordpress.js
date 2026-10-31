@@ -18,6 +18,7 @@
 const { getPage } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
+const { extractEmbeds } = require('./embeds');
 const {
   stripTags, absoluteUrl, hostOf, pMap, decodeHtml,
   langOf, log, tagDiag,
@@ -55,9 +56,6 @@ const ACTIVE_SITES = SITES.filter((s) => ENABLED.includes(s.key));
 const searchCache = new Cache(10 * 60 * 1000, 200);
 const metaCache = new Cache(30 * 60 * 1000, 300);
 const epUrlCache = new Cache(30 * 60 * 1000, 500);
-
-// Hosts que son reproductores: si aparecen como enlace suelto, son candidatos.
-const PLAYER_HOSTS = /(filemoon|earnvids|streamhg|streamwish|vidhide|voe\.|ok\.ru|okru|uqload|luluvdo|lulustream|doodstream|dood\.|mixdrop|byse|streamtape|streamsilk|listeamed|playerwish|sbembed|embedshortener|dailymotion|vimeo|yourupload|mp4upload|upstream|vidmoly|vinovo|streamsb)/i;
 
 function siteOf(key) {
   return SITES.find((s) => s.key === key) || SITES[0];
@@ -144,72 +142,6 @@ function parseDetail(html, site = SITES[0]) {
     }
   }
   return { title, year, poster, episodes: eps };
-}
-
-/**
- * Candidatos a embed de una página de episodio.
- * Devuelve [{ url, via }] sin duplicados.
- */
-function extractEmbeds(html, pageUrl = '') {
-  // Muchas webs meten las URLs dentro de strings de JS: https:\/\/host\/ruta
-  const s = String(html || '').replace(/\\\//g, '/').replace(/\\"/g, '"');
-  const out = [];
-  const seen = new Set();
-  const push = (raw, via) => {
-    let u = String(raw || '').trim().replace(/\\\//g, '/').replace(/^&quot;|&quot;$/g, '');
-    if (!u || !/^https?:\/\//i.test(u)) return;
-    u = absoluteUrl(u, pageUrl) || u;
-    if (seen.has(u)) return;
-    if (/google|gstatic|facebook|twitter|telegram|whatsapp|doubleclick|googletagmanager/i.test(u)) return;
-    seen.add(u);
-    out.push({ url: u, via });
-  };
-
-  // 1) iframes / video / source
-  for (const re of [
-    /<iframe\b[^>]*\bsrc=["']([^"']+)/gi,
-    /<(?:video|source)\b[^>]*\bsrc=["']([^"']+)/gi,
-  ]) {
-    let m;
-    // eslint-disable-next-line no-cond-assign
-    while ((m = re.exec(s)) !== null) push(m[1], 'tag');
-  }
-
-  // 2) atributos data-* con URL
-  {
-    const re = /data-(?:player|url|src|video|iframe|embed|link|file|source)=["']([^"']+)["']/gi;
-    let m;
-    // eslint-disable-next-line no-cond-assign
-    while ((m = re.exec(s)) !== null) push(m[1], 'data');
-  }
-
-  // 3) JSON embebido
-  {
-    const re = /["'](?:link|url|file|src|embed|iframe)["']\s*:\s*["'](https?:[^"']+)["']/gi;
-    let m;
-    // eslint-disable-next-line no-cond-assign
-    while ((m = re.exec(s)) !== null) push(m[1], 'json');
-  }
-
-  // 4) Cualquier URL absoluta a un reproductor conocido
-  {
-    const re = /https?:\/\/[^\s"'<>\\]+/gi;
-    let m;
-    // eslint-disable-next-line no-cond-assign
-    while ((m = re.exec(s)) !== null) {
-      if (PLAYER_HOSTS.test(m[0])) push(m[0].replace(/[),.;]+$/, ''), 'known');
-    }
-  }
-
-  // 5) Endpoints de descarga que redirigen al host (cdn.*/download-N.php?id=)
-  {
-    const re = /https?:\/\/[^\s"'<>\\]*\/download(?:-\d+)?\.php\?id=[A-Za-z0-9_-]+/gi;
-    let m;
-    // eslint-disable-next-line no-cond-assign
-    while ((m = re.exec(s)) !== null) push(m[0], 'download');
-  }
-
-  return out.slice(0, 14);
 }
 
 // ---------------------------------------------------------------------------

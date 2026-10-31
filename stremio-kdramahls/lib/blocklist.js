@@ -13,12 +13,21 @@
 const { hostOf } = require('./util');
 
 const BLOCK_MS = Number(process.env.BLOCK_MS || 20 * 60 * 1000); // 20 min
+
+// Hosts de metadatos: si responden 403 (p. ej. TMDB sin clave) NO se bloquean,
+// porque solo afectarían a los alias de título y no al scraping de vídeo.
+const NEVER_BLOCK = /(themoviedb\.org|imdb\.com|cinemeta|strem\.io|omdbapi|trakt\.tv|wikipedia\.org)/i;
+
+function exempt(host) {
+  return NEVER_BLOCK.test(String(host || ''));
+}
 const MAX_ENTRIES = 500;
 
 const blocked = new Map(); // host -> { until, status, why, hits }
 
 function isBlocked(host) {
   const h = String(host || '').toLowerCase();
+  if (exempt(h)) return false;
   const hit = blocked.get(h);
   if (!hit) return false;
   if (hit.until <= Date.now()) {
@@ -31,7 +40,7 @@ function isBlocked(host) {
 
 function blockHost(host, opts = {}) {
   const h = String(host || '').toLowerCase();
-  if (!h) return;
+  if (!h || exempt(h)) return;
   if (!blocked.has(h) && blocked.size >= MAX_ENTRIES) {
     // Purga el más antiguo
     const oldest = [...blocked.entries()].sort((a, b) => a[1].until - b[1].until)[0];
@@ -66,15 +75,17 @@ function detectChallenge(status, body, headers) {
   if (status === 429) return 'http-429';
   const s = String(body || '');
   if (s.length > 60_000) return null;
-  if (/just a moment|attention required|checking your browser|enable javascript and cookies|challenge-platform|cf_chl_|cf-browser-verification|cf-mitigated/i.test(s)) {
+  const small = s.length < 25_000;
+  // Ojo: Cloudflare inyecta /cdn-cgi/challenge-platform/ en TODAS las páginas,
+  // así que "challenge-platform" por sí solo no significa nada. Solo cuentan
+  // las páginas de interstitial, que son pequeñas.
+  if (small && /just a moment\.\.\.|attention required!|checking your browser|enable javascript and cookies to continue|cf-browser-verification|cf_chl_opt/i.test(s)) {
     return 'cloudflare-challenge';
   }
-  // Páginas de error de Cloudflare (1020 = firewall, 1015 = rate limit…)
-  if (/error\s*(?:10[0-9]{2}|5\d{2})|ray id:|cf-error-details|access denied/i.test(s) && s.length < 8000) {
+  if (small && /cf-error-details|error\s*10[0-9]{2}\b/i.test(s) && /cloudflare|ray id/i.test(s)) {
     return 'cloudflare-block';
   }
-  // Captcha explícito, pero nunca en respuestas JSON/JS de la propia web
-  if (s.length < 3000 && !/^\s*[[{]/.test(s) && /(verify you are human|complete the captcha|unusual traffic)/i.test(s)) {
+  if (small && !/^\s*[[{]/.test(s) && /(verify you are human|complete the captcha|unusual traffic from your)/i.test(s)) {
     return 'captcha';
   }
   return null;

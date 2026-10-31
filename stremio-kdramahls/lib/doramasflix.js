@@ -19,6 +19,7 @@
 const { getPage, postJson } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
+const { extractEmbeds } = require('./embeds');
 const {
   stripTags, absoluteUrl, hostOf, pMap,
   langOf, prettyServer, log, tagDiag,
@@ -446,31 +447,12 @@ async function searchShows(q, opts = {}) {
 // Streams HLS
 // ---------------------------------------------------------------------------
 
-function extractEmbedLinks(html) {
-  const out = [];
-  const seen = new Set();
-  const push = (url, via) => {
-    const u = String(url || '').replace(/\\\//g, '/').trim();
-    if (!/^https?:\/\//i.test(u) || seen.has(u)) return;
-    if (/doramasflix|googletag|facebook|twitter|telegram|whatsapp/i.test(u)) return;
-    seen.add(u);
-    out.push({ url: u, via });
-  };
-  const s = String(html || '');
-  // iframes
-  const reFrame = /<iframe\b[^>]*\bsrc=["']([^"']+)["']/gi;
-  let m;
-  // eslint-disable-next-line no-cond-assign
-  while ((m = reFrame.exec(s)) !== null) push(m[1], 'iframe');
-  // __NEXT_DATA__ apollo: "link":"https://..."
-  const reLink = /"link"\s*:\s*"(https?:[^"]+)"/gi;
-  // eslint-disable-next-line no-cond-assign
-  while ((m = reLink.exec(s)) !== null) push(m[1], 'next');
-  // server.json.link con comillas escapadas
-  const reLink2 = /\\"link\\"\s*:\s*\\"(https?:[^\\"]+)\\"/gi;
-  // eslint-disable-next-line no-cond-assign
-  while ((m = reLink2.exec(s)) !== null) push(m[1], 'next');
-  return out.slice(0, 12);
+/**
+ * Compatibilidad: mismo interfaz de siempre, pero con el extractor compartido
+ * (más patrones: data-*, reproductores conocidos, endpoints de descarga…).
+ */
+function extractEmbedLinks(html, pageUrl = '') {
+  return extractEmbeds(html, pageUrl);
 }
 
 async function getStreams(slug, season, episode, opts = {}) {
@@ -503,7 +485,7 @@ async function getStreams(slug, season, episode, opts = {}) {
   if (!page) throw lastErr || new Error('Episodio no encontrado');
   const html = page.body;
 
-  const links = extractEmbedLinks(html);
+  const links = extractEmbedLinks(html, page.url);
   // Atajo: m3u8 directo en la página
   const { collectM3u8 } = require('./resolvers');
   const direct = collectM3u8(html, page.url);
