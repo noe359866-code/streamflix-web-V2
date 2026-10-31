@@ -18,12 +18,12 @@ jobs:
         with:
           node-version: 20
       - name: Sonda
-        run: node .probe/n16.js | tee .probe/n16.txt
+        run: node .probe/live2.js | tee .probe/live2.txt
       - name: Publicar resultado
         run: |
           git config user.name probe-bot
           git config user.email probe@example.invalid
           git add .probe
-          git commit -m "chore(probe): n16 [skip ci]" || true
+          git commit -m "chore(probe): live2 [skip ci]" || true
           git pull --rebase origin arena/3a4f0c3c-streamflix-web-v2 || true
           git push
