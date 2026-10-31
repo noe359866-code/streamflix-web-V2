@@ -1,0 +1,106 @@
+################## PELISFORTE
+fichas: ['https://www2.pelisforte.se/pelicula/amos-del-universo-2026-1782087198', 'https://www2.pelisforte.se/pelicula/backrooms-sin-salida-2026-1781587498', 'https://www2.pelisforte.se/pelicula/boulevard-2026-1785303745']
+  search /?s=animales                   -> 200 (178094 chars) hits=38
+  search /?s=animales&post_type=movies  -> 200 (178252 chars) hits=38
+  search /peliculas/?s=animales         -> 404 (113163 chars) hits=0
+  search /search/animales               -> 200 (178150 chars) hits=38
+  search /?post_type=movies&s=animales  -> 200 (178219 chars) hits=38
+
+  ficha https://www2.pelisforte.se/pelicula/amos-del-universo-2026-1782087198 -> 200 (158636 chars)
+  iframes: ['https://mp4.nu/?h=YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsM1JvTFBETGxNbTRoSnE0M1RUNUhmQTFGcnZuazZBVjMzMGg3TVV3cys4UWdpUm1YKzg0d05xaHF4b2Yvb1hnZVN4UHRpMHRNVi9Kd1FjelFUaUtSWVRVZENHbnVvaFROM01USFczSWlRRUFnPT0', 'https://mp4.nu/?h=OE5LMVVvd0xyZjBTR3lOZmY1Vm9ucjlDV2dwNUpIZTJ2RXhWcklNMXdsZTdWZUVjcUlVUTFwU0NYOXJkRXR5NFlxN0dnUTNndXBkZFNwVGd2L0tpb2FkWTRJejQ3dVhiSFhKYy90WGhWelk9', 'https://mp4.nu/?h=YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsMjdFYnlhMFRVZWdWdFY1ZUpKUE9Vc1E3NG12amxmeFNidldoeFo1Wmo4a2JieFl1aU05WTU2K3dZWkZlWklKdG9ieURCSEtMUXc2Z0xDdzFNNE0xSkM4OXJMaTJVNGd0Qnd2VWNhSUdZT0VRPT0', 'https://mp4.nu/?h=OE5LMVVvd0xyZjBTR3lOZmY1Vm9ucjlDV2dwNUpIZTJ2RXhWcklNMXdsZTN5UXRFeHdIRHFDeU5uZy9FbTBWYy9sZjhodW0xUUJsN3dWRTlhaklwaDkvU0VrZUV6Z3FjNFdNUlp4N2JpbVE9', 'https://mp4.nu/?h=YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsMW1icWRPc0JVSjlHV2VqTEVYSnc4OFdNaDN6U3VHdnZTQ1I4emxTUi9aenUzaDhpVC9QMjYxNUZwOXFVcmtoWjJzTUdzdzc2SWdsdmZHS3dIbG11bUFHRU82R0VuZWFuN0dwcFNiVDBQQjR3PT0', 'https://mp4.nu/?h=OE5LMVVvd0xyZjBTR3lOZmY1Vm9ucjlDV2dwNUpIZTJ2RXhWcklNMXdsY3lyMEhuckZHYXZUa3lqdlpHMm5sR3FzOU1YYkRmbWJja0s0a0JhY1dkeEJpNXA1eVBxMHphZVlYM3RrOFNTTlU9']
+  data-*: ['data-ai-block', 'data-belowelement', 'data-cf-beacon', 'data-cfasync', 'data-code', 'data-commentid', 'data-index', 'data-mdl', 'data-name', 'data-postid', 'data-prefix', 'data-replyto', 'data-respondelement', 'data-src', 'data-tbs', 'data-tgl', 'data-wp-strategy']
+  [player]              </footer>         </article>                                   <section class="section player dfxc jst-sb episode">                 <aside class="video-player aa-cn" id="aa-options">                                                     <div id="options-0" class="video aa-tb hdd on">                                              ||            <section class="section player dfxc jst-sb episode">             
+  [server] ÓN <span>1</span>                                                                      <span class="server">Byse                                                                        -Español Latino                                                                    </span>                                                                 < ||    <span>2</span>                                                           
+  [opci] side>                 <aside class="video-options">                     <div class="title hdd shwc">OPCIONES</div>                                          <div class="d-flex-ch">                                                                                       <div class="d-flex-ch mb-10 btr">                                          || ass="btn on" href="#options-0">                                             
+  [embed]  less than 1MB","error_upload":"Upload error","trailer":"\u003Ciframe src=\"https://www.youtube.com/embed/jGYYIKFgYmU?rel=0\" gesture=\"media\" allow=\"encrypted-media\" allowfullscreen=\"\" width=\"560\" height=\"315\" frameborder=\"0\"\u003E\u003C/iframe\u003E"}; var object_name = {"templateUrl":"https://www2.pelisforte.se/wp-content/th
+  [torofilm] -large) !important;} /*# sourceURL=global-styles-inline-css */ </style>  <link rel='stylesheet' id='TOROFILM_Theme-css' href='https://www2.pelisforte.se/wp-content/themes/torofilm/public/css/torofilm-public.css?ver=1787553595' media='all' /> <link rel='stylesheet' id='child-style-css' href='https://www2.pelisforte.se/wp-content/themes/tor ||   <link rel='stylesheet' id='TOROFILM_Theme-css' href='https://www2.pelisfor
+  scripts: ['https://www2.pelisforte.se/wp-includes/js/jquery/jquery.min.js?ver=3.7.1', 'https://www2.pelisforte.se/wp-includes/js/jquery/jquery-migrate.min.js?ver=3.4.1', 'https://www.googletagmanager.com/gtag/js?id=G-NYKS12X7X4', 'https://tagivi.com/1/95afb34ff0760b927c177d8270bde915', 'https://www2.pelisforte.se/wp-content/plugins/wptelegram-widget/assets/build/dist/public-BuaRxp9K.js', 'https://www2.pelisforte.se/wp-content/plugins/akismet/_inc/akismet-frontend.js?ver=1787282106', 'https://www2.pelisforte.se/wp-content/themes/torofilm/public/js/owl.carousel.min.js?ver=1787553595', 'https://www2.pelisforte.se/wp-includes/js/comment-reply.min.js?ver=7.1.4', 'https://www2.pelisforte.se/wp-content/themes/torofilm/public/js/torofilm-public.js?ver=1787553595', 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092']
+
+################## CINEHDPLUS
+api_v1: {"namespace":"api_v1","routes":{"\/api_v1":{"namespace":"api_v1","methods":["GET"],"endpoints":[{"methods":["GET"],"args":{"namespace":{"default":"api_v1","required":false},"context":{"default":"view","required":false}}}],"_links":{"self":[{"href":"https:\/\/cinehdplus.org\/wp-json\/api_v1"}]}},"\/api_v1\/buscar":{"namespace":"api_v1","methods":["GET"],"endpoints":[{"methods":["GET"],"args":[]}],"
+
+buscar q=animales -> 200
+{"error":"no_parameter_given"}
+
+ficha -> 200 (136113 chars)
+tabs server (5):
+    <button data-url="//api.cinehdplus.org/ir/player.php?h=VTJGc2RHVmtYMStYaE5OWG02RGE3azVGOVNsRGpqRjFXUHJYNnBnU3VyR01zOWtYNk1HcEZzOVFuS2hac2pJTldqRjBwajhQcDF6dU9TSWs5eVBISkVSbTgxYVI0dmpaNEVraWhhbmFjYUE9" data-domain="voe" data-lang="Español España" data-flag="🇪🇸" data-type="server" class="player-tab w-full flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-accent text-left text-xs font
+    <button data-url="//api.cinehdplus.org/ir/player.php?h=VTJGc2RHVmtYMTlCRXRRWEZITHFrREYxdXVNdGRuVTlIOVdNRlVzNGxJVkFFcEdqbVl2eUZ1bXM0THNyWm9hZS9aZ1l5dHpKNEpWZUVzYVVUT3JONHpPYUNUc2dZUGhibUxqZTV6MWEveHc9" data-domain="mixdropp" data-lang="Español España" data-flag="🇪🇸" data-type="server" class="player-tab w-full flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-accent text-left text-xs
+    <button data-url="//api.cinehdplus.org/ir/player.php?h=VTJGc2RHVmtYMTkrbkVxb1QrWVhuRFhYc2JYUlZXOUt2RnBUS0ZpZ05GQmNiVGI4bkJhS050UFlhSi9CVUZZWThEN3FWajJTajZOdzhqWmRFM1hMOU9SUkN4YWlXb0JZS1dqVDROS1lBUm89" data-domain="veev" data-lang="Español España" data-flag="🇪🇸" data-type="server" class="player-tab w-full flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-accent text-left text-xs fon
+    <button data-url="//api.cinehdplus.org/ir/player.php?h=VTJGc2RHVmtYMSsxSk5jMi9VMTJDU1gzZVpGdGc2d08rNEVpaFpMR29qVWFqd0w1S1lsREhLdnBXWjduS1ZUUGs0RlE1dzVhcWRSeGl3REl1ZlpRdmp4M0RrbTArMVdkOFF4U2FTZHBZbitlSGwwQmdlNnVJV2kvNi94ZGZoa08=" data-domain="streamplay" data-lang="Español España" data-flag="🇪🇸" data-type="server" class="player-tab w-full flex items-center justify-between px-3 py-2.5 rounded-lg hov
+hashes: ['VTJGc2RHVmtYMStYaE5OWG02RGE3azVGOVNsRGpq', 'VTJGc2RHVmtYMTlCRXRRWEZITHFrREYxdXVNdGRu', 'VTJGc2RHVmtYMTkrbkVxb1QrWVhuRFhYc2JYUlZX']
+
+player.php -> 200 (6188 chars, text/html; charset=UTF-8)
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>Video Play</title>
+<style>
+			html {
+				padding: 0;
+				margin: 0;
+				height: 100%;
+			}
+			body {
+				background-color:#000;
+				overflow: hidden; 
+				margin: 0; 
+				width: 100%; 
+				height: 100%;
+			}
+			.link {
+				width: 100%; 
+				height: 100%;
+				position: absolute;
+				z-index: 9999999;
+			}
+            .link img{
+                width:128px
+            }
+			.center {
+			  margin: 0;
+			  position: absolute;
+			  top: 50%
+  iframes del player: []
+  urls: ['http://www.w3.org/1999/xhtml', 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd', 'https://image.tmdb.org/t/p/w1280/', 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092']
+
+################## PELISJUANITA
+  /buscar?q=animales       -> 200 (25145 chars)
+     next/script: True
+     api: ['/api/like', '/api/play', '/api/rate', '/api/rest/v1/cast?item_id=123', '/api/rest/v1/collections', '/api/rest/v1/content/{kind}/{slug}', '/api/rest/v1/content?kind=movie\\u0026order=views_total\\u0026limit=12', '/api/rest/v1/episode-seasons?item_id=123', '/api/rest/v1/episodes?item_id=123\\u0026season=1\\u0026limit=30\\u0026page=1', '/api/rest/v1/features']
+     links: ['/assets/site/apple-touch-icon.png', '/assets/site/favicon-32.png?v=9bbc7cb87fa6ca44']
+  /search?q=animales       -> 200 (25145 chars)
+     next/script: True
+     api: ['/api/like', '/api/play', '/api/rate', '/api/rest/v1/cast?item_id=123', '/api/rest/v1/collections', '/api/rest/v1/content/{kind}/{slug}', '/api/rest/v1/content?kind=movie\\u0026order=views_total\\u0026limit=12', '/api/rest/v1/episode-seasons?item_id=123', '/api/rest/v1/episodes?item_id=123\\u0026season=1\\u0026limit=30\\u0026page=1', '/api/rest/v1/features']
+     links: ['/assets/site/apple-touch-icon.png', '/assets/site/favicon-32.png?v=9bbc7cb87fa6ca44']
+  /peliculas               -> 200 (25641 chars)
+     next/script: True
+     api: ['/api/like', '/api/play', '/api/rate', '/api/rest/v1/cast?item_id=123', '/api/rest/v1/collections', '/api/rest/v1/content/{kind}/{slug}', '/api/rest/v1/content?kind=movie\\u0026order=views_total\\u0026limit=12', '/api/rest/v1/episode-seasons?item_id=123', '/api/rest/v1/episodes?item_id=123\\u0026season=1\\u0026limit=30\\u0026page=1', '/api/rest/v1/features']
+     links: ['/assets/site/apple-touch-icon.png', '/assets/site/favicon-32.png?v=9bbc7cb87fa6ca44']
+
+  ficha -> 200 (27215 chars)
+  body: <!doctype html><html lang="es-MX" data-render="react" data-feature="movie" data-page="detail" data-site="17" data-theme="popr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#7c3aed"><title>Pelicula Spider-Man: Un nuevo día (2026) — Online HD</title><meta name="author" content="Pelis Juanita – Películas, Series y Animes Online en HD"><link rel="icon" href="/favicon.ico?v=9bbc7cb87fa6ca44" sizes="any"><link rel="icon" href="/assets/site/favicon-32.png?v=9bbc7cb87fa6ca44" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/site/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="google-site-verification" content="4LlTJF7qGE1PC3P7T_Zp
+  scripts: ['https://www.googletagmanager.com/gtag/js?id=G-8TYFCEHS70', 'https://videoapi.la/theme-assets/themes/popr/61968025cb2839b32ce3/bundle.legacy.js', '/assets/site/site-signals.js', 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092']
+  api: ['/api/like', '/api/play', '/api/rate', '/api/rest/v1/cast?item_id=123', '/api/rest/v1/collections', '/api/rest/v1/content/{kind}/{slug}', '/api/rest/v1/content?kind=movie\\u0026order=views_total\\u0026limit=12', '/api/rest/v1/episode-seasons?item_id=123', '/api/rest/v1/episodes?item_id=123\\u0026season=1\\u0026limit=30\\u0026page=1', '/api/rest/v1/features', '/api/rest/v1/home', '/api/rest/v1/item?id=123', '/api/rest/v1/items?ids=1,2,3', '/api/rest/v1/listing?kind=movie\\u0026order=recent\\u0026page=1', '/api/rest/v1/navigation']
+  next data: False
+
+################## LAMOVIE
+  home 200 (45085 chars)
+  body class: <body class="-t">
+  links: ['https://lamovie.org/wp-content/themes/lamovie/assets/bootstrap.min.css', 'https://lamovie.org/wp-content/themes/lamovie/assets/build/static/assets/index-BpOgYmL3.css?v=1787967824', 'https://lamovie.org/wp-content/uploads/2025/05/cropped-La.movie_-180x180.png', 'https://lamovie.org/wp-content/uploads/2025/05/cropped-La.movie_-192x192.png', 'https://lamovie.org/wp-content/uploads/2025/05/cropped-La.movie_-32x32.png']
+  search /?s=animales                 -> 200 (45143 chars)
+  search /?s=animales&post_type=movies -> 200 (45143 chars)
+  search /peliculas/?s=animales       -> 200 (45143 chars)
+  rest wpf/v1 -> 200 {"namespace":"wpf\/v1","routes":{"\/wpf\/v1":{"namespace":"wpf\/v1","methods":["GET"],"endpoints":[{"methods":["GET"],"args":{"namespace":{"default":"wpf\/v1","required":false},"context":{"default":"view","required":false}}}],"_links":{"self":[{"href":"https:\/\/lamovie.org\/wp-json\/wpf\/v1"}]}},"\
+  rest spc/v1 -> 200 {"namespace":"spc\/v1","routes":{"\/spc\/v1":{"namespace":"spc\/v1","methods":["GET"],"endpoints":[{"methods":["GET"],"args":{"namespace":{"default":"spc\/v1","required":false},"context":{"default":"view","required":false}}}],"_links":{"self":[{"href":"https:\/\/lamovie.org\/wp-json\/spc\/v1"}]}},"\
+  rutas: ['/yoast/v1/bulk_editor/update_search', '/yoast/v1/meta/search', '/wp/v2/search', '/wp/v2/block-directory/search']
+
+################## PELISGO / PELISPEDIA (sin Cloudflare)
+  https://pelisgo.online/api/movies/animales    -> 403 (5792 chars)
+      <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><meta http-equiv="X-UA
+  https://pelisgo.online/movies/animales        -> 403 (5759 chars)
+      <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><meta http-equiv="X-UA
+  https://pelispedia.mov/                       -> 504 (6421 chars) <!DOCTYPE html> <!--[if lt IE 7]> <html class="no-js ie6 oldie" lang="en-US"> <![endif]--> <!--[if I
+  https://pelispedia.mov/pelicula/animales      -> 504 (6421 chars) <!DOCTYPE html> <!--[if lt IE 7]> <html class="no-js ie6 oldie" lang="en-US"> <![endif]--> <!--[if I
+  https://www.pelispedia.mov/                   -> 0 (56 chars) ERR <urlopen error [Errno -2] Name or service not known>
