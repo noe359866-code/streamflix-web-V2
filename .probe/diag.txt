@@ -1,16 +1,25 @@
-== voe variante ==
-  200 len=127412 m3u8=0 atob=0 eval=0
-  collectM3u8: []
-  unpack: []
-  ctx: <!DOCTYPE html> <html lang="es"> <head> <meta charset="utf-8"> <title>Ver Animals 2026 5 1.WwW.CiNeHDPlus.OrG.mkv - VOE | Content Delivery Network (CDN) & Video Cloud</title> <meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="heleket" content="b72124dd" /><meta http-equiv="Pragma" content="no-cache"><met
-  blob grande: no
-  resolveEmbed: null
+== byse playback ==
+  status 200 claves id,code,title,description,duration_seconds,views,downloads,created_at,owner_id,owner_login,poster_url,allowed_countries,banned_countries,banned_ips,embed_domain_allowed,premium_only,download_allowed,tracks,playback,cache_status
+  playback claves: algorithm,iv,payload,key_parts,version,expires_at
+  playback: {"algorithm":"AES-256-GCM","iv":"bW-UCOqy8h_-gFH-","payload":"nlClIC2p8j9pGC7SW8gfogO1V0TIp6YBwk4VNprQ…","key_parts":["gdVEyMzqNzC0fVFShdrVYLKuuuVIl8ec","vpLqKZTOk6acQSzzH5OwAp4IkmeEBwk8","BQzbsiWEipYKtI5Ulrg_P-bOHMgPCD7A","vUT2D3IlcFcfRyVP7qk8MY2yShUO6J7d","YeoLz9IqXDf6SJQoQHEB_doRjLLMFCcl","lAVZ2J0aqGOaEYE3z7r8rbEet2z9SRmk","lbo91mtznuNeyYGhGMxZHv-tATVNOAV0","07myaF0djhXuH6uDLe6Fsg","WHiQrTE0v-BKjpVFUarYx5q5vHhUaMTs","SdMJRHU6gx9LH3rND7ZLRkVGmwOoNiZZ","z7w2ND_adhhjqqm0SBt1FdzhZWTax9wc","2OwdDQ
+  iv bytes 12 payload bytes 557
+  intento key_parts: 704 bytes
+  ✗ Invalid key length
+  frame playback status: 200
 
-== pelisforte vía lector ==
-[[http] www2.pelisforte.se: vía reader (r.jina.ai) tras Host bloqueado temporalmente: www2.pelisforte.se]
-[PelisForte] vía lector: https://www2.pelisforte.se/?s=animales
-  search -> 14 [["Animales Fantasticos 3 2022","movie:pelicula/animales-fantasticos-3-2022-1656559908"],["Animales Fantasticos 2 2018","movie:pelicula/animales-fantasticos-2-2018-1706818522"],["Animales Fantasticos 1 2016","movie:pelicula/animales-fantasticos-1-2016-1634050658"]]
-[PelisForte] vía lector: https://www2.pelisforte.se/pelicula/animales-fantasticos-3-2022-1656559908
-  streams -> 0 {"site":"pf","page":"https://www2.pelisforte.se/pelicula/animales-fantasticos-3-2022-1656559908","hashes":3,"embeds":3,"resolve":{"embeds":[{"url":"https://byseraguci.com/e/tse927kxyjui/AFSDUM-18LA_2.mp4","host":"byseraguci.com","kind":"byse","ms":553,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null},{"url":"https://byseraguci.com/e/d2pbiqymkxg8/AFSDUM-18CA_2.mp4","host":"byseraguci.com","kind":"byse","ms":506,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null},{"url":"https://byseraguci.com/e/fz05ltfpitie/AFSDUM-18SU_2.mp4","host":"byseraguci.com","kind":"byse","ms":510,"ok":false,"status":null
+== cinehdplus: todas las pestañas ==
+  pestañas: 10 voe,mixdropp,veev,streamplay,streamtape,voe,mixdropp,veev,streamplay,streamtape
+  voe: 200 → https://voe.sx/e/oedy1z2jd2ab
+     resolve: null
+  mixdropp: 200 → https://mixdrop.top/e/l76xpnkguelepk
+     resolve: null
+  veev: 200 → https://veev.to/e/q8cvbdzamwfl
+     resolve: null
+  streamplay: 200 → https://streamplay.to/embed-0vb48auuuky5.html
+     resolve: null
+  streamtape: 200 → https://streamtape.to/e/qMxJlJk96dSYzZ
+     resolve: null
+  voe: 200 → https://voe.sx/e/x43xg007i9tv
+     resolve: null
 
 DONE
