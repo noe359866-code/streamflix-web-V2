@@ -93,6 +93,10 @@ jobs:
         id: push
         run: |
           set -uo pipefail
+          # GitHub Actions arranca bash con -e: aquí NO queremos abortar si el
+          # push es rechazado, porque el resultado se decide más abajo con la
+          # verificación HTTP.
+          set +e
           hash=$(printf '%s\n' "$USERNAME_GITHUB" | tr '[:upper:]' '[:lower:]' | sha256sum | cut -c1-12)
           remote="dokku@${BEAMUP_HOST}:${hash}/${PROJECT_NAME}"
           echo "remote=$remote"
@@ -118,7 +122,7 @@ jobs:
           exit 0
 
       - name: Reintento con la acción oficial (solo si falló el SSH)
-        if: steps.push.outputs.ssh_error == 'true'
+        if: always() && steps.push.outputs.ssh_error == 'true'
         continue-on-error: true
         uses: Stremio/beamup-deploy-action@v1.0.1
         with:
@@ -129,6 +133,7 @@ jobs:
 
       - name: Verificar que el addon publicado es la versión nueva
         id: verify
+        if: always()
         env:
           APP_URL: ${{ steps.meta.outputs.app_url }}
           WANT_VERSION: ${{ steps.meta.outputs.version }}
