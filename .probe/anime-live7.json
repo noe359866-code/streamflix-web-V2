@@ -1,0 +1,81 @@
+[
+ {
+  "name": "robots",
+  "status": 200,
+  "len": 24,
+  "first": "User-agent: * Disallow: ",
+  "urls": 0,
+  "animeUrls": [],
+  "hasNaruto": false,
+  "naruto": ""
+ },
+ {
+  "name": "sitemap.xml",
+  "status": 200,
+  "len": 5544,
+  "first": "<sitemapindex xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/siteindex.xsd\" xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><sitemap> <loc>https://latanime.org/sitemap-misc.xml</loc",
+  "urls": 43,
+  "animeUrls": [],
+  "hasNaruto": false,
+  "naruto": ""
+ },
+ {
+  "name": "sitemap_index",
+  "status": 404,
+  "error": "HTTP 404 en https://latanime.org/sitemap_index.xml"
+ },
+ {
+  "name": "sitemap-animes",
+  "status": 200,
+  "len": 285,
+  "first": "<?xml version=\"1.0\" encoding=\"UTF-8\"?> <urlset xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd\" xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"></urlset>",
+  "urls": 0,
+  "animeUrls": [],
+  "hasNaruto": false,
+  "naruto": ""
+ },
+ {
+  "name": "letra n p6",
+  "status": 200,
+  "len": 24077,
+  "first": "<!DOCTYPE html> <html lang=\"es\"> <head> <meta charset=\"UTF-8\"> <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>Todos los animes — Latanime</title> <meta name=\"csrf-token\" content=\"Oo1igplCffeaX4Mmvcz8QQ76BX390i20cL2ygV",
+  "urls": 0,
+  "animeUrls": [],
+  "hasNaruto": false,
+  "naruto": ""
+ },
+ {
+  "name": "letra n p12",
+  "status": 200,
+  "len": 24078,
+  "first": "<!DOCTYPE html> <html lang=\"es\"> <head> <meta charset=\"UTF-8\"> <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>Todos los animes — Latanime</title> <meta name=\"csrf-token\" content=\"Oo1igplCffeaX4Mmvcz8QQ76BX390i20cL2ygV",
+  "urls": 0,
+  "animeUrls": [],
+  "hasNaruto": false,
+  "naruto": ""
+ },
+ {
+  "name": "animes todos",
+  "status": 200,
+  "len": 65579,
+  "first": "<!DOCTYPE html> <html lang=\"es\"> <head> <meta charset=\"UTF-8\"> <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>Todos los animes — Latanime</title> <meta name=\"csrf-token\" content=\"Oo1igplCffeaX4Mmvcz8QQ76BX390i20cL2ygV",
+  "urls": 0,
+  "animeUrls": [
+   "latanime.org/anime/hotaru-no-yomeiri-castellano",
+   "latanime.org/anime/hotaru-no-yomeiri",
+   "latanime.org/anime/hyouken-no-majutsushi-ga-sekai-wo-suberu-temporada-2",
+   "latanime.org/anime/magic-knight-rayearth-2026",
+   "latanime.org/anime/la-detective-esta-muerta-tantei-wa-mou-shindeiru-temporada-2",
+   "latanime.org/anime/psyren",
+   "latanime.org/anime/ao-ashi-temporada-2",
+   "latanime.org/anime/uncles-obsession-with-cute-things"
+  ],
+  "hasNaruto": false,
+  "naruto": ""
+ },
+ {
+  "name": "buscar alt",
+  "status": 403,
+  "error": "HTTP 403 en https://latanime.org/buscar?q=naruto&p=1"
+ }
+]
