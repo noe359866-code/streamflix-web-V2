@@ -8,7 +8,8 @@
  * pasa el ID de IMDb (`tt1234567` o `tt1234567:1:3`); entonces:
  *
  *   IMDb -> título (ES/EN) -> búsqueda en DoramasYT / DoramasFlix /
- *   DoramasFlix / Doramasia / TuDorama -> episodio equivalente -> HLS (.m3u8)
+ *   Doramasia / TuDorama / DeTodoPelículas -> episodio equivalente -> HLS
+ *   (.m3u8)
  *
  * Cualquier MP4/MKV se descarta.
  */
@@ -29,13 +30,13 @@ const manifest = {
   version: PKG.version,
   name: ADDON_NAME,
   description:
-    'Solo streams HLS para series. Abre cualquier serie en Stremio y busca su título ' +
-    'en DoramasYT, DoramasFlix, Doramasia, TuDorama y DoramasFlix.beer ' +
-    '(K-dramas y dramas asiáticos con ' +
-    'subtítulos en español). Sin catálogo: únicamente enlaces .m3u8.',
+    'Solo streams HLS. Abre cualquier película o serie en Stremio y busca su título ' +
+    'en DoramasYT, DoramasFlix (.co/.in), Doramasia, TuDorama, DoramasFlix.beer y ' +
+    'DeTodoPelículas (series y películas en español latino). ' +
+    'Sin catálogo: únicamente enlaces .m3u8.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],
-  types: ['series'],
+  types: ['movie', 'series'], // DeTodoPelículas aporta películas; el resto, series
   idPrefixes: ['tt'],
   catalogs: [], // addon de solo streams: no aporta catálogo
   behaviorHints: { configurable: false },

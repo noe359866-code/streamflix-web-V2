@@ -10,6 +10,7 @@
  *   dyt              DoramasYT
  *   dfx-dfx/dfi/dsa  DoramasFlix (.co), DoramasFlix.in, Doramasia
  *   wp-tdr/wp-dex/wp-dfb  TuDorama, DoramaExpress, DoramasFlix.beer
+ *   dtp              DeTodoPelículas (Dooplay: series Y películas)
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -17,6 +18,7 @@
 const dyt = require('./doramasyt');
 const dfx = require('./doramasflix');
 const wp = require('./wordpress');
+const dtp = require('./detodopeliculas');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
@@ -150,11 +152,92 @@ function makeSeriesAdapter(def) {
   };
 }
 
+/**
+ * DeTodoPelículas (WordPress + Dooplay).
+ *
+ * Es la única fuente que sirve también películas, así que su adaptador no usa
+ * makeSeriesAdapter: elige entre ficha de película y ficha de serie según el
+ * `kind` que devolvió el buscador.
+ */
+const DTP = {
+  key: 'dtp',
+  label: dtp.SOURCE,
+  supportsMovies: true,
+  async search(query) {
+    const hits = await dtp.searchShows(query);
+    return (hits || []).map((h) => ({
+      title: h.title,
+      year: h.year,
+      ref: h.ref || dtp.makeRef(h.kind, h.slug),
+      poster: h.poster,
+      kind: h.kind,
+    }));
+  },
+  async resolve(candidates, want, ctx = {}) {
+    const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+    for (const cand of candidates) {
+      const kind = cand.kind === 'movie' ? 'movie' : (cand.kind === 'series' ? 'series' : null);
+      const ref = cand.ref || (kind ? dtp.makeRef(kind, cand.title) : '');
+      const step = { ref, title: cand.title, kind: kind || '?' };
+      if (!ref) {
+        step.error = 'sin slug';
+        diag.push(step);
+        continue;
+      }
+      if (want.movie && kind === 'series') {
+        step.skipped = 'la ficha es una serie, no una película';
+        diag.push(step);
+        continue;
+      }
+      if (!want.movie && kind === 'movie') {
+        step.skipped = 'la ficha es una película, no una serie';
+        diag.push(step);
+        continue;
+      }
+      try {
+        let ep;
+        if (want.movie) {
+          // episode: null para que Stremio no etiquete "E0" en una película.
+          ep = { season: 1, episode: null, exact: true };
+        } else {
+          // eslint-disable-next-line no-await-in-loop
+          const meta = await dtp.getMeta(ref);
+          step.meta = { ok: true, episodes: (meta.videos || []).length };
+          ep = mapEpisode(meta, want, ctx);
+          if (!ep) {
+            step.episode = { found: false, want: `T${want.season}E${want.episode}` };
+            diag.push(step);
+            continue;
+          }
+          step.episode = { season: ep.season, episode: ep.episode, exact: ep.exact !== false };
+        }
+        // eslint-disable-next-line no-await-in-loop
+        const list = await dtp.getStreams(ref, {
+          movie: !!want.movie,
+          season: ep.season,
+          episode: want.movie ? 0 : ep.episode,
+        }, { probe: !!ctx.deepDiag });
+        step.detail = list && list.diag ? list.diag : null;
+        const out = decorate(list, cand, ep, DTP.label);
+        step.hls = out.length;
+        diag.push(step);
+        if (out.length) return out;
+      } catch (e) {
+        step.error = e.message;
+        if (e.challenge) step.challenge = true;
+        diag.push(step);
+        log('pipeline', `dtp ${ref}:`, e.message);
+      }
+    }
+    return [];
+  },
+};
+
 const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
 const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
 
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
-const ALL_SOURCES = [DYT, ...DFX_SOURCES, ...WP_SOURCES];
+const ALL_SOURCES = [DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
@@ -425,6 +508,7 @@ module.exports = {
   ALL_SOURCES,
   makeSeriesAdapter,
   DYT,
+  DTP,
   decorate,
   resultCache,
   SEARCH_TIMEOUT,

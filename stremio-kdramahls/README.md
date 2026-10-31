@@ -131,10 +131,13 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `wp-tdr` | TuDorama | `/?s=` | `/serie/<slug>/` | `/ver/<slug>-s<S>x<E>/` |
 | `wp-dex` | DoramaExpress | `/?s=` | `/serie/<slug>/` | `/episodio/<slug>-<S>x<E>/` |
 | `wp-dfb` | DoramasFlix.beer | `/?s=` | `/series/<slug>/` | `/episodios/<slug>-<S>x<EE>/` |
+| `dtp` | DeTodoPelículas | `/?s=` | `/pelicula/<slug>/` · `/serie/<slug>/` | `/episodio/<slug>/` (SxE en la ficha) |
 
 Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
-API GraphQL); las tres últimas usan el adaptador WordPress genérico
-(`lib/wordpress.js`). El `label` que aparece en cada stream es el de la web de
+API GraphQL); las tres siguientes usan el adaptador WordPress genérico
+(`lib/wordpress.js`) y **DeTodoPelículas** tiene módulo propio
+(`lib/detodopeliculas.js`) porque es la única que sirve **películas además de
+series**. El `label` que aparece en cada stream es el de la web de
 la que sale, así que en Stremio se distingue el origen.
 
 ### Estado y notas
@@ -171,6 +174,22 @@ la que sale, así que en Stremio se distingue el origen.
   más centrado en estrenos 2026 (`tigers-sniff-the-rose-2026`); el slug del
   episodio no lleva el año. Búsqueda `/?s=` operativa, pero su índice no
   devuelve los títulos clásicos.
+- **DeTodoPelículas** ⚠️ WordPress + tema **Dooplay** con una app propia
+  (`wp-json/dtp/app/v1`, firmada con HMAC; el addon no la usa). Rutas:
+  búsqueda `/?s=`, ficha `/pelicula/<slug>/` o `/serie/<slug>/` (temporadas con
+  `?ep_season=N`) y episodios `/episodio/<slug>/`, **cuyo slug no lleva SxE**:
+  se saca del “numerando” (`1×3`) del listado de la ficha. Los reproductores
+  vienen del tema (`li.dooplay_player_option` con `data-post`/`data-nume`/
+  `data-type`) y el embed se pide a
+  `GET /wp-json/dooplayer/v2/<post>/<type>/<nume>` (con caída a
+  `POST /wp-admin/admin-ajax.php` + `doo_player_ajax`), así que **no hace falta
+  firma**. ⚠️ El sitio está detrás de **Cloudflare con *managed challenge***:
+  comprobado desde GitHub Actions, **todas** las rutas (incluido `/wp-json/`)
+  devuelven `403 Just a moment…` a IPs de datacenter. Desde IP residencial (o
+  con un reader/proxy que resuelva el reto) funciona; desde el hosting el
+  addon devuelve 0 streams y `/debug` lo explica (`challenge: true`) en vez de
+  decir “sin coincidencias”. Un cortacircuitos de 10 min (`DTP_BREAKER_MS`)
+  evita que cada consulta gaste el presupuesto en timeouts ya conocidos.
 - **DoramasYT**: ver abajo.
 - Los `.m3u8` de ok.ru llevan `srcIp=<ip del servidor>`: si la reproducción
   falla en tu red, es por eso (no es un fallo del addon).
@@ -215,8 +234,9 @@ La vía real es el proxy o self-hosting en una IP doméstica.
 que sí responden desde el hosting:
 
 ```bash
-ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb   # por defecto: todas
-ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb      # sin DoramasYT
+ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp   # por defecto: todas
+ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp      # sin DoramasYT
+ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres fuentes
 ```
 
 ## Variables de entorno
@@ -224,9 +244,13 @@ ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb      # sin DoramasYT
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb` |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp` |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
+| `DTP_BASE` | `https://detodopeliculas.nu` | dominio de DeTodoPelículas (por si cambia) |
+| `DTP_COOKIE` | vacío | cookie `cf_clearance` (residencial) para pasar el reto de Cloudflare |
+| `DTP_UA` | vacío | User-Agent que acompaña a esa cookie (debe ser el mismo del navegador) |
+| `DTP_BREAKER_MS` | `600000` | cuánto se deja de intentar DeTodoPelículas tras un bloqueo |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
 | `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasarla al proxy |
 | `WP_READER_FALLBACK` | `1` | si un sitio WP rechaza la IP del hosting, reintentar por un lector público |

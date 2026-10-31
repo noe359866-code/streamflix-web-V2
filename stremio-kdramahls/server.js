@@ -115,13 +115,14 @@ function landingPage(req) {
   <div class="card">
     <div class="tag">Solo streams HLS · sin catálogo</div>
     <h1>${manifest.name}</h1>
-    <p>Series asiáticas (K-dramas) con subtítulos en español desde
+    <p>Series asiáticas (K-dramas) y, desde DeTodoPelículas, también
+       <strong>películas y series en español</strong>, desde
        <strong>DoramasYT</strong>, <strong>DoramasFlix</strong> (co / .in),
-       <strong>Doramasia</strong>, <strong>TuDorama</strong> y
-       <strong>DoramasFlix.beer</strong>.</p>
+       <strong>Doramasia</strong>, <strong>TuDorama</strong>,
+       <strong>DoramasFlix.beer</strong> y <strong>DeTodoPelículas</strong>.</p>
     <p>Este addon <strong>no añade catálogos</strong>: no verás listas ni fichas nuevas.
-       Abre cualquier serie en Stremio y el addon buscará su título de IMDb en
-       esas webs y devolverá los enlaces <code>.m3u8</code> disponibles.</p>
+       Abre cualquier película o serie en Stremio y el addon buscará su título de
+       IMDb en esas webs y devolverá los enlaces <code>.m3u8</code> disponibles.</p>
 
     <a class="btn" href="${installUrl}">Instalar en Stremio</a>
     <a class="btn" style="background:#1f6feb" href="${manifestUrl}">Ver manifest.json</a>
@@ -129,7 +130,7 @@ function landingPage(req) {
     <ol>
       <li>Copia la URL del manifiesto.</li>
       <li>En Stremio: <strong>Addons → Pegar URL del addon</strong>.</li>
-      <li>Abre una serie y elige un stream de <strong>${manifest.name}</strong>.</li>
+      <li>Abre una película o serie y elige un stream de <strong>${manifest.name}</strong>.</li>
     </ol>
 
     <a class="url mono" href="${manifestUrl}">${manifestUrl}</a>
