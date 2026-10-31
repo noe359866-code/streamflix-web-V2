@@ -6,8 +6,11 @@
  *   lc  LACartoons   https://www.lacartoons.com   Rails. Buscador `/?Titulo=`,
  *                                                 ficha `/serie/<id>`, capítulos
  *                                                 `/serie/capitulo/<n>?t=<temporada>`
- *                                                 con el player en un `<iframe>`
- *                                                 (ok.ru).
+ *                                                 con el player en un `<iframe>`:
+ *                                                 los capítulos antiguos usan
+ *                                                 ok.ru y los nuevos el player
+ *                                                 CubeEmbed (`rpmvid.com`), que
+ *                                                 cifra su API con AES-128-CBC.
  *   dm  Danimados    https://danimados.cc         WordPress + tema Dooplay.
  *                                                 Buscador `/?s=`, ficha
  *                                                 `/series/<slug>/`, episodios
@@ -19,6 +22,7 @@
  * terminan en ok.ru, que el resolvedor común convierte a `.m3u8`.
  */
 
+const crypto = require('crypto');
 const { getPage, getPageFallback, postForm } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList, collectM3u8 } = require('./resolvers');
@@ -300,6 +304,186 @@ function lcParseEmbeds(html, base) {
   return out.slice(0, 8);
 }
 
+// ---------------------------------------------------------------------------
+// CubeEmbed (player nuevo de LACartoons)
+// ---------------------------------------------------------------------------
+
+/**
+ * Los capítulos recientes de LACartoons ya no incrustan ok.ru sino
+ * `https://cubeembed.rpmvid.com/#<code>`. Su API responde hexadecimal cifrado
+ * con AES-128-CBC (PKCS#7) y una clave fija:
+
+ *   GET  /api/v1/video?id=<code>[&subs=1]   -> {"hlsVideoTiktok": "/hls/…/master.m3u8", …}
+ *   GET  /hls/…/master.m3u8                 -> playlist maestro (variantes + audios)
+ *
+ * El descifrado se hace con `crypto` nativo (sin dependencias).
+ */
+
+const CB_BASE = env('CUBEEMBED_BASE', 'https://cubeembed.rpmvid.com');
+const CB_KEY = Buffer.from(String(process.env.CUBEEMBED_KEY || 'kiemtienmua911ca'), 'utf8');
+const CB_IV = Buffer.from(String(process.env.CUBEEMBED_IV || '1234567890oiuytr'), 'utf8');
+const cbCache = new Cache(15 * 60 * 1000, 300);
+
+/** `#code` / `?id=` de un embed de CubeEmbed ('' si no lo es). */
+function cbCode(url) {
+  const s = String(url || '');
+  if (!/rpmvid\.com|cubeembed/i.test(s)) return '';
+  const m = /#([A-Za-z0-9_-]{3,40})/.exec(s)
+    || /[?&](?:id|v|code|e)=([A-Za-z0-9_-]{3,40})/.exec(s)
+    || /\/(?:e|embed|v)\/([A-Za-z0-9_-]{3,40})/.exec(s);
+  return m ? m[1] : '';
+}
+
+function cbHeaders() {
+  const headers = {};
+  const ua = String(process.env.CARTOONS_UA || '').trim();
+  if (ua) headers['User-Agent'] = ua;
+  return headers;
+}
+
+/** Hex cifrado -> JSON. Lanza si la respuesta no es del player. */
+function cbDecrypt(hex) {
+  const s = String(hex || '').replace(/\s+/g, '');
+  if (!s || s.length % 32 !== 0 || !/^[0-9a-f]+$/i.test(s)) {
+    throw new Error('CubeEmbed: la respuesta no parece cifrada');
+  }
+  const data = Buffer.from(s, 'hex');
+  try {
+    const d = crypto.createDecipheriv('aes-128-cbc', CB_KEY, CB_IV);
+    return Buffer.concat([d.update(data), d.final()]).toString('utf8');
+  } catch (e) {
+    // PKCS#7 inválido (p. ej. el sitio cambia el relleno): se recorta a mano
+    const d = crypto.createDecipheriv('aes-128-cbc', CB_KEY, CB_IV);
+    d.setAutoPadding(false);
+    const raw = Buffer.concat([d.update(data), d.final()]);
+    const pad = raw.length ? raw[raw.length - 1] : 0;
+    return raw.slice(0, raw.length - (pad > 0 && pad <= 16 ? pad : 0)).toString('utf8');
+  }
+}
+
+/** JSON de `/api/v1/video` -> rutas `.m3u8` y subtítulos. */
+function cbParseVideo(hex) {
+  const data = JSON.parse(cbDecrypt(hex)) || {};
+  const paths = [];
+  for (const [key, value] of Object.entries(data)) {
+    if (typeof value !== 'string') continue;
+    const path = value.replace(/\\\//g, '/');
+    if (!/\.m3u8(?:[?#]|$)/i.test(path)) continue;
+    if (!paths.some((p) => p.path === path)) paths.push({ key, path });
+  }
+  const subtitles = [];
+  const subs = data.subtitle && typeof data.subtitle === 'object' ? data.subtitle : {};
+  for (const [lang, raw] of Object.entries(subs)) {
+    if (typeof raw !== 'string') continue;
+    const url = absoluteUrl(raw.split('#')[0].replace(/\\\//g, '/'), `${CB_BASE}/`);
+    if (url) subtitles.push({ lang, url });
+  }
+  return { data, title: data.title || '', paths, subtitles };
+}
+
+/** Playlist maestro -> variantes con su calidad. */
+function cbParseMaster(html, masterUrl) {
+  const lines = String(html || '').split(/\r?\n/);
+  const variants = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!/^#EXT-X-STREAM-INF:/i.test(line)) continue;
+    const uri = (lines[i + 1] || '').trim();
+    if (!uri || uri.startsWith('#')) continue;
+    const res = /RESOLUTION=(\d+)x(\d+)/i.exec(line);
+    const bw = /(?:AVERAGE-)?BANDWIDTH=(\d+)/i.exec(line);
+    const height = res ? Number(res[2]) : 0;
+    const quality = height >= 2000 ? '4K'
+      : height >= 1000 ? '1080p'
+        : height >= 700 ? '720p'
+          : height >= 400 ? '480p'
+            : height ? '360p' : 'Auto';
+    variants.push({
+      url: absoluteUrl(uri, masterUrl),
+      quality,
+      height,
+      bandwidth: bw ? Number(bw[1]) : 0,
+    });
+  }
+  const best = new Map();
+  for (const v of variants) {
+    if (!v.url) continue;
+    const prev = best.get(v.quality);
+    if (!prev || v.bandwidth > prev.bandwidth) best.set(v.quality, v);
+  }
+  return [...best.values()].sort((a, b) => b.height - a.height).slice(0, 4);
+}
+
+/** GET de texto saltando el cortocircuito de `.m3u8` de `getPage`. */
+async function rawText(url, opts = {}) {
+  const { referer = `${CB_BASE}/`, timeoutMs = 15000 } = opts;
+  const headers = { Accept: '*/*', ...cbHeaders() };
+  if (referer) headers.Referer = referer;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, timeoutMs);
+  try {
+    const res = await fetch(url, { headers, signal: ctrl.signal, redirect: 'follow' });
+    const body = await res.text();
+    if (!res.ok) {
+      const err = new Error(`CubeEmbed ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return body;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Embed de CubeEmbed -> streams `.m3u8` verificados. */
+async function cbStreams(site, code, pageUrl, want, diag, opts = {}) {
+  const season = Math.max(1, Number(want.season) || 1);
+  const episode = Math.max(1, Number(want.episode) || 1);
+  const out = [];
+  const api = `${CB_BASE}/api/v1/video?id=${encodeURIComponent(code)}&subs=1`;
+  let info;
+  try {
+    info = await cbCache.getOrSet(`cb:video:${code}`, async () => {
+      const page = await getPage(api, {
+        referer: pageUrl || `${CB_BASE}/`,
+        timeoutMs: 15000,
+        headers: cbHeaders(),
+      });
+      return cbParseVideo(page.body);
+    });
+  } catch (e) {
+    diag.cube = { code, error: e.message };
+    log(site.label, `CubeEmbed ${code}:`, e.message);
+    return out;
+  }
+  diag.cube = { code, title: info.title || '', hls: info.paths.length };
+  for (const p of info.paths.slice(0, 2)) {
+    const master = absoluteUrl(p.path, `${CB_BASE}/`);
+    if (!master || !isHlsUrl(master)) continue;
+    let variants = [];
+    try {
+      variants = cbParseMaster(await rawText(master, { referer: `${CB_BASE}/` }), master);
+    } catch (e) {
+      log(site.label, `CubeEmbed maestro ${code}:`, e.message);
+    }
+    if (!variants.length) variants = [{ url: master, quality: 'Auto' }];
+    for (const v of variants) {
+      if (!v.url || !isHlsUrl(v.url)) continue;
+      out.push({
+        url: v.url,
+        quality: v.quality || qualityFromUrl(v.url),
+        server: 'CubeEmbed',
+        audio: 'Latino',
+        subtitles: info.subtitles,
+        headers: { 'User-Agent': DESKTOP_UA, Referer: `${CB_BASE}/` },
+        season,
+        episode,
+      });
+    }
+  }
+  return out;
+}
+
 async function lcSearch(site, query) {
   const b = site.base();
   const page = await read(site, `${b}${site.searchPath(query)}`, 'search', { referer: `${b}/`, timeoutMs: 15000 });
@@ -364,7 +548,25 @@ async function lcStreams(site, ref, want, opts = {}) {
   const page = await read(site, url, 'content', { referer: `${b}${site.seriesPath(ref)}`, timeoutMs: 15000 });
   const embeds = lcParseEmbeds(page.body, page.url);
   diag.embeds = embeds.length;
-  return finishStreams(site, embeds, page.body, page.url, want, diag, opts, 'Latino');
+
+  const cube = embeds.filter((e) => cbCode(e.url));
+  const rest = embeds.filter((e) => !cbCode(e.url));
+
+  const streams = cube.length
+    ? await cbStreams(site, cbCode(cube[0].url), page.url, want, diag, opts)
+    : [];
+  const legacy = await finishStreams(site, rest, page.body, page.url, want, diag, opts, 'Latino');
+  const seen = new Set(streams.map((s) => s.url));
+  for (const s of legacy) {
+    if (!seen.has(s.url)) {
+      seen.add(s.url);
+      streams.push(s);
+    }
+  }
+  diag.hls = streams.length;
+  if (streams.length) diag.reason = null;
+  else if (!diag.reason) diag.reason = 'el capítulo no expone un .m3u8';
+  return tagDiag(streams, diag);
 }
 
 // ---------------------------------------------------------------------------
@@ -649,6 +851,11 @@ module.exports = {
   lcParseDetail,
   lcEpisodePath,
   lcParseEmbeds,
+  cbCode,
+  cbDecrypt,
+  cbParseVideo,
+  cbParseMaster,
+  cbStreams,
   dmParseSearch,
   dmParseEpisodes,
   dmParseDetail,

@@ -21,9 +21,10 @@ async function direct(siteKey, query, prefer, season, episode) {
     const meta = await src.getMeta(pick.slug);
     row.meta = { name: meta.name, episodes: meta.videos.length, first: meta.videos.slice(0, 2).map((v) => `${v.season}x${v.episode}`) };
     const list = await src.getStreams(pick.slug, season, episode, {});
-    row.streams = list.map((s) => ({ url: s.url.slice(0, 100), quality: s.quality, server: s.server, audio: s.audio }));
+    row.streams = list.map((s) => ({ url: s.url.slice(0, 110), quality: s.quality, server: s.server, audio: s.audio, subs: (s.subtitles || []).length }));
     row.diag = list.diag && {
       page: list.diag.page, embeds: list.diag.embeds, options: list.diag.options, hls: list.diag.hls, reason: list.diag.reason,
+      cube: list.diag.cube,
       resolved: ((list.diag.resolve && list.diag.resolve.embeds) || []).map((e) => `${e.host}:${e.ok ? 'ok' : e.reason}`),
     };
   } catch (e) {
@@ -55,12 +56,13 @@ async function via(id) {
   await direct('lc', 'dragon ball z', /dragon ball z/i, 1, 1);
   await direct('lc', 'dragon ball z', /dragon ball z/i, 1, 5);
   await direct('lc', 'coraje', null, 1, 1);
+  await direct('lc', 'coraje', null, 1, 3);
   await direct('dm', 'iron man', /anime/i, 1, 1);
   await direct('dm', 'scooby', null, 1, 1);
 
   await via('tt0214341:1:1'); // Dragon Ball Z
-  await via('tt0220880:1:1'); // Courage the Cowardly Dog
-  await via('tt1671493:1:1'); // Iron Man (Anime)
+  await via('tt0214341:1:2'); // Dragon Ball Z, otro episodio
+  await via('tt0063950:1:1'); // Scooby-Doo, Where Are You!
 
   fs.writeFileSync(process.argv[2] || '/tmp/e2e.json', JSON.stringify(out, null, 1));
 })().catch((e) => {

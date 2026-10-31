@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+const crypto = require('node:crypto');
+
 const ct = require('../lib/cartoons');
 const pipeline = require('../lib/pipeline');
 
@@ -290,4 +292,61 @@ test('cartoons: el cortacircuitos se puede consultar y reiniciar', () => {
   ct.resetBreakers();
   assert.equal(ct.breakerOpen(ct.siteOf('dm'), 'search'), false);
   ct.resetBreakers();
+});
+
+// ---------------------------------------------------------------------------
+// CubeEmbed (player nuevo de LACartoons)
+// ---------------------------------------------------------------------------
+
+// Clave y IV que usa el player; el fixture se cifra igual que el sitio.
+const CB_KEY = Buffer.from('kiemtienmua911ca');
+const CB_IV = Buffer.from('1234567890oiuytr');
+const cbEncrypt = (obj) => {
+  const d = crypto.createCipheriv('aes-128-cbc', CB_KEY, CB_IV);
+  return Buffer.concat([d.update(Buffer.from(JSON.stringify(obj))), d.final()]).toString('hex');
+};
+
+const CB_PAYLOAD = {
+  version: '1788104262',
+  title: '001-Aparece un Mini Goku - [Team Drive VIP RETRO].mkv',
+  hlsVideoTiktok: '/hls/0vk7unmkIoe2Luc35tptng/cvo/cvam3f5i/x6nczh/tt/master.m3u8',
+  subtitle: { es: '/LnpeS7QsujsgjVLEB8_WAg/9dz/sku8pbea/x6nczh/es.vtt#es' },
+  delivery: { capacityToken: 'x', status: 'degraded' },
+};
+
+test('cartoons/cb: reconoce el código del embed y descarta otros players', () => {
+  assert.equal(ct.cbCode('https://cubeembed.rpmvid.com/#dkwyp'), 'dkwyp');
+  assert.equal(ct.cbCode('https://cubeembed.rpmvid.com/?id=fm8vz'), 'fm8vz');
+  assert.equal(ct.cbCode('https://ok.ru/videoembed/1392690399817'), '');
+  assert.equal(ct.cbCode(''), '');
+});
+
+test('cartoons/cb: descifra el JSON del player (AES-128-CBC)', () => {
+  const p = ct.cbParseVideo(cbEncrypt(CB_PAYLOAD));
+  assert.equal(p.title, CB_PAYLOAD.title);
+  assert.deepEqual(p.paths, [{ key: 'hlsVideoTiktok', path: CB_PAYLOAD.hlsVideoTiktok }]);
+  assert.deepEqual(p.subtitles, [
+    { lang: 'es', url: 'https://cubeembed.rpmvid.com/LnpeS7QsujsgjVLEB8_WAg/9dz/sku8pbea/x6nczh/es.vtt' },
+  ]);
+});
+
+test('cartoons/cb: rechaza respuestas que no vienen cifradas', () => {
+  assert.throws(() => ct.cbDecrypt('{"error": "nope"}'), /no parece cifrada/);
+  assert.throws(() => ct.cbDecrypt(''), /no parece cifrada/);
+});
+
+test('cartoons/cb: del maestro saca una variante por calidad, la de más bitrate', () => {
+  const master = [
+    '#EXTM3U',
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="Español",URI="index-f1-a1.m3u8?v="',
+    '#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360',
+    'index-f1-v1.m3u8?v=',
+    '#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=640x360',
+    'index-f1-v1b.m3u8?v=',
+    '#EXT-X-STREAM-INF:BANDWIDTH=4800000,RESOLUTION=1920x1080',
+    'index-f1-v2.m3u8?v=',
+  ].join('\n');
+  const v = ct.cbParseMaster(master, 'https://cubeembed.rpmvid.com/hls/abc/tt/master.m3u8');
+  assert.deepEqual(v.map((x) => x.quality), ['1080p', '360p']);
+  assert.equal(v[1].url, 'https://cubeembed.rpmvid.com/hls/abc/tt/index-f1-v1b.m3u8?v=');
 });
