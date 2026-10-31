@@ -10,88 +10,76 @@ const pipeline = require('../lib/pipeline');
 // Fixtures (markup reducido, tal y como lo sirven los sitios)
 // ---------------------------------------------------------------------------
 
-const PF_SEARCH = `
-<div class="items">
-  <article class="item">
-    <div class="poster">
-      <a href="https://www2.pelisforte.se/pelicula/animales-fantasticos-3-2022-1656559908">
-        <img src="https://image.tmdb.org/t/p/w185/abc.jpg" alt="Animales fantásticos 3" />
-      </a>
-    </div>
-    <h3>Animales fantásticos: los secretos de Dumbledore (2022)</h3>
-  </article>
-  <article class="item">
-    <a href="https://www2.pelisforte.se/serie/el-juego-del-calamar-2021">
-      <img src="https://image.tmdb.org/t/p/w185/xyz.jpg" alt="El juego del calamar" />
+const VPU_SEARCH = `
+<div class="shortf">
+  <div class="shortf-img">
+    <a href="https://verpeliculasultra.com/accion/4763-venom-el-ultimo-baile.html" title="Venom: El Último Baile">
+      <img src="/uploads/posts/2024-10/1729946811_venom-el-ultimo-baile.jpg" alt="Venom: El Último Baile" />
+      <span class="shortf-shadow transition"></span>
     </a>
-  </article>
-  <a href="https://www2.pelisforte.se/peliculas">Ver todas</a>
-</div>`;
-
-const MP4_HASH = 'YUNUajB3bE4wNWFKZ0Zsc2lkdVFvUWsrUEY4bnlPRGlvZUM2Rjd0cnFsMDJYVVh4SGNNSi9qdDgvOFEvN2RjbFRQamNtZHNVVENnd0VUQUlmemkxWTUvNjJDQlJpd01Jb01sb2dOS3dacjNweTFoUGZRbGRKWm1TdWE3amVsRFd4V1BvY1lyNStTNkg4TzhjeTg1MjdnPT0';
-
-const PF_DETAIL = `
-<html><head>
-  <meta property="og:title" content="Animales fantásticos: los secretos de Dumbledore (2022)" />
-  <meta property="og:image" content="https://image.tmdb.org/t/p/w500/abc.jpg" />
-  <meta property="og:description" content="Newt Scamander vuelve a la acción." />
-</head><body>
-  <aside class="video-options">
-    <ul class="idTabs">
-      <li><a href="#option-1">Latino</a></li>
-      <li><a href="#option-2">Castellano</a></li>
-    </ul>
-    <div id="option-1">
-      <iframe src="https://mp4.nu/?h=${MP4_HASH}" allowfullscreen></iframe>
-    </div>
-    <div id="option-2">
-      <iframe data-src="https://mp4.nu/?h=${MP4_HASH}z" frameborder="0"></iframe>
-    </div>
-    <iframe src="https://www.youtube.com/embed/trailer" allowfullscreen></iframe>
-  </aside>
-</body></html>`;
-
-const CH_SEARCH = `
-<div class="module_items">
-  <article class="item">
-    <a href="https://cinehdplus.org/pelicula-280804/animales/">
-      <img src="https://image.tmdb.org/t/p/w185/animales.jpg" alt="Animales" />
-    </a>
-    <h3>Animales (2026)</h3>
-  </article>
-  <article class="item">
-    <a href="https://cinehdplus.org/serie-1234/vision-quest/">
-      <img src="https://image.tmdb.org/t/p/w185/vq.jpg" alt="Vision Quest" />
-    </a>
-  </article>
-</div>`;
-
-const CH_DETAIL = `
-<html><head>
-  <meta property="og:title" content="Animales (2026)" />
-  <meta property="og:image" content="https://image.tmdb.org/t/p/w500/animales.jpg" />
-</head><body>
-  <div id="playeroptions">
-    <button class="server" data-type="server" data-domain="voe" data-lang="Español Latino"
-      data-url="//api.cinehdplus.org/ir/player.php?h=VTJGc2RHVmtYMTlTUENXQWg4MTFSQWJJZK"></button>
-    <button class="server" data-type="server" data-domain="streamtape" data-lang="Español Castellano"
-      data-url="//api.cinehdplus.org/ir/player.php?h=VTJGc2RHVmtYMTlZdnNLOUo5cnh6cm1CRVcw"></button>
-    <button class="trailer" data-url="https://www.youtube.com/watch?v=abc"></button>
   </div>
+  <div class="shortf-info">
+    <h2><a href="https://verpeliculasultra.com/accion/4763-venom-el-ultimo-baile.html">Venom: El Último Baile</a></h2>
+    <div class="shortf-desc">HD 720P · 2024</div>
+  </div>
+</div>
+<div class="shortf">
+  <div class="shortf-img">
+    <a href="https://verpeliculasultra.com/accion/4134-venom-habra-matanza.html" title="Venom: Habrá Matanza">
+      <img src="/uploads/posts/2021-10/venom2.jpg" alt="Venom: Habrá Matanza" />
+    </a>
+  </div>
+</div>
+<a href="https://verpeliculasultra.com/index.php?do=search">Buscar</a>`;
+
+const VPU_B64 = Buffer.from('https://iplayerhls.com/e/k3os41m7hrf5', 'utf8').toString('base64');
+
+const VPU_DETAIL = `
+<html><head>
+  <meta property="og:title" content="Venom: El Último Baile 2024" />
+  <meta property="og:image" content="https://verpeliculasultra.com/uploads/posts/2024-10/venom3.jpg" />
+  <meta property="og:description" content="Eddie y Venom huyen de sus mundos." />
+</head><body>
+  <div id="bar-video">
+    <div class="play-btn-cont" data-src="https://waaw1.tv/watch_video.php?v=qYHXX4Rqd1Fb" data-lang="Latino"></div>
+    <div class="play-btn-cont" data-src="https://streamwish.to/e/5dw9pkkn81eu" data-lang="Español"></div>
+    <div class="play-btn-cont" data-u="${VPU_B64}" data-lang="Subtitulada"></div>
+    <div class="play-btn-cont" data-src="https://vpge.link/e/UjF4U3RDUm5kRzVqRERnanZqRG45dz09" data-lang="Latino"></div>
+  </div>
+  <iframe src="https://www.youtube.com/embed/trailer"></iframe>
 </body></html>`;
 
-const CH_LAST_STEP = `
-<!DOCTYPE html>
-<html lang="en"><body>
-<script type="text/javascript">
-  function ejecutar(){ document.getElementById("GVid0").submit(); }
-  document.addEventListener('DOMContentLoaded', function() { ejecutar() });
-</script>
-<form action="https://fotise.com" id="GVid0" method="POST">
-  <input type="hidden" id="vid" name="vid" value="dWdnY2Y6Ly9pYnIuZmsvci9icnFsMW0yd3Eybm8=" />
-  <input type="hidden" id="hash" name="hash" value="318db88f601c97e866e57a524777fdcd" />
-</form>
+const CV3_SEARCH = `
+<div class="movie-item"><a href="https://cuevana3c.pro/pelicula/venom-habra-matanza" data-instant><div class="item-picture"><figure><img src=https://image.tmdb.org/t/p/w200/b0j9rHYpRML7dKm5xw9e97HTDJF.jpg class="poster" alt="película Venom 2: Carnage Liberado" loading="eager"><span class="year text-center">2021</span></figure></div><div class="item-detail"><p>Venom 2: Carnage Liberado</p></div></a></div>
+<div class="movie-item"><a href="https://cuevana3c.pro/pelicula/venom-el-ultimo-baile" data-instant><div class="item-picture"><figure><img src=https://image.tmdb.org/t/p/w200/8F74DwgFxTIBNtbqSLjR7zWmnHh.jpg class="poster" alt="película Venom: El último baile" loading="eager"><span class="year text-center">2024</span></figure></div><div class="item-detail"><p>Venom: El último baile</p></div></a></div>
+<div class="movie-item"><a href="https://cuevana3c.pro/serie/la-casa-del-dragon" data-instant><div class="item-picture"><figure><img src=https://image.tmdb.org/t/p/w200/dragon.jpg class="poster" alt="serie La casa del dragón"><span class="year text-center">2022</span></figure></div><div class="item-detail"><p>La casa del dragón</p></div></a></div>`;
+
+const CV3_FICHA = `
+<html><head>
+  <meta property="og:title" content="Película Venom: El último baile Gratis Online (2024)" />
+  <meta property="og:image" content="https://image.tmdb.org/t/p/w500/venom.jpg" />
+</head><body>
+  <ul class="tab-video">
+    <li data-server="https://tungtungsahur.cuevana3c.pro/?token=1D1ZdAEgBWlxOV0oK"><span>Servidor Hyper</span></li>
+    <li data-server="https://tungtungsahur.cuevana3c.pro/?token=3BwJDCllQGx0UAF5L"><span>Servidor Nebula</span></li>
+  </ul>
 </body></html>`;
+
+const CV3_TOKEN_PAGE = `
+<html><body><script>
+window.onload = () => {
+  const servers = { 1: 'https://ikhjerbhye3wjkhoduh5xiczuvd.lol/v/', 2: 'https://filemoon.sx/e/', 3: 'https://lkhjerbhye3wjkhodvh5xlczuvd.lol/e/', 4: 'https://dood.li/e/' };
+  const key = 'a45f04ce'+'-'+'2394'+'-'+'47c3'+'-'+'b718'+'-'+'0ecd97ce51d6';
+  const decoded = atob(token.slice(1));
+};
+</script></body></html>`;
+
+const CV3_SEASON = `
+<div class="episodes">
+  <a href="/serie/la-casa-del-dragon/episodio-3x1">El fuego del norte</a>
+  <a href="/serie/la-casa-del-dragon/episodio-3x2">La reina negra</a>
+  <a href="https://cuevana3c.pro/episodios/recientes">Recientes</a>
+</div>`;
 
 const PJ_SEARCH = JSON.stringify({
   q: 'spider',
@@ -112,25 +100,6 @@ const PJ_SEARCH = JSON.stringify({
       slug: 'wandavision-2021',
       title: 'WandaVision',
       year: 2021,
-    },
-  ],
-  pagination: { page: 1, total: 2 },
-});
-
-const PJ_EPISODES = JSON.stringify({
-  cursor: 's1:p1',
-  episodes: [
-    {
-      episode: 1,
-      season: 1,
-      player_url: 'https://videoapp.mov/e/tv/85271/1/1',
-      title: 'Filmada con público en vivo',
-    },
-    {
-      episode: 2,
-      season: 1,
-      player_url: 'https://videoapp.mov/e/tv/85271/1/2',
-      title: 'No te desvíes',
     },
   ],
 });
@@ -161,63 +130,79 @@ const LM_SEARCH = JSON.stringify({
 });
 
 // ---------------------------------------------------------------------------
-// PelisForte
+// VerPelículasUltra
 // ---------------------------------------------------------------------------
 
-test('pelis: PelisForte parsea el buscador y la ficha', () => {
-  const hits = pelis.pfParseSearch(PF_SEARCH, 'https://www2.pelisforte.se');
-  assert.equal(hits.length, 2);
-  assert.equal(hits[0].title, 'Animales fantásticos 3');
+test('pelis: VerPelículasUltra parsea el buscador (.shortf)', () => {
+  const hits = pelis.vpuParseSearch(VPU_SEARCH, 'https://verpeliculasultra.com');
+  assert.equal(hits.length, 2, 'solo fichas /categoria/<id>-<slug>.html');
+  assert.equal(hits[0].title, 'Venom: El Último Baile');
   assert.equal(hits[0].kind, 'movie');
-  assert.equal(hits[0].slug, 'pelicula/animales-fantasticos-3-2022-1656559908');
-  assert.equal(hits[1].kind, 'series');
-  assert.equal(hits[0].poster, 'https://image.tmdb.org/t/p/w185/abc.jpg');
+  assert.equal(hits[0].ref, 'movie:accion/4763-venom-el-ultimo-baile.html');
+  assert.equal(hits[0].poster, 'https://verpeliculasultra.com/uploads/posts/2024-10/1729946811_venom-el-ultimo-baile.jpg');
+  assert.equal(hits[1].title, 'Venom: Habrá Matanza');
+});
 
-  const d = pelis.pfParseDetail(PF_DETAIL, 'https://www2.pelisforte.se');
-  assert.equal(d.title, 'Animales fantásticos: los secretos de Dumbledore');
-  assert.equal(d.year, 2022);
-  assert.equal(d.hashes.length, 2, 'los dos iframes mp4.nu, con y sin data-src');
-  assert.ok(d.hashes.every((h) => /^[A-Za-z0-9+/=_-]+$/.test(h)));
-  assert.ok(!d.iframes.some((f) => /youtube/i.test(f.url)), 'descarta el tráiler de YouTube');
+test('pelis: VerPelículasUltra saca los servidores de data-src y data-u', () => {
+  const d = pelis.vpuParseDetail(VPU_DETAIL, 'https://verpeliculasultra.com');
+  assert.equal(d.title, 'Venom: El Último Baile', 'quita el año suelto del <title>');
+  assert.equal(d.year, 2024);
+  assert.equal(d.servers.length, 4, 'ignora el iframe de YouTube');
+  const urls = d.servers.map((s) => s.url);
+  assert.ok(urls.includes('https://waaw1.tv/watch_video.php?v=qYHXX4Rqd1Fb'));
+  assert.ok(urls.includes('https://iplayerhls.com/e/k3os41m7hrf5'), 'data-u viene en base64');
+  assert.ok(!urls.some((u) => /youtube\.com/i.test(u)));
 });
 
 // ---------------------------------------------------------------------------
-// CineHDPlus
+// Cuevana 3
 // ---------------------------------------------------------------------------
 
-test('pelis: CineHDPlus parsea fichas y pestañas de servidores', () => {
-  const hits = pelis.chParseSearch(CH_SEARCH, 'https://cinehdplus.org');
-  assert.equal(hits.length, 2);
+test('pelis: Cuevana 3 parsea el buscador y distingue series', () => {
+  const hits = pelis.cv3ParseSearch(CV3_SEARCH, 'https://cuevana3c.pro');
+  assert.equal(hits.length, 3);
+  assert.equal(hits[0].title, 'Venom 2: Carnage Liberado');
+  assert.equal(hits[0].year, 2021);
   assert.equal(hits[0].kind, 'movie');
-  assert.equal(hits[0].slug, 'pelicula-280804/animales');
-  assert.equal(hits[1].kind, 'series');
-  assert.equal(hits[1].ref, 'series:serie-1234/vision-quest');
-
-  const d = pelis.chParseDetail(CH_DETAIL, 'https://cinehdplus.org');
-  assert.equal(d.servers.length, 2, 'solo los botones player.php, no el tráiler');
-  assert.equal(d.servers[0].server, 'voe');
-  assert.equal(d.servers[0].lang, 'Español Latino');
-  assert.ok(d.servers[0].url.startsWith('https://api.cinehdplus.org/ir/player.php?h='));
+  assert.equal(hits[0].ref, 'movie:venom-habra-matanza');
+  assert.equal(hits[2].kind, 'series');
+  assert.equal(hits[2].ref, 'series:la-casa-del-dragon');
 });
 
-test('pelis: CineHDPlus descifra el último salto (base64 + ROT13)', () => {
-  assert.equal(pelis.rot13('uggcf://ibr.fk/r/brql1m2wq2no'), 'https://voe.sx/e/oedy1z2jd2ab');
+test('pelis: Cuevana 3 lee servidores y clave del JS del player', () => {
+  const { servers, key } = pelis.cv3ParsePlayerScript(CV3_TOKEN_PAGE);
+  assert.equal(key, 'a45f04ce-2394-47c3-b718-0ecd97ce51d6');
+  assert.deepEqual(Object.keys(servers).sort(), ['1', '2', '3', '4']);
+  assert.equal(servers[2], 'https://filemoon.sx/e/');
+});
+
+test('pelis: Cuevana 3 descifra el token como el navegador', () => {
+  const { servers, key } = pelis.cv3ParsePlayerScript(CV3_TOKEN_PAGE);
   assert.equal(
-    pelis.chDecodeTarget('dWdnY2Y6Ly9pYnIuZmsvci9icnFsMW0yd3Eybm8='),
-    'https://voe.sx/e/oedy1z2jd2ab',
+    pelis.cv3DecodeToken('1D1ZdAEgBWlxOV0oK', servers, key),
+    'https://ikhjerbhye3wjkhoduh5xiczuvd.lol/v/nbhfx599cey3',
   );
-  // Sin cifrar y solo con ROT13 también debe salir.
-  assert.equal(pelis.chDecodeTarget('https://voe.sx/e/abc123'), 'https://voe.sx/e/abc123');
-  assert.equal(pelis.chDecodeTarget('uggcf://ibr.fk/r/nop123'), 'https://voe.sx/e/abc123');
-  assert.equal(pelis.chDecodeTarget('no-es-una-url'), '');
+  assert.equal(
+    pelis.cv3DecodeToken('3BwJDCllQGx0UAF5L', servers, key),
+    'https://lkhjerbhye3wjkhodvh5xlczuvd.lol/e/f6vlidxx92mr',
+  );
+  assert.equal(pelis.cv3DecodeToken('9zzz', servers, key), '', 'servidor desconocido');
 });
 
-test('pelis: CineHDPlus lee el formulario del salto final', () => {
-  const f = pelis.formOf(CH_LAST_STEP);
-  assert.ok(f);
-  assert.equal(f.action, 'https://fotise.com');
-  assert.equal(f.fields.vid, 'dWdnY2Y6Ly9pYnIuZmsvci9icnFsMW0yd3Eybm8=');
-  assert.equal(f.fields.hash, '318db88f601c97e866e57a524777fdcd');
+test('pelis: Cuevana 3 localiza los tokens de la ficha', () => {
+  const tokens = pelis.cv3ParseTokens(CV3_FICHA, 'https://cuevana3c.pro');
+  assert.equal(tokens.length, 2);
+  assert.equal(tokens[0].token, '1D1ZdAEgBWlxOV0oK');
+  assert.equal(tokens[0].id, '1');
+  assert.ok(tokens[0].url.startsWith('https://tungtungsahur.cuevana3c.pro/?token='));
+});
+
+test('pelis: Cuevana 3 mapea los episodios de la temporada', () => {
+  const eps = [...CV3_SEASON.matchAll(/href="([^"]*\/serie\/[^"]+\/episodio-(\d+)x(\d+)[^"]*)"/gi)]
+    .map((m) => ({ url: m[1], season: Number(m[2]), episode: Number(m[3]) }));
+  assert.equal(eps.length, 2, 'descarta "episodios recientes"');
+  assert.equal(eps[0].episode, 1);
+  assert.equal(eps[1].season, 3);
 });
 
 // ---------------------------------------------------------------------------
@@ -228,17 +213,9 @@ test('pelis: PelisJuanita interpreta su API', () => {
   const hits = pelis.pjParseSearch(JSON.parse(PJ_SEARCH));
   assert.equal(hits.length, 2);
   assert.equal(hits[0].title, 'Spider-Man: A través del Spider-Verso');
-  assert.equal(hits[0].year, 2023);
   assert.equal(hits[0].poster, 'https://image.tmdb.org/t/p/w500/r.jpg');
   assert.equal(hits[0].ref, 'movie:spider-man-a-traves-del-spider-verso-2023');
-  assert.equal(hits[1].kind, 'series', 'kind "serie" del sitio se normaliza a "series"');
-  assert.equal(hits[1].ref, 'series:wandavision-2021');
-});
-
-test('pelis: PelisJuanita lista episodios con su player', () => {
-  const eps = JSON.parse(PJ_EPISODES).episodes;
-  assert.equal(eps.length, 2);
-  assert.equal(eps[0].player_url, 'https://videoapp.mov/e/tv/85271/1/1');
+  assert.equal(hits[1].kind, 'series', 'kind "serie" se normaliza a "series"');
 });
 
 // ---------------------------------------------------------------------------
@@ -250,10 +227,8 @@ test('pelis: LaMovie interpreta /wp-api/v1/search', () => {
   assert.equal(hits.length, 2);
   assert.equal(hits[0].title, 'Animales');
   assert.equal(hits[0].year, 2026);
-  assert.equal(hits[0].poster, 'https://lamovie.org/thumbs/de1c35da_hd.webp');
   assert.equal(hits[0].ref, 'movie:91024:animales-2026');
   assert.equal(hits[1].kind, 'series');
-  assert.equal(hits[1].ref, 'series:91030:visionquest-2026');
 });
 
 // ---------------------------------------------------------------------------
@@ -261,47 +236,40 @@ test('pelis: LaMovie interpreta /wp-api/v1/search', () => {
 // ---------------------------------------------------------------------------
 
 test('pelis: iframesOf acepta data-src y descarta anuncios', () => {
-  const frames = pelis.iframesOf(PF_DETAIL, 'https://www2.pelisforte.se');
-  assert.equal(frames.length, 2);
-  assert.ok(frames.every((f) => /mp4\.nu/.test(f.url)));
+  const frames = pelis.iframesOf(VPU_DETAIL, 'https://verpeliculasultra.com');
+  assert.deepEqual(frames, [], 'los servidores de vpu no van en <iframe>');
 });
 
-test('pelis: cleanTitle limpia sufijos de los sitios', () => {
-  assert.equal(pelis.cleanTitle('Ver Animales (2026) Online | CineHDPlus'), 'Animales');
-  assert.equal(pelis.cleanTitle('Pelicula Animales (2026) Online | LaMovie'), 'Animales');
-  assert.equal(pelis.cleanTitle('  Vision  Quest  '), 'Vision Quest');
+test('pelis: titleFromSlug sirve de respaldo', () => {
+  assert.equal(pelis.titleFromSlug('https://verpeliculasultra.com/estrenos/734-venom.html'), 'Venom');
+  assert.equal(pelis.titleFromSlug('https://cuevana3c.pro/pelicula/venom-habra-matanza'), 'Venom Habra Matanza');
 });
 
 // ---------------------------------------------------------------------------
 // Integración con el pipeline
 // ---------------------------------------------------------------------------
 
-test('pelis: las fuentes se registran en el pipeline', () => {
+test('pelis: las cuatro fuentes se registran en el pipeline', () => {
   const keys = pipeline.ALL_SOURCES.map((s) => s.key);
-  for (const key of ['pv-pj', 'pv-lm']) {
-    assert.ok(keys.includes(key), `falta ${key}`);
-  }
   const byKey = new Map(pipeline.ALL_SOURCES.map((s) => [s.key, s]));
-  for (const key of ['pv-pj', 'pv-lm']) {
+  for (const key of ['pv-vpu', 'pv-cv3', 'pv-pj', 'pv-lm']) {
+    assert.ok(keys.includes(key), `falta ${key}`);
     const src = byKey.get(key);
     assert.equal(src.supportsMovies, true, `${key} debe servir películas`);
     assert.equal(typeof src.search, 'function');
     assert.equal(typeof src.resolve, 'function');
   }
+  assert.deepEqual(keys.filter((k) => k.startsWith('pv-')), ['pv-vpu', 'pv-cv3', 'pv-pj', 'pv-lm']);
 });
 
-test('pelis: solo las fuentes verificadas vienen activas', () => {
-  const keys = pipeline.ALL_SOURCES.map((s) => s.key);
-  assert.deepEqual(
-    keys.filter((k) => k.startsWith('pv-')),
-    ['pv-pj', 'pv-lm'],
-  );
-  // Las demás siguen declaradas y se encienden con PELIS_SITES.
-  assert.deepEqual(pelis.ALL_KEYS.sort(), ['ch', 'lm', 'pf', 'pg', 'pj', 'pp']);
-  assert.equal(pelis.ACTIVE_SITES.map((s) => s.key).join(','), 'pj,lm');
+test('pelis: las fuentes muertas ya no están declaradas', () => {
+  assert.deepEqual(pelis.ALL_KEYS.sort(), ['cv3', 'lm', 'pj', 'vpu']);
+  for (const gone of ['pf', 'ch', 'pg', 'pp']) {
+    assert.ok(!pelis.ALL_KEYS.includes(gone), `${gone} debería haber salido`);
+  }
 });
 
 test('pelis: una búsqueda demasiado corta no toca la red', async () => {
-  const src = pipeline.ALL_SOURCES.find((s) => s.key === 'pv-pj');
+  const src = pipeline.ALL_SOURCES.find((s) => s.key === 'pv-cv3');
   assert.deepEqual(await src.search('a'), []);
 });

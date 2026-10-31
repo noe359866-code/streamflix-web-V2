@@ -13,9 +13,8 @@
  *   dtp              DeTodoPelículas (Dooplay: series Y películas)
  *   an-lat/an-aj/an-ia  Anime: Latanime, AnimeJara (series y películas), InfinityAnime
  *   ct-lc/ct-dm      Animación clásica: LACartoons y Danimados
- *   pv-pf/pv-ch/pv-pj/pv-lm/pv-pg/pv-pp  Películas y series en español:
- *                    PelisForte, CineHDPlus, PelisJuanita, LaMovie,
- *                    PelisGO y PelisPedia
+ *   pv-vpu/pv-cv3/pv-pj/pv-lm  Películas y series en español:
+ *                    VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -326,13 +325,13 @@ function makeAnimeAdapter(site) {
 }
 
 /**
- * Películas y series en español (PelisForte, CineHDPlus, PelisJuanita,
- * LaMovie, PelisGO, PelisPedia).
+ * Películas y series en español (VerPelículasUltra, Cuevana 3, PelisJuanita
+ * y LaMovie).
  *
  * Sirven películas y series, así que el adaptador filtra por `kind` (como
- * DeTodoPelículas). Solo PelisJuanita y LaMovie publican la lista de
- * episodios en su API; en el resto el número de episodio forma parte de la
- * URL de la ficha, que resuelve el propio módulo.
+ * DeTodoPelículas). Cuevana 3, PelisJuanita y LaMovie publican la lista de
+ * episodios (el episodio forma parte de la URL en Cuevana 3 y de la API en
+ * las otras dos); VerPelículasUltra es solo de películas.
  */
 function makePelisAdapter(site) {
   const def = pelis.createSource(site);

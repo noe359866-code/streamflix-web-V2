@@ -3,52 +3,37 @@
 /**
  * Fuentes de películas y series en español.
  *
- *   pf  PelisForte    https://www2.pelisforte.se  WordPress (tema Torofilm).
- *                    Buscador `/?s=`, ficha `/pelicula/<slug>-<id>`; los
- *                    reproductores viven en el atributo `data-src` de los
- *                    `<iframe>` como `https://mp4.nu/?h=<base64>`. Ese host
- *                    redirige (`r.php?h=`) a un `byseraguci.com/e/<code>`,
- *                    que es un frontend Byse: su API entrega el HLS cifrado
- *                    (AES-256-GCM) y lo descifra `lib/resolvers.js`.
+ *   vpu  VerPelículasUltra  https://verpeliculasultra.com  DLE (DataLife Engine,
+ *        plantilla `vpu`). Buscador `index.php?do=search&subaction=search&story=`,
+ *        fichas `/<categoria>/<id>-<slug>.html`. Los reproductores no están en
+ *        `<iframe>`: cada opción es un botón con `data-src` (o `data-u` en
+ *        base64) que el JS convierte en iframe al pulsar PLAY. Hosts vistos:
+ *        waaw1.tv, iplayerhls.com, vpge.link, streamwish.to.
  *
- *   ch  CineHDPlus    https://cinehdplus.org       WordPress (tema RevoMovies).
- *                    Buscador `/?s=`, ficha `/pelicula-<id>/<slug>/` con
- *                    pestañas `data-url` a `api.cinehdplus.org/ir/player.php`
- *                    y una cadena de 5 saltos (player → goto → rd → go_ddh →
- *                    redir_ddh) que termina en un formulario cuyo campo `vid`
- *                    es base64 + ROT13 de la URL del embed (normalmente VOE).
+ *   cv3  Cuevana 3         https://cuevana3c.pro  SPA con catálogo TMDB.
+ *        Buscador `/explorar?s=`, fichas `/pelicula/<slug>` y `/serie/<slug>`,
+ *        temporadas `/serie/<slug>/temporada-N` y episodios
+ *        `/serie/<slug>/episodio-<S>x<E>`. El reproductor va cifrado: cada
+ *        servidor es `<li data-server="https://<host>/?token=<TK>">` y la
+ *        página del token trae un JS con `servers` + `key`; el embed real es
+ *        `servers[token[0]] + XOR(atob(token.slice(1)), key)`.
  *
- *   pj  PelisJuanita  https://pelisjuanita.org     API REST propia
- *                    `/api/rest/v1/…` (búsqueda, ficha, episodios) y player
- *                    `videoapp.mov/e/tv/<id>/<s>/<e>` que incrusta un iframe
- *                    de `vimeos.net` con el master HLS en el HTML.
+ *   pj  PelisJuanita   https://pelisjuanita.org   API REST propia
+ *        (`/api/rest/v1/…`) + player `videoapp.mov/e/tv/<id>/<s>/<e>` que
+ *        incrusta un iframe de `vimeos.net` con el master HLS en el HTML.
  *
- *   lm  LaMovie       https://lamovie.org          WordPress + SPA React.
- *                    API `wp-api/v1`: `/search?q=`, `/player?postId=` y
- *                    `/single/episodes/list?_id=`. Fichas `/peliculas/<slug>`
- *                    y `/series/<slug>`; los embeds salen de Vimeos.
+ *   lm  LaMovie        https://lamovie.org        WordPress + SPA React.
+ *        API `wp-api/v1`: `/search?q=`, `/player?postId=` y
+ *        `/single/episodes/list?_id=`. Fichas `/peliculas/<slug>` y
+ *        `/series/<slug>`; los embeds salen de Vimeos.
  *
- *   pg  PelisGO       https://pelisgo.online       Next.js detrás de Cloudflare
- *                    (hoy responde «Just a moment…» a IPs de servidor).
- *   pp  PelisPedia    https://pelispedia.mov       Hoy 504/timeout.
- *
- * Estado (comprobado contra los sitios reales, 2026-10):
- *
+ * Estado comprobado contra los sitios (2026-10):
+ *   pv-vpu ✅ películas. HLS verificado (iplayerhls 720p, CDN de waaw).
+ *   pv-cv3 ✅ películas y series. HLS verificado (720p, hosts del propio
+ *           player cifrado).
  *   pv-pj  ✅ películas y series. HLS verificado (Vimeos 720p).
- *   pv-lm  ✅ películas. HLS verificado (Vimeos 720p). Su buscador no
- *          devuelve series, así que en la práctica es solo películas.
- *   pv-pf  ⚠️  la web solo responde a través del lector de texto y todos sus
- *          reproductores acaban en Byse v15 (AES-256-GCM con `key_parts`
- *          derivados en el player), que todavía no sabemos descifrar.
- *   pv-ch  ⚠️  la cadena de 5 saltos se resuelve bien, pero los 5 destinos
- *          (VOE, Mixdrop, Veev, Streamplay, Streamtape) montan el player por
- *          JavaScript y no dejan un .m3u8 accesible.
- *   pv-pg  ⚠️  Cloudflare («Just a moment…») a cualquier IP de servidor.
- *   pv-pp  ⚠️  504/timeout desde servidores.
- *
- * Por eso solo pj y lm vienen activas. Las demás se encienden con
- * `PELIS_SITES=pv-pf,pv-ch,pv-pg,pv-pp` (o `PELIS_SITES=all`) cuando el sitio
- * cambie; el código de parseo y la cadena de CineHDPlus ya están hechos.
+ *   pv-lm  ✅ películas. HLS verificado (Vimeos 720p); su buscador no
+ *           devuelve series.
  */
 
 const { getPage, getPageFallback } = require('./http');
@@ -67,18 +52,21 @@ const env = (name, def) => String(process.env[name] || def).replace(/\/+$/, '');
 
 const SITES = [
   {
-    key: 'pf',
-    label: 'PelisForte',
-    base: () => env('PELISFORTE_BASE', 'https://www2.pelisforte.se'),
-    searchPath: (q) => `/?s=${encodeURIComponent(q)}`,
+    key: 'vpu',
+    label: 'VerPelículasUltra',
+    base: () => env('VPU_BASE', 'https://verpeliculasultra.com'),
+    searchPath: (q) => `/index.php?do=search&subaction=search&story=${encodeURIComponent(q)}`,
     movies: true,
+    on: true,
   },
   {
-    key: 'ch',
-    label: 'CineHDPlus',
-    base: () => env('CINEHDPLUS_BASE', 'https://cinehdplus.org'),
-    searchPath: (q) => `/?s=${encodeURIComponent(q)}`,
+    key: 'cv3',
+    label: 'Cuevana 3',
+    base: () => env('CUEVANA3_BASE', 'https://cuevana3c.pro'),
+    searchPath: (q) => `/explorar?s=${encodeURIComponent(q)}`,
     movies: true,
+    episodes: true,
+    on: true,
   },
   {
     key: 'pj',
@@ -98,25 +86,10 @@ const SITES = [
     episodes: true,
     on: true,
   },
-  {
-    key: 'pg',
-    label: 'PelisGO',
-    base: () => env('PELISGO_BASE', 'https://pelisgo.online'),
-    searchPath: (q) => `/search?q=${encodeURIComponent(q)}`,
-    movies: true,
-    cloudflare: true,
-  },
-  {
-    key: 'pp',
-    label: 'PelisPedia',
-    base: () => env('PELISPEDIA_BASE', 'https://pelispedia.mov'),
-    searchPath: (q) => `/?s=${encodeURIComponent(q)}`,
-    movies: true,
-    cloudflare: true,
-  },
 ];
 
 const ALL_KEYS = SITES.map((s) => s.key);
+
 function enabledKeys() {
   const raw = String(process.env.PELIS_SITES || '').trim();
   if (!raw) return SITES.filter((s) => s.on).map((s) => s.key);
@@ -126,10 +99,7 @@ function enabledKeys() {
     .filter((k) => ALL_KEYS.includes(k));
 }
 
-const ENABLED = enabledKeys();
-
-const ACTIVE_SITES = SITES.filter((s) => ENABLED.includes(s.key));
-
+const ACTIVE_SITES = SITES.filter((s) => enabledKeys().includes(s.key));
 const siteOf = (key) => SITES.find((s) => s.key === key) || SITES[0];
 
 // ---------------------------------------------------------------------------
@@ -154,6 +124,7 @@ function resetBreakers() {
   breakers.clear();
   searchCache.clear();
   metaCache.clear();
+  epsCache.clear();
 }
 
 function isChallengeError(e) {
@@ -198,10 +169,10 @@ async function fetchPage(site, url, opts = {}) {
 
 /**
  * GET con dos redes de seguridad:
- *   1. `getPage` directo; si falla por red, `getPageFallback` (lector de texto).
- *   2. si el sitio responde 403 de Cloudflare, se prueba el lector otra vez:
- *      pelisforte, por ejemplo, devuelve el HTML completo por ahí. Solo si
- *      ambos fallan se abre el cortacircuitos.
+ *   1. `getPage` directo; si falla por red, el lector de texto.
+ *   2. ante un 403 de Cloudflare, un último intento por el lector: algunos
+ *      sitios (p. ej. PelisForte lo hacía) devuelven el HTML completo por ahí.
+ * Solo si ambos fallan se abre el cortacircuitos.
  */
 async function read(site, url, scope, opts = {}) {
   if (breakerOpen(site, scope)) {
@@ -231,38 +202,6 @@ async function read(site, url, scope, opts = {}) {
   }
   tripBreaker(site, scope, directo.message);
   throw challengeError(site, directo);
-}
-
-/** Petición cruda: devuelve cuerpo y `Location` sin seguir redirecciones. */
-async function hop(url, opts = {}) {
-  const {
-    referer = '', timeoutMs = 12000, form = null, method = 'GET',
-  } = opts;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, timeoutMs);
-  try {
-    const h = siteHeaders({ 'User-Agent': DESKTOP_UA, Accept: '*/*' });
-    if (referer) h.Referer = referer;
-    let body = null;
-    if (form) {
-      h['Content-Type'] = 'application/x-www-form-urlencoded';
-      body = new URLSearchParams(form).toString();
-    }
-    const res = await fetch(url, {
-      method: form ? 'POST' : method,
-      headers: h,
-      body,
-      signal: ctrl.signal,
-      redirect: 'manual',
-    });
-    let text = '';
-    try {
-      text = await res.text();
-    } catch (_) {}
-    return { status: res.status, url: res.url || url, location: res.headers.get('location') || '', body: text };
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -296,9 +235,33 @@ function yearOf(text) {
   return m ? Number(m[1]) : null;
 }
 
+/** Título aproximado a partir de la URL (`/pelicula-12/animales/` -> Animales). */
+function titleFromSlug(url) {
+  const parts = String(url || '').split('?')[0].split('#')[0]
+    .split('/').filter(Boolean);
+  const last = parts[parts.length - 1] || '';
+  const prev = parts[parts.length - 2] || '';
+  const raw = /^\d+$/.test(last) || last.length < 3 ? prev : last;
+  const words = decodeURIComponent(raw)
+    .replace(/\.html?$/i, '')
+    .replace(/-(?:19|20)\d{2}$/g, '')
+    .replace(/^\d+-(?:19|20)\d{2}$/g, '')
+    .replace(/^\d+-/g, '')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+  return cleanTitle(words.replace(/(^|\s)(\p{L})/gu, (m, sp, ch) => sp + ch.toUpperCase()));
+}
+
 function titleFromHtml(html) {
   const h1 = /(<h1[^>]*>[\s\S]{0,240}?<\/h1>)/i.exec(String(html || ''));
   return cleanTitle(metaContent(html, 'og:title') || (h1 ? h1[1] : ''));
+}
+
+/** Quita un año suelto al final del título (lo pone el sitio en el <title>). */
+function stripYear(title, year) {
+  const y = year || yearOf(title);
+  if (!y) return title;
+  return String(title || '').replace(new RegExp(`\\s+${y}$`), '').trim();
 }
 
 const AD_HOSTS = /(youtube\.com|youtu\.be|googletagmanager|google-analytics|doubleclick|facebook\.com\/plugins|disqus|adsbygoogle|mc\.yandex)/i;
@@ -321,21 +284,6 @@ function iframesOf(html, base) {
     out.push({ url, server: prettyServer(hostOf(url)), lang: lang ? lang[0] : '' });
   }
   return out;
-}
-
-/** Título aproximado a partir de la URL (`/pelicula-12/animales/` -> Animales). */
-function titleFromSlug(url) {
-  const parts = String(url || '').split('?')[0].split('#')[0]
-    .split('/').filter(Boolean);
-  const last = parts[parts.length - 1] || '';
-  const prev = parts[parts.length - 2] || '';
-  const raw = /^\d+$/.test(last) || last.length < 3 ? prev : last;
-  const words = decodeURIComponent(raw)
-    .replace(/-(?:\d{4}|\d{5,})$/g, '')
-    .replace(/^\d+-/, '')
-    .replace(/[-_]+/g, ' ')
-    .trim();
-  return cleanTitle(words.replace(/(^|\s)(\p{L})/gu, (m, sp, ch) => sp + ch.toUpperCase()));
 }
 
 /** Fichas listadas en un buscador: ancla + imagen + texto. */
@@ -366,6 +314,10 @@ function cardsFrom(html, base, pattern) {
   return out;
 }
 
+const pathOf = (ref) => String(ref || '')
+  .replace(/^(?:movie|series):/i, '')
+  .replace(/^\/+/, '');
+
 function finish(site, list, want, diag) {
   const out = [];
   const seen = new Set();
@@ -385,93 +337,109 @@ function finish(site, list, want, diag) {
   return tagDiag(out, diag);
 }
 
-// ---------------------------------------------------------------------------
-// PelisForte (Torofilm + mp4.nu → Byse)
-// ---------------------------------------------------------------------------
-
-const PF_FICHA = /\/(?:pelicula|serie)\/[a-z0-9-]{4,}/i;
-
-function pfParseSearch(html, base) {
-  return cardsFrom(html, base, PF_FICHA).slice(0, 14).map((c) => {
-    const slug = c.url.replace(base, '').replace(/^\/+/, '').replace(/\/+$/, '');
-    const kind = /\/serie\//i.test(c.url) ? 'series' : 'movie';
-    return { ...c, slug, kind, ref: `${kind}:${slug}` };
-  });
-}
-
-function pfParseDetail(html, base) {
-  const s = String(html || '');
-  return {
-    title: titleFromHtml(s),
-    poster: absoluteUrl(metaContent(s, 'og:image'), base),
-    description: metaContent(s, 'og:description') || metaContent(s, 'description'),
-    year: yearOf(metaContent(s, 'og:title')),
-    iframes: iframesOf(s, base),
-    hashes: [...new Set(
-      [...s.matchAll(/mp4\.nu\/\?h=([A-Za-z0-9+/=_-]{16,})/gi)].map((m) => decodeHtml(m[1])),
-    )],
-  };
-}
-
-async function pfSearch(site, query) {
-  const b = site.base();
-  const page = await read(site, `${b}${site.searchPath(query)}`, 'search', { referer: `${b}/`, timeoutMs: 15000 });
-  return pfParseSearch(page.body, b);
-}
-
-const pathOf = (ref) => String(ref || '').replace(/^(?:movie|series):/i, '').replace(/^\/+/, '');
-
-async function pfMeta(site, ref) {
-  const b = site.base();
-  const url = /^https?:/i.test(ref) ? ref : `${b}/${pathOf(ref)}`;
-  const page = await read(site, url, 'content', { referer: `${b}/`, timeoutMs: 20000 });
-  const d = pfParseDetail(page.body, b);
-  if (!d.title) throw new Error(`PelisForte: ficha no encontrada (${ref})`);
-  return {
-    title: d.title,
-    poster: d.poster,
-    description: d.description,
-    year: d.year,
-    kind: /\/serie\//i.test(url) ? 'series' : 'movie',
-    url,
-    hashes: d.hashes,
-    iframes: d.iframes,
-  };
-}
-
-/** `mp4.nu/?h=<hash>` -> `r.php?h=` -> 302 al frontend Byse. */
-async function pfResolveHash(hash) {
+function b64decode(raw) {
   try {
-    const r = await hop(`https://mp4.nu/r.php?h=${encodeURIComponent(hash)}`, {
-      referer: 'https://mp4.nu/', timeoutMs: 12000,
-    });
-    if (r.location) return absoluteUrl(r.location, 'https://mp4.nu/');
-    const m = /https?:\/\/[^"'\s\\]{10,200}/.exec(r.body || '');
-    return m ? m[0] : '';
-  } catch (e) {
-    log('PelisForte', 'mp4.nu:', e.message);
+    const txt = Buffer.from(String(raw), 'base64').toString('utf8');
+    return /^[\x20-\x7E\s]+$/.test(txt) ? txt : '';
+  } catch (_) {
     return '';
   }
 }
 
-async function pfStreams(site, ref, want, opts = {}) {
-  const meta = await pfMeta(site, ref);
-  const diag = { site: site.key, page: meta.url, hashes: meta.hashes.length, embeds: 0 };
-  const embeds = [];
-  for (const hash of meta.hashes.slice(0, 4)) {
-    // eslint-disable-next-line no-await-in-loop
-    const url = await pfResolveHash(hash);
-    if (url) embeds.push({ url, server: prettyServer(hostOf(url)) });
+// ---------------------------------------------------------------------------
+// VerPelículasUltra (DLE)
+// ---------------------------------------------------------------------------
+
+const VPU_FICHA = /\/[a-z0-9-]+\/\d+-[a-z0-9-]+\.html$/i;
+
+function vpuParseSearch(html, base) {
+  const out = [];
+  const seen = new Set();
+  const re = /<a\b[^>]*href="([^"]+)"[^>]*\btitle="([^"]*)"[^>]*>([\s\S]{0,500}?)<\/a>/gi;
+  const src = String(html || '');
+  let m;
+  while ((m = re.exec(src))) {
+    const href = decodeHtml(m[1]);
+    if (!VPU_FICHA.test(href)) continue;
+    const url = absoluteUrl(href, base);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const inner = m[3];
+    const img = /<img\b[^>]*\bsrc="([^"]+)"/i.exec(inner);
+    const alt = /<img\b[^>]*\balt="([^"]*)"/i.exec(inner);
+    const title = cleanTitle(decodeHtml(m[2]) || (alt && alt[1]) || '') || titleFromSlug(url);
+    if (!title) continue;
+    out.push({
+      title,
+      url,
+      poster: img ? absoluteUrl(decodeHtml(img[1]), base) : undefined,
+      year: yearOf(inner) || yearOf(title),
+      kind: 'movie',
+      ref: `movie:${url.replace(base, '').replace(/^\/+/, '')}`,
+    });
   }
-  for (const f of meta.iframes) {
-    if (!/mp4\.nu/i.test(f.url)) embeds.push(f);
+  return out.slice(0, 14);
+}
+
+/** Servidores: `data-src` (URL) y `data-u` (URL en base64) de cada opción. */
+function vpuServers(html, base) {
+  const out = [];
+  const seen = new Set();
+  const push = (raw) => {
+    const url = absoluteUrl(decodeHtml(raw), base);
+    if (!url || !/^https?:/i.test(url) || AD_HOSTS.test(url) || seen.has(url)) return;
+    seen.add(url);
+    out.push({ url, server: prettyServer(hostOf(url)) });
+  };
+  const src = String(html || '');
+  for (const m of src.matchAll(/data-(?:src|u)="([^"]+)"/gi)) {
+    const raw = m[1];
+    if (/^https?:/i.test(raw)) push(raw);
+    else {
+      const dec = b64decode(raw);
+      if (/^https?:\/\//i.test(dec)) push(dec);
+    }
   }
-  diag.embeds = embeds.length;
-  if (!embeds.length) {
+  for (const f of iframesOf(src, base)) push(f.url);
+  return out;
+}
+
+function vpuParseDetail(html, base) {
+  const s = String(html || '');
+  const year = yearOf(metaContent(s, 'og:title') || (/(<title[^>]*>[\s\S]{0,200}?<\/title>)/i.exec(s) || [])[1] || '');
+  return {
+    title: stripYear(titleFromHtml(s), year),
+    poster: absoluteUrl(metaContent(s, 'og:image'), base),
+    description: metaContent(s, 'og:description') || metaContent(s, 'description'),
+    year,
+    servers: vpuServers(s, base),
+  };
+}
+
+async function vpuSearch(site, query) {
+  const b = site.base();
+  const page = await read(site, `${b}${site.searchPath(query)}`, 'search', { referer: `${b}/`, timeoutMs: 15000 });
+  return vpuParseSearch(page.body, b);
+}
+
+async function vpuMeta(site, ref) {
+  const b = site.base();
+  const path = pathOf(ref);
+  const url = /^https?:/i.test(path) ? path : `${b}/${path}`;
+  const page = await read(site, url, 'content', { referer: `${b}/`, timeoutMs: 20000 });
+  const d = vpuParseDetail(page.body, b);
+  if (!d.title) throw new Error(`VerPelículasUltra: ficha no encontrada (${ref})`);
+  return { ...d, kind: 'movie', url };
+}
+
+async function vpuStreams(site, ref, want, opts = {}) {
+  const meta = await vpuMeta(site, ref);
+  const diag = { site: site.key, page: meta.url, servers: meta.servers.length };
+  if (!meta.servers.length) {
     diag.reason = 'la ficha no publica reproductores';
     return tagDiag([], diag);
   }
-  const resolved = await resolveEmbedList(embeds.slice(0, 6), {
+  const resolved = await resolveEmbedList(meta.servers.slice(0, 6), {
     referer: meta.url, concurrency: 3, budgetMs: 22000, probe: !!opts.probe,
   });
   if (resolved && resolved.diag) diag.resolve = resolved.diag;
@@ -479,172 +447,179 @@ async function pfStreams(site, ref, want, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// CineHDPlus (RevoMovies + cadena cifrada)
+// Cuevana 3 (player cifrado con token)
 // ---------------------------------------------------------------------------
 
-const CH_FICHA = /\/(?:pelicula|serie)-\d+\/[a-z0-9-]+\/?/i;
-const CH_API = 'https://api.cinehdplus.org/ir/';
+const CV3_FICHA = /\/(?:pelicula|serie)\/[a-z0-9-]+/i;
 
-function chParseSearch(html, base) {
-  return cardsFrom(html, base, CH_FICHA).slice(0, 14).map((c) => {
-    const slug = c.url.replace(base, '').replace(/^\/+/, '').replace(/\/+$/, '');
-    const kind = /\/serie-/i.test(c.url) ? 'series' : 'movie';
-    return { ...c, slug, kind, ref: `${kind}:${slug}` };
-  });
-}
-
-function chParseServers(html, base) {
-  const s = String(html || '');
+function cv3ParseSearch(html, base) {
   const out = [];
   const seen = new Set();
-  const re = /<button\b([^>]*data-url\s*=\s*["'][^"']*player\.php[^"']*["'][^>]*)>/gi;
+  const re = /<a\b[^>]*href="([^"]*\/(?:pelicula|serie)\/[^"]+)"[^>]*>([\s\S]{0,800}?)<\/a>/gi;
+  const src = String(html || '');
   let m;
-  while ((m = re.exec(s))) {
-    const attrs = m[1];
-    const u = /data-url\s*=\s*["']([^"']+)["']/i.exec(attrs);
-    const url = u && absoluteUrl(decodeHtml(u[1]), base);
-    if (!url || seen.has(url)) continue;
+  while ((m = re.exec(src))) {
+    const url = absoluteUrl(decodeHtml(m[1]), base);
+    if (!url || seen.has(url) || !CV3_FICHA.test(url)) continue;
     seen.add(url);
-    const dom = /data-domain\s*=\s*["']([^"']*)["']/i.exec(attrs);
-    const lang = /data-lang\s*=\s*["']([^"']*)["']/i.exec(attrs);
-    out.push({ url, server: dom ? dom[1] : prettyServer(hostOf(url)), lang: lang ? lang[1] : '' });
+    const inner = m[2];
+    const p = /<p[^>]*>([\s\S]{0,160}?)<\/p>/i.exec(inner);
+    const alt = /<img\b[^>]*\balt="([^"]*)"/i.exec(inner);
+    const img = /<img\b[^>]*\bsrc="?([^"\s>]+)"?/i.exec(inner);
+    const span = /<span class="year[^"]*"[^>]*>([^<]*)<\/span>/i.exec(inner);
+    const title = cleanTitle((p && stripTags(p[1])) || (alt && alt[1].replace(/^película\s+/i, '')) || '')
+      || titleFromSlug(url);
+    if (!title) continue;
+    const kind = /\/serie\//i.test(url) ? 'series' : 'movie';
+    const slug = url.replace(base, '').replace(/^\/(?:pelicula|serie)\//, '').replace(/\/+$/, '');
+    out.push({
+      title,
+      url,
+      poster: img ? absoluteUrl(decodeHtml(img[1]), base) : undefined,
+      year: yearOf(span ? span[1] : '') || yearOf(title),
+      kind,
+      ref: `${kind}:${slug}`,
+    });
+  }
+  return out.slice(0, 14);
+}
+
+/**
+ * Extrae del JS del reproductor el mapa de servidores y la clave XOR.
+ * El sitio la parte en trozos: `key = 'a45f04ce'+'-'+'2394'+…`.
+ */
+function cv3ParsePlayerScript(html) {
+  const s = String(html || '');
+  const servers = {};
+  const sm = /servers\s*=\s*\{([\s\S]{0,800}?)\}/.exec(s);
+  if (sm) {
+    for (const m of sm[1].matchAll(/(\d+)\s*:\s*['"]([^'"]+)['"]/g)) servers[m[1]] = decodeHtml(m[2]);
+  }
+  const km = /key\s*=\s*((?:['"][^'"]*['"]\s*\+?\s*)+)/.exec(s);
+  const key = km ? [...km[1].matchAll(/['"]([^'"]*)['"]/g)].map((m) => decodeHtml(m[1])).join('') : '';
+  return { servers, key };
+}
+
+/** `<?token=…>` de la ficha (URL absoluta del host del player). */
+function cv3ParseTokens(html, base) {
+  const out = [];
+  const seen = new Set();
+  for (const m of String(html || '').matchAll(/https?:\/\/[a-z0-9.-]+\/\?token=([A-Za-z0-9_-]+)/gi)) {
+    const token = m[1];
+    if (seen.has(token)) continue;
+    seen.add(token);
+    out.push({ token, url: absoluteUrl(m[0], base), id: token[0], payload: token.slice(1) });
   }
   return out;
 }
 
-function chParseDetail(html, base) {
-  const s = String(html || '');
+/** `servers[token[0]] + XOR(atob(token.slice(1)), key)` — igual que el player. */
+function cv3DecodeToken(token, servers, key) {
+  if (!token || !servers || !key) return '';
+  const prefix = servers[String(token)[0]];
+  if (!prefix) return '';
+  const decoded = Buffer.from(String(token).slice(1), 'base64').toString('latin1');
+  let out = '';
+  for (let i = 0; i < decoded.length; i += 1) {
+    out += String.fromCharCode(decoded.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+  }
+  return prefix + out;
+}
+
+async function cv3Embeds(site, pageHtml, pageUrl) {
+  const tokens = cv3ParseTokens(pageHtml, site.base());
+  if (!tokens.length) return [];
+  const player = await read(site, tokens[0].url, 'content', { referer: pageUrl, timeoutMs: 15000 });
+  const { servers, key } = cv3ParsePlayerScript(player.body);
+  if (!key || !Object.keys(servers).length) return [];
+  const out = [];
+  const seen = new Set();
+  for (const t of tokens) {
+    const url = cv3DecodeToken(t.token, servers, key);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    out.push({ url, server: prettyServer(hostOf(url)) });
+  }
+  return out;
+}
+
+async function cv3Search(site, query) {
+  const b = site.base();
+  const page = await read(site, `${b}${site.searchPath(query)}`, 'search', { referer: `${b}/`, timeoutMs: 15000 });
+  return cv3ParseSearch(page.body, b);
+}
+
+async function cv3Meta(site, ref) {
+  const b = site.base();
+  const [kind, ...rest] = String(ref || '').split(':');
+  const slug = rest.join(':') || kind;
+  const isSeries = kind === 'series';
+  const url = `${b}/${isSeries ? 'serie' : 'pelicula'}/${encodeURIComponent(slug)}`;
+  const page = await read(site, url, 'content', { referer: `${b}/`, timeoutMs: 20000 });
+  const year = yearOf(metaContent(page.body, 'og:title')) || yearOf(slug);
   return {
-    title: titleFromHtml(s),
-    poster: absoluteUrl(metaContent(s, 'og:image'), base),
-    description: metaContent(s, 'og:description') || metaContent(s, 'description'),
-    year: yearOf(metaContent(s, 'og:title')),
-    servers: chParseServers(s, base),
+    title: stripYear(titleFromHtml(page.body), year) || titleFromSlug(url),
+    poster: absoluteUrl(metaContent(page.body, 'og:image'), b),
+    description: metaContent(page.body, 'og:description') || metaContent(page.body, 'description'),
+    year,
+    kind: isSeries ? 'series' : 'movie',
+    slug,
+    url,
   };
 }
 
-/** ROT13 (VOE/CineHDPlus codifican así el destino). */
-function rot13(s) {
-  return String(s || '').replace(/[a-z]/gi, (c) => {
-    const base = c <= 'Z' ? 65 : 97;
-    return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
-  });
-}
-
-/** El último salto esconde la URL en base64 o base64+ROT13. */
-function chDecodeTarget(value) {
-  const raw = String(value || '').trim();
-  if (!raw) return '';
-  const variants = [];
-  const b64 = (() => {
-    try {
-      return Buffer.from(raw, 'base64').toString('utf8');
-    } catch (_) {
-      return '';
+/** Episodios de `/serie/<slug>/temporada-N` (`/serie/<slug>/episodio-<S>x<E>`) */
+async function cv3Episodes(site, ref, season = 1) {
+  const [, ...rest] = String(ref || '').split(':');
+  const slug = rest.join(':') || String(ref || '');
+  return epsCache.getOrSet(`pv:cv3:eps:${slug}:${season}`, async () => {
+    const b = site.base();
+    const url = `${b}/serie/${encodeURIComponent(slug)}/temporada-${season}`;
+    const page = await read(site, url, 'content', { referer: `${b}/serie/${slug}`, timeoutMs: 20000 })
+      .catch(() => null);
+    if (!page) return [];
+    const out = [];
+    const seen = new Set();
+    const re = /href="([^"]*\/serie\/[^"]+\/episodio-(\d+)x(\d+)[^"]*)"/gi;
+    let m;
+    while ((m = re.exec(page.body))) {
+      const link = absoluteUrl(decodeHtml(m[1]), b);
+      if (!link || seen.has(link)) continue;
+      seen.add(link);
+      out.push({
+        season: Number(m[2]) || season,
+        episode: Number(m[3]) || out.length + 1,
+        url: link,
+      });
     }
-  })();
-  if (b64) {
-    variants.push(b64, rot13(b64));
-  }
-  variants.push(rot13(raw), raw);
-  for (const v of variants) {
-    const t = v.trim();
-    if (/^https?:\/\//i.test(t)) return t;
-    if (/^[a-z0-9.-]+\.[a-z]{2,}\//i.test(t)) return `https://${t}`;
-  }
-  return '';
-}
-
-const RE_FORM = /<form\b[^>]*action\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/form>/i;
-const RE_FIELD = /<input\b[^>]*name\s*=\s*["']([^"']+)["'][^>]*value\s*=\s*["']([^"']*)["'][^>]*>/gi;
-
-function formOf(html) {
-  const m = RE_FORM.exec(String(html || ''));
-  if (!m) return null;
-  const fields = {};
-  let f;
-  RE_FIELD.lastIndex = 0;
-  while ((f = RE_FIELD.exec(m[2]))) fields[f[1]] = decodeHtml(f[2]);
-  return { action: decodeHtml(m[1]), fields };
-}
-
-/**
- * Cadena del player de CineHDPlus:
- *   player.php?h=… → goto.php?h=… → POST rd.php → go_ddh.php?h=…
- *   → POST redir_ddh.php → formulario con `vid` cifrado → embed real.
- */
-async function chChain(serverUrl) {
-  const referer = serverUrl;
-  let r = await hop(serverUrl, { referer, timeoutMs: 12000 });
-  const goto = /(?:src|href)\s*=\s*["']([^"']*goto\.php\?h=[^"']+)["']/i.exec(r.body || '');
-  if (!goto) return '';
-  let pageUrl = absoluteUrl(goto[1], CH_API);
-
-  r = await hop(pageUrl, { referer, timeoutMs: 12000 });
-  let form = formOf(r.body);
-  if (!form || !form.fields.url) return '';
-  r = await hop(absoluteUrl(form.action, CH_API), {
-    referer: pageUrl, timeoutMs: 12000, form: { url: form.fields.url },
+    return out;
   });
-  if (!r.location) return '';
-  pageUrl = absoluteUrl(r.location, CH_API);
-
-  r = await hop(pageUrl, { referer: absoluteUrl(form.action, CH_API), timeoutMs: 12000 });
-  form = formOf(r.body);
-  if (!form || !form.fields.url) return '';
-  r = await hop(absoluteUrl(form.action, CH_API), {
-    referer: pageUrl,
-    timeoutMs: 12000,
-    form: { ...form.fields, dl: '0' },
-  });
-  if (r.location) return absoluteUrl(r.location, CH_API);
-
-  // Último paso: formulario hacia el host final con `vid` cifrado.
-  const last = formOf(r.body);
-  if (!last) return '';
-  const target = chDecodeTarget(last.fields.vid);
-  if (target) return target;
-  const post = await hop(last.action, {
-    referer: pageUrl, timeoutMs: 12000, form: last.fields,
-  });
-  return post.location ? absoluteUrl(post.location, last.action) : '';
 }
 
-async function chSearch(site, query) {
-  const b = site.base();
-  const page = await read(site, `${b}${site.searchPath(query)}`, 'search', { referer: `${b}/`, timeoutMs: 15000 });
-  return chParseSearch(page.body, b);
-}
-
-async function chMeta(site, ref) {
-  const b = site.base();
-  const url = /^https?:/i.test(ref) ? ref : `${b}/${pathOf(ref)}`;
-  const page = await read(site, url, 'content', { referer: `${b}/`, timeoutMs: 20000 });
-  const d = chParseDetail(page.body, b);
-  if (!d.title) throw new Error(`CineHDPlus: ficha no encontrada (${ref})`);
-  return { ...d, kind: /\/serie-/i.test(url) ? 'series' : 'movie', url };
-}
-
-async function chStreams(site, ref, want, opts = {}) {
-  const meta = await chMeta(site, ref);
-  const diag = { site: site.key, page: meta.url, servers: meta.servers.length, embeds: 0 };
-  const embeds = [];
-  for (const srv of meta.servers.slice(0, 3)) {
-    try {
-      // eslint-disable-next-line no-await-in-loop
-      const url = await chChain(srv.url);
-      if (url) embeds.push({ url, server: srv.server, lang: srv.lang });
-    } catch (e) {
-      log('CineHDPlus', `${srv.server}:`, e.message);
+async function cv3Streams(site, ref, want, opts = {}) {
+  const meta = await cv3Meta(site, ref);
+  const diag = { site: site.key, page: meta.url };
+  let pageUrl = meta.url;
+  if (!want.movie) {
+    const eps = await cv3Episodes(site, ref, want.season);
+    diag.episodes = eps.length;
+    const hit = eps.find((e) => Number(e.season) === Number(want.season) && Number(e.episode) === Number(want.episode));
+    if (!hit) {
+      diag.reason = `episodio T${want.season}E${want.episode} no publicado`;
+      return tagDiag([], diag);
     }
+    pageUrl = hit.url;
+    diag.episodeUrl = pageUrl;
   }
+  const page = await read(site, pageUrl, 'content', { referer: meta.url, timeoutMs: 15000 });
+  const embeds = await cv3Embeds(site, page.body, pageUrl);
   diag.embeds = embeds.length;
   if (!embeds.length) {
-    diag.reason = 'la cadena cifrada del player no devolvió embed';
+    diag.reason = 'el player no publicó servidores descifrables';
     return tagDiag([], diag);
   }
-  const resolved = await resolveEmbedList(embeds, {
-    referer: meta.url, concurrency: 3, budgetMs: 22000, probe: !!opts.probe,
+  const resolved = await resolveEmbedList(embeds.slice(0, 8), {
+    referer: pageUrl, concurrency: 3, budgetMs: 22000, probe: !!opts.probe,
   });
   if (resolved && resolved.diag) diag.resolve = resolved.diag;
   return finish(site, resolved || [], want, diag);
@@ -719,11 +694,9 @@ async function pjMeta(site, ref) {
     url: `${b}${item.url || (kind === 'series' ? '/serie/' : '/pelicula/') + slug}`,
     playerUrl: kind === 'movie' ? (item.player_url || '') : '',
     itemId: item.catalog_item_id || json.catalog_item_id,
-    seasons: item.number_of_seasons || 0,
   };
 }
 
-/** Episodios de una temporada: {season, episode, playerUrl, title}. */
 async function pjEpisodes(site, ref, season = 1) {
   const { slug, kind } = pjRefParts(ref);
   if (kind !== 'series') return [];
@@ -882,7 +855,6 @@ async function lmPlayer(site, postId) {
     .filter((e) => e.url);
 }
 
-/** Episodios de una temporada (LaMovie). */
 async function lmEpisodes(site, ref, season = 1) {
   const { kind, id, slug } = lmRefParts(ref);
   if (kind !== 'series') return [];
@@ -939,67 +911,14 @@ async function lmStreams(site, ref, want, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// PelisGO / PelisPedia (hoy inaccesibles desde servidores)
-// ---------------------------------------------------------------------------
-
-const PG_FICHA = /\/(?:movies|series|pelicula|serie)\/[a-z0-9-]{3,}/i;
-
-function pgParseSearch(html, base) {
-  return cardsFrom(html, base, PG_FICHA).slice(0, 14).map((c) => {
-    const slug = c.url.replace(base, '').replace(/^\/+/, '').replace(/\/+$/, '');
-    const kind = /\/(?:series|serie)\//i.test(c.url) ? 'series' : 'movie';
-    return { ...c, slug, kind, ref: `${kind}:${slug}` };
-  });
-}
-
-async function pgSearch(site, query) {
-  const b = site.base();
-  const page = await read(site, `${b}${site.searchPath(query)}`, 'search', { referer: `${b}/`, timeoutMs: 12000 });
-  return pgParseSearch(page.body, b);
-}
-
-async function pgMeta(site, ref) {
-  const b = site.base();
-  const url = /^https?:/i.test(ref) ? ref : `${b}/${pathOf(ref)}`;
-  const page = await read(site, url, 'content', { referer: `${b}/`, timeoutMs: 15000 });
-  return {
-    title: titleFromHtml(page.body),
-    poster: absoluteUrl(metaContent(page.body, 'og:image'), b),
-    description: metaContent(page.body, 'og:description') || metaContent(page.body, 'description'),
-    year: yearOf(metaContent(page.body, 'og:title')),
-    kind: /\/(?:series|serie)\//i.test(url) ? 'series' : 'movie',
-    url,
-  };
-}
-
-async function pgStreams(site, ref, want, opts = {}) {
-  const meta = await pgMeta(site, ref);
-  const diag = { site: site.key, page: meta.url };
-  const page = await read(site, meta.url, 'content', { referer: `${site.base()}/`, timeoutMs: 15000 });
-  const embeds = iframesOf(page.body, page.url);
-  diag.embeds = embeds.length;
-  if (!embeds.length) {
-    diag.reason = 'la web monta los servidores por JavaScript (sin embeds en el HTML)';
-    return tagDiag([], diag);
-  }
-  const resolved = await resolveEmbedList(embeds.slice(0, 4), {
-    referer: page.url, concurrency: 3, budgetMs: 18000, probe: !!opts.probe,
-  });
-  if (resolved && resolved.diag) diag.resolve = resolved.diag;
-  return finish(site, resolved || [], want, diag);
-}
-
-// ---------------------------------------------------------------------------
 // Interfaz de fuente
 // ---------------------------------------------------------------------------
 
 const IMPL = {
-  pf: { search: pfSearch, meta: pfMeta, streams: pfStreams },
-  ch: { search: chSearch, meta: chMeta, streams: chStreams },
+  vpu: { search: vpuSearch, meta: vpuMeta, streams: vpuStreams },
+  cv3: { search: cv3Search, meta: cv3Meta, streams: cv3Streams },
   pj: { search: pjSearch, meta: pjMeta, streams: pjStreams },
   lm: { search: lmSearch, meta: lmMeta, streams: lmStreams },
-  pg: { search: pgSearch, meta: pgMeta, streams: pgStreams },
-  pp: { search: pgSearch, meta: pgMeta, streams: pgStreams },
 };
 
 function createSource(site) {
@@ -1029,6 +948,7 @@ async function getMeta(site, ref) {
 async function getEpisodes(site, ref, season = 1) {
   if (site.key === 'pj') return pjEpisodes(site, ref, season);
   if (site.key === 'lm') return lmEpisodes(site, ref, season);
+  if (site.key === 'cv3') return cv3Episodes(site, ref, season);
   return [];
 }
 
@@ -1060,21 +980,19 @@ module.exports = {
   // parsers y utilidades (tests)
   cleanTitle,
   cardsFrom,
-  titleFromSlug,
   iframesOf,
-  formOf,
-  rot13,
-  chDecodeTarget,
-  pfParseSearch,
-  pfParseDetail,
-  pfResolveHash,
-  chParseSearch,
-  chParseServers,
-  chParseDetail,
+  titleFromSlug,
+  b64decode,
+  vpuParseSearch,
+  vpuParseDetail,
+  vpuServers,
+  cv3ParseSearch,
+  cv3ParsePlayerScript,
+  cv3ParseTokens,
+  cv3DecodeToken,
   pjParseSearch,
   pjHit,
   lmParseSearch,
   lmHit,
-  pgParseSearch,
   finish,
 };
