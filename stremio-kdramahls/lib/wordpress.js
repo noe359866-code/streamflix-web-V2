@@ -36,6 +36,18 @@ const SITES = [
     episodeRe: /\/ver\/([a-z0-9][a-z0-9-]*?)-s(\d{1,2})x(\d{1,3})\/?/gi,
   },
   {
+    key: 'dex',
+    label: 'DoramaExpress',
+    base: 'https://doramaexpress.com',
+    searchPath: '/?s={q}',
+    detailPath: '/serie/{slug}/',
+    seriesRe: /\/serie\/([a-z0-9][a-z0-9-]*)\/?/gi,
+    episodePaths: ['/episodio/{slug}-{S}x{E}/', '/episodio/{slug}-{S}x{E}'],
+    episodeRe: /\/episodio\/([a-z0-9][a-z0-9-]*?)-(\d{1,2})x(\d{1,3})\/?/gi,
+    // Los reproductores están tras un temporizador/VIP: se intenta igual y el
+    // diagnóstico dirá si la web no expone ningún embed.
+  },
+  {
     key: 'dfb',
     label: 'DoramasFlix.beer',
     base: 'https://doramasflix.beer',
@@ -92,12 +104,27 @@ function parseSearchResults(html, site = SITES[0]) {
     if (!raw || raw.length < 2) continue;
     const slug = cleanSlug(raw);
     if (seen.has(slug)) continue;
-    // Título: <h3> cercano, texto del ancla o, si no hay nada, el slug
+    // Título: texto del propio ancla (lo más fiable), luego un <h2>/<h3>
+    // cercano dentro de la misma tarjeta y, si no hay nada, el slug.
+    const before = s.slice(Math.max(0, m.index - 400), m.index);
+    const openTag = /<a\b[^>]*$/i.exec(before);
+    const anchorStart = openTag ? m.index - openTag[0].length : -1;
+    const anchorEnd = s.indexOf('</a>', m.index);
+    const anchorHtml = anchorStart >= 0 && anchorEnd > m.index ? s.slice(anchorStart, anchorEnd) : '';
+    const anchorText = stripTags(anchorHtml).trim();
+
     const start = Math.max(0, m.index - 300);
     const around = s.slice(start, m.index + m[0].length + 400);
-    const text = stripTags((/<h3[^>]*>([\s\S]{2,160}?)<\/h3>/i.exec(around) || [])[1] || '')
-      || stripTags((/<a\b[^>]*>[\s\S]{0,400}?<\/a>/i.exec(s.slice(m.index - 200, m.index + 600)) || [])[0] || '')
-      || '';
+    const headingText = stripTags(
+      (/<h[1-4][^>]*>([\s\S]{2,160}?)<\/h[1-4]>/i.exec(anchorHtml) || [])[1]
+      || (/<h[1-4][^>]*>([\s\S]{2,160}?)<\/h[1-4]>/i.exec(around) || [])[1]
+      || ''
+    ).trim();
+
+    let text = '';
+    if (anchorText.length >= 2 && anchorText.length <= 120) text = anchorText;
+    else if (headingText.length >= 2) text = headingText;
+
     seen.add(slug);
     out.push({ slug, title: decodeHtml(text || slug.replace(/-/g, ' ')) });
   }
@@ -130,9 +157,12 @@ function parseDetail(html, site = SITES[0]) {
 
   // Muchas fichas solo enlazan parte del listado: si declaran el total, se
   // completa la temporada 1 (los capítulos que no existan darán 0 streams).
-  const declared = /(\d{1,3})\s*(?:Episodios|Episodes|Capítulos)/i.exec(s);
+  const plain = stripTags(s).replace(/\s+/g, ' ');
+  const declared = /(\d{1,3})\s*(?:Episodios|Episodes|Capítulos)\b/i.exec(plain)
+    || /(?:Episodios|Episodes|Capítulos)\s*[:•·]?\s*(\d{1,3})\b/i.exec(plain)
+    || /S(\d{1,2})\s*EP(\d{1,3})/i.exec(plain);
   if (declared && eps.every((x) => x.season === 1)) {
-    const total = Math.min(Number(declared[1]) || 0, 300);
+    const total = Math.min(Number(declared[declared.length - 1]) || 0, 300);
     if (total > eps.length) {
       const have = new Set(eps.map((x) => x.episode));
       for (let i = 1; i <= total; i++) {
@@ -141,7 +171,7 @@ function parseDetail(html, site = SITES[0]) {
       eps.sort((a, b) => a.episode - b.episode);
     }
   }
-  return { title, year, poster, episodes: eps };
+  return { title, year, poster, episodes: eps, declaredTotal: declared ? Number(declared[declared.length - 1]) || null : null };
 }
 
 // ---------------------------------------------------------------------------
@@ -163,7 +193,15 @@ async function getMeta(slug, site = SITES[0]) {
     const url = site.base + fillTemplate(site.detailPath, { slug: cleanSlug(slug) });
     const page = await getPage(url, { referer: site.base + '/', timeoutMs: 15000 });
     const info = parseDetail(page.body, site);
-    if (!info.episodes.length) throw new Error(`${site.label}: sin episodios en ${url}`);
+    if (!info.episodes.length) {
+      // Algunas fichas cargan el listado por JS: si declaran el total, se usa.
+      const total = Math.min(info.declaredTotal || 0, 300);
+      if (total > 0) {
+        for (let i = 1; i <= total; i++) info.episodes.push({ season: 1, episode: i, url: null });
+      } else {
+        throw new Error(`${site.label}: sin episodios en ${url}`);
+      }
+    }
     for (const ep of info.episodes) {
       if (ep.url) epUrlCache.set(`wp:url:${site.key}:${cleanSlug(slug)}:${ep.season}x${ep.episode}`, ep.url);
     }

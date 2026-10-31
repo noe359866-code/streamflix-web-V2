@@ -9,7 +9,7 @@
  * Fuentes (todas se pueden filtrar con ADDON_SOURCES):
  *   dyt              DoramasYT
  *   dfx-dfx/dfi/dsa  DoramasFlix (.co), DoramasFlix.in, Doramasia
- *   wp-tdr/wp-dfb    TuDorama, DoramasFlix.beer
+ *   wp-tdr/wp-dex/wp-dfb  TuDorama, DoramaExpress, DoramasFlix.beer
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */

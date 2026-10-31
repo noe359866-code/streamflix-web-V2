@@ -6,7 +6,8 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > **Cómo funciona:** abres cualquier serie en Stremio → el addon recibe
 > el ID de IMDb (`tt1234567` o `tt1234567:1:3`) → resuelve el título real
 > (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix**
-> (`.co` y `.in`), **Doramasia**, **TuDorama** y **DoramasFlix.beer** → devuelve
+> (`.co` y `.in`), **Doramasia**, **TuDorama**, **DoramaExpress** y
+> **DoramasFlix.beer** → devuelve
 > únicamente enlaces **HLS (`.m3u8`)** del episodio que estás viendo.
 > Cualquier MP4/MKV se descarta.
 
@@ -128,10 +129,11 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `dfx-dfi` | DoramasFlix.in | GraphQL + `/?s=` | `/doramas-online/<slug>` | `/episodios/<slug>-SxE` |
 | `dfx-dsa` | Doramasia | GraphQL + `/?s=` | `/doramas/<slug>` | `/capitulos/<slug>-SxE` |
 | `wp-tdr` | TuDorama | `/?s=` | `/serie/<slug>/` | `/ver/<slug>-s<S>x<E>/` |
+| `wp-dex` | DoramaExpress | `/?s=` | `/serie/<slug>/` | `/episodio/<slug>-<S>x<E>/` |
 | `wp-dfb` | DoramasFlix.beer | `/?s=` | `/series/<slug>/` | `/episodios/<slug>-<S>x<EE>/` |
 
 Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
-API GraphQL); las dos últimas usan el adaptador WordPress genérico
+API GraphQL); las tres últimas usan el adaptador WordPress genérico
 (`lib/wordpress.js`). El `label` que aparece en cada stream es el de la web de
 la que sale, así que en Stremio se distingue el origen.
 
@@ -151,6 +153,13 @@ la que sale, así que en Stremio se distingue el origen.
   *Descargas* (`cdn.tudorama.com/esp/download-N.php?id=…`), que sirven una
   página intermedia sin el reproductor: el addon la sigue y busca dentro
   (iframes, JSON, hosts conocidos) pero hoy no hay `.m3u8`.
+- **DoramaExpress** ⚠️ búsqueda `/?s=` → ficha `/serie/<slug>/` (declara
+  “Temporadas N / Episodios M” y, si el listado no está en el HTML, el addon
+  genera `1x01…1xN` con `/episodio/<slug>-<S>x<E>/`) → el capítulo monta sus
+  players con JavaScript tras un temporizador de 60 s y ofrece servidores
+  propios (“Abyss”, “Dual Latino”), así que hoy devuelve 0 embeds. El mapeo de
+  temporada/episodio sí funciona, que es lo que faltaba para tenerla como
+  fuente propia.
 - **DoramasFlix.beer** ⚠️ es otro sitio (WordPress) con catálogo propio, mucho
   más centrado en estrenos 2026 (`tigers-sniff-the-rose-2026`); el slug del
   episodio no lleva el año. Búsqueda `/?s=` operativa, pero su índice no
@@ -199,8 +208,8 @@ La vía real es el proxy o self-hosting en una IP doméstica.
 que sí responden desde el hosting:
 
 ```bash
-ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dfb   # por defecto: todas
-ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dfb      # sin DoramasYT
+ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb   # por defecto: todas
+ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb      # sin DoramasYT
 ```
 
 ## Variables de entorno
@@ -208,9 +217,9 @@ ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dfb      # sin DoramasYT
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dfb` |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb` |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
-| `WP_SITES` | `tdr,dfb` | sitios WordPress (TuDorama, DoramasFlix.beer) |
+| `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
 | `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasarla al proxy |
 | `BLOCK_MS` | `1200000` | minutos (ms) que un host bloqueado queda aparcado |
@@ -309,7 +318,7 @@ stremio-kdramahls/
 │   ├── pipeline.js       # IMDb -> búsqueda -> ficha -> embeds -> HLS
 │   ├── doramasyt.js      # ficha, caplist, players, /reproductor
 │   ├── doramasflix.js    # familia Next.js: .co / .in / Doramasia (espejos)
-│   ├── wordpress.js      # adaptador WP: TuDorama y DoramasFlix.beer
+│   ├── wordpress.js      # adaptador WP: TuDorama, DoramaExpress y .beer
 │   ├── blocklist.js      # hosts bloqueados (Cloudflare) con caducidad
 │   ├── resolvers.js      # Filemoon, Vidhide, StreamWish, Lulu, Byse, genérico
 │   ├── http.js           # fetch con cookies, redirects manuales, proxy, límites
@@ -342,7 +351,7 @@ Variables de entorno:
   espejo (`/doramas/…` o `/doramas-online/…`) → capítulo
   (`/capitulos/…` o `/episodios/…`, se prueban ambas) → iframes +
   `server.json.link` + wrappers `embedshortener` → resolver HLS.
-- **TuDorama / DoramasFlix.beer:** búsqueda `/?s=` → ficha
+- **TuDorama / DoramaExpress / DoramasFlix.beer:** búsqueda `/?s=` → ficha
   (`/serie/…` o `/series/…`) para sacar el mapa de episodios → página del
   capítulo → iframes, `data-*`, JSON embebido, enlaces a reproductores
   conocidos y endpoints de descarga → resolver HLS.

@@ -12,8 +12,8 @@ const DFB = wp.SITES.find((s) => s.key === 'dfb');
 // Configuración
 // ---------------------------------------------------------------------------
 
-test('SITES: incluye TuDorama y DoramasFlix.beer', () => {
-  assert.deepEqual(wp.SITES.map((s) => s.key), ['tdr', 'dfb']);
+test('SITES: incluye TuDorama, DoramaExpress y DoramasFlix.beer', () => {
+  assert.deepEqual(wp.SITES.map((s) => s.key), ['tdr', 'dex', 'dfb']);
   assert.equal(TDR.base, 'https://tudorama.com');
   assert.equal(DFB.base, 'https://doramasflix.beer');
 });
@@ -173,4 +173,49 @@ test('extractEmbeds: rutas relativas de API (builds nuevas de Next.js)', () => {
   const html = '<script>{"servers":[{"link":"/api/embed/vincenzo-1x3?s=1"}]}</script>';
   const out = wp.extractEmbeds(html, 'https://doramasia.com/capitulos/vincenzo-1x3');
   assert.deepEqual(out.map((e) => e.url), ['https://doramasia.com/api/embed/vincenzo-1x3?s=1']);
+});
+
+const DEX = wp.SITES.find((s) => s.key === 'dex');
+
+test('SITES: incluye DoramaExpress con /serie y /episodio', () => {
+  assert.ok(DEX, 'falta el sitio dex');
+  assert.equal(DEX.base, 'https://doramaexpress.com');
+  assert.equal(DEX.detailPath, '/serie/{slug}/');
+  assert.deepEqual(DEX.episodePaths, ['/episodio/{slug}-{S}x{E}/', '/episodio/{slug}-{S}x{E}']);
+});
+
+test('parseSearchResults: DoramaExpress (/serie/<slug>/)', () => {
+  const html = `
+    <h2 class="title"><a href="https://doramaexpress.com/serie/vincenzo/" title="Vincenzo">Vincenzo</a></h2>
+    <h2 class="title"><a href="https://doramaexpress.com/serie/agente-kim-reactivado/">Agente Kim reactivado</a></h2>`;
+  const out = wp.parseSearchResults(html, DEX);
+  assert.deepEqual(out.map((x) => x.slug), ['vincenzo', 'agente-kim-reactivado']);
+  assert.equal(out[0].title, 'Vincenzo');
+});
+
+test('parseDetail: DoramaExpress (Episodios 20 + enlaces /episodio/)', () => {
+  const html = `
+    <h1>Vincenzo</h1>
+    <div>Episodios <span>20</span></div>
+    <a href="https://doramaexpress.com/episodio/vincenzo-1x1/">1x01</a>
+    <a href="https://doramaexpress.com/episodio/vincenzo-1x2/">1x02</a>`;
+  const d = wp.parseDetail(html, DEX);
+  assert.equal(d.title, 'Vincenzo');
+  assert.equal(d.declaredTotal, 20);
+  assert.equal(d.episodes.length, 20);
+  assert.deepEqual(d.episodes.slice(0, 2).map((e) => e.episode), [1, 2]);
+  assert.ok(d.episodes[0].url.endsWith('/episodio/vincenzo-1x1/'));
+});
+
+test('parseDetail: ficha sin listado pero con S1 EP20 (fallback)', () => {
+  const d = wp.parseDetail('<h1>Otra serie</h1><span>HD 1080P</span><span>S1 EP20</span>', DEX);
+  assert.equal(d.declaredTotal, 20);
+  assert.equal(d.episodes.length, 20);
+});
+
+test('fillTemplate: URL de episodio de DoramaExpress', () => {
+  assert.equal(
+    wp.fillTemplate(DEX.episodePaths[0], { slug: 'vincenzo', S: 1, E: 3 }),
+    '/episodio/vincenzo-1x3/'
+  );
 });
