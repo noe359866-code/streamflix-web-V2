@@ -1,15 +1,19 @@
-version: 15 expires: 2026-10-31T21:20:14.4509317Z parts: 30
-longitudes de parte: 24,16
-concat bytes 704 iv 12 payload 555
-  ✗ sha256(concat): Unsupported state or unable to authenticate data
-  ✗ sha256(concat hex str): Unsupported state or unable to authenticate data
-  ✗ sha256(join b64): Unsupported state or unable to authenticate data
-  ✗ concat[0:32]: Unsupported state or unable to authenticate data
-  ✗ concat[-32:]: Unsupported state or unable to authenticate data
-  ✗ md5(concat)x2: Unsupported state or unable to authenticate data
-  ✗ sha256(parts[0..2]): Unsupported state or unable to authenticate data
+== voe mirror ==
+  mirror: https://shanelocaldog.com/e/svuuza1e9vsm
+  200 len=127253
+  /api/: 
+  fetch: 
+  scripts: https://static.ads-twitter.com/uwt.js | https://imasdk.googleapis.com/js/sdkloader/ima3.js | https://cdnjs.cloudflare.com/ajax/libs/html5shiv/3.7.3/html5shiv.min.js | https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js | https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=Array.prototype.includes,Object.fromEntries,URLSearchParams,Intl.Locale,Intl.getCanonicalLocales&flags=gated | https://shanelocaldog.com/build/assets/base.DLdCRf7_.js
+  window data: no
+  ctx: <body> <style>body{ --bs-body-bg: #0a0d15; --player-background-color: #000; } .modal-backdrop{ z-index: 9; } body{ overflow: hidden; background-color: #000000; }</style> <div style="display: block;position:relative;width:100%;height:100%;max-height:100%;"> <script> function iOS() { return ['iPad', '
 
-frame playback: 200 <!doctype html> <html lang="en"> <head> <meta charset="utf-8" /> <link rel="icon" type="image/svg+xml" href="/assets/images/logo.svg" /> <meta name="viewport" content="width=device-width, initial-scale=1" /> <title>Byse 
-  frame JSON ERR Unexpected token '<', "<!doctype "... is not valid JSON
+== byse endpoints ==
+  GET /api/videos/tse927kxyjui/embed/playback -> 405  {"error":"method not allowed"} 
+  POST /api/videos/tse927kxyjui/embed/playback -> 405  {"error":"method not allowed"} 
+  GET /api/videos/tse927kxyjui/sources -> 404  {"error":"resource not found"} 
+  GET /api/videos/tse927kxyjui/stream -> 404  {"error":"resource not found"} 
+  GET /api/videos/tse927kxyjui/hls -> 404  {"error":"resource not found"} 
+  GET /api/videos/tse927kxyjui/playback -> 405  {"error":"method not allowed"} 
+  GET /api/videos/tse927kxyjui/manifest -> 404  {"error":"resource not found"} 
 
 DONE
