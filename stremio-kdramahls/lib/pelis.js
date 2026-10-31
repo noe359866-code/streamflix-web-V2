@@ -384,9 +384,11 @@ async function pfSearch(site, query) {
   return pfParseSearch(page.body, b);
 }
 
+const pathOf = (ref) => String(ref || '').replace(/^(?:movie|series):/i, '').replace(/^\/+/, '');
+
 async function pfMeta(site, ref) {
   const b = site.base();
-  const url = /^https?:/i.test(ref) ? ref : `${b}/${String(ref).replace(/^\/+/, '')}`;
+  const url = /^https?:/i.test(ref) ? ref : `${b}/${pathOf(ref)}`;
   const page = await read(site, url, 'content', { referer: `${b}/`, timeoutMs: 20000 });
   const d = pfParseDetail(page.body, b);
   if (!d.title) throw new Error(`PelisForte: ficha no encontrada (${ref})`);
@@ -581,7 +583,7 @@ async function chSearch(site, query) {
 
 async function chMeta(site, ref) {
   const b = site.base();
-  const url = /^https?:/i.test(ref) ? ref : `${b}/${String(ref).replace(/^\/+/, '')}`;
+  const url = /^https?:/i.test(ref) ? ref : `${b}/${pathOf(ref)}`;
   const page = await read(site, url, 'content', { referer: `${b}/`, timeoutMs: 20000 });
   const d = chParseDetail(page.body, b);
   if (!d.title) throw new Error(`CineHDPlus: ficha no encontrada (${ref})`);
@@ -923,7 +925,7 @@ async function pgSearch(site, query) {
 
 async function pgMeta(site, ref) {
   const b = site.base();
-  const url = /^https?:/i.test(ref) ? ref : `${b}/${String(ref).replace(/^\/+/, '')}`;
+  const url = /^https?:/i.test(ref) ? ref : `${b}/${pathOf(ref)}`;
   const page = await read(site, url, 'content', { referer: `${b}/`, timeoutMs: 15000 });
   return {
     title: titleFromHtml(page.body),
