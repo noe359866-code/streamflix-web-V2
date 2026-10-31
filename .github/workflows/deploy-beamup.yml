@@ -1,0 +1,48 @@
+name: Deploy to Beamup
+run-name: Deploy to Beamup by @${{ github.actor }}
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'stremio-kdramahls/**'
+      - 'package.json'
+      - 'Procfile'
+      - '.github/workflows/deploy-beamup.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm --prefix stremio-kdramahls ci
+
+      - name: Test
+        run: npm --prefix stremio-kdramahls test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Deploy
+        uses: Stremio/beamup-deploy-action@v1.0.1
+        with:
+          ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
+          beamup_host: ${{ secrets.BEAMUP_HOST }}
+          username_github: ${{ secrets.USERNAME_GITHUB }}
+          project_name: ${{ secrets.PROJECT_NAME }}
