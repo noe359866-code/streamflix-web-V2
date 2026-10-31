@@ -15,6 +15,23 @@ const CASES = [
 ];
 
 (async () => {
+  // Diagnóstico directo de animeyt (API detrás del lector)
+  try {
+    const { getPageFallback } = require('../stremio-kdramahls/lib/http');
+    const ayt = require('../stremio-kdramahls/lib/animeyt');
+    const api = 'https://animeyt.cc/wp-json/aniyt/v1/catalog/search?q=one%20piece';
+    const raw = await getPageFallback(api, { timeoutMs: 9000 });
+    console.log('\n## animeyt api cruda');
+    console.log('  status', raw.status, 'via', raw.via || 'directo', 'len', raw.body.length);
+    console.log('  head:', String(raw.body).replace(/\s+/g, ' ').slice(0, 260));
+    const parsed = ayt.parseSearch(raw.body);
+    console.log('  parseSearch:', parsed.length, parsed.slice(0, 2).map((x) => x.title).join(' | '));
+    const hits = await ayt.searchShows('one piece');
+    console.log('  searchShows:', hits.length);
+  } catch (e) {
+    console.log('  animeyt diag error:', e.message);
+  }
+
   for (const c of CASES) {
     const src = pipeline.ALL_SOURCES.find((s) => s.key === c.key);
     if (!src) {

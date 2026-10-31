@@ -109,9 +109,9 @@ function parseServers(html) {
 async function embedOf(id) {
   try {
     const r = await postForm(`${base()}/ajax/embed`, { id }, {
-      referer: `${base()}/`, timeoutMs: 12000, headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      referer: `${base()}/`, timeoutMs: 12000,
     });
-    return String(r.body || '');
+    return String(r.text || '');
   } catch (_) {
     return '';
   }

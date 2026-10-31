@@ -44,10 +44,12 @@ async function get(url) {
 
 function jsonOf(body) {
   let s = String(body || '').trim();
-  // El lector puede envolver el JSON en un <pre>.
+  // El lector puede envolver el JSON en un <pre> (o devolver Markdown).
   const m = /<pre[^>]*>([\s\S]*?)<\/pre>/i.exec(s);
   if (m) s = m[1];
   s = decodeHtml(s).trim();
+  const start = s.search(/[[{]/);
+  if (start > 0) s = s.slice(start);
   try {
     return JSON.parse(s);
   } catch (_) {
@@ -126,7 +128,11 @@ async function searchShows(query) {
   if (q.length < 2) return [];
   return searchCache.getOrSet(`ayt:s:${q.toLowerCase()}`, async () => {
     const p = await get(`${base()}/wp-json/aniyt/v1/catalog/search?q=${encodeURIComponent(q)}`);
-    return parseSearch(p.body);
+    const hits = parseSearch(p.body);
+    if (!hits.length) {
+      log('animeyt', `sin resultados para "${q}" (${p.body.length} bytes, vía ${p.via || 'directo'})`);
+    }
+    return hits;
   });
 }
 

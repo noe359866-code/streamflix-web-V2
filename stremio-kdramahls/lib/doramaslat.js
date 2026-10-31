@@ -70,7 +70,9 @@ function parseSearch(html) {
     if (!title || title.length < 2) continue;
     seen.add(`${kind}:${slug}`);
     out.push({
-      title: title.replace(/\s+/g, ' ').trim(),
+      title: title.replace(/\s+/g, ' ').trim()
+        .replace(/\s*[–|-]\s*(?:doramas? latino|pel[ií]cula en espa[nñ]ol latino).*$/i, '')
+        .replace(/\s*[–|-]\s*$/, ''),
       ref: makeRef(kind, slug),
       kind,
       poster: (/src=["']([^"']+\.(?:webp|jpe?g|png))["']/i.exec(block) || [])[1] || '',
@@ -117,7 +119,7 @@ async function openOption(opt, referer) {
     timeoutMs: 12000,
     headers: { 'X-Requested-With': 'XMLHttpRequest' },
   });
-  const text = String(r.body || '');
+  const text = String(r.text || '');
   try {
     const json = JSON.parse(text);
     const url = embedUrlFrom(json.embed_url || json.embedUrl || json.url || json.src || '');
