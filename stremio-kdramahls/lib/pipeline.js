@@ -11,6 +11,7 @@
  *   dfx-dfx/dfi/dsa  DoramasFlix (.co), DoramasFlix.in, Doramasia
  *   wp-tdr/wp-dex/wp-dfb  TuDorama, DoramaExpress, DoramasFlix.beer
  *   dtp              DeTodoPelículas (Dooplay: series Y películas)
+ *   an-lat/an-aj/an-ia  Anime: Latanime, AnimeJara (series y películas), InfinityAnime
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -19,6 +20,7 @@ const dyt = require('./doramasyt');
 const dfx = require('./doramasflix');
 const wp = require('./wordpress');
 const dtp = require('./detodopeliculas');
+const anime = require('./anime');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
@@ -233,11 +235,96 @@ const DTP = {
   },
 };
 
+/**
+ * Anime (Latanime, AnimeJara, InfinityAnime).
+ *
+ * Cada ficha del sitio es una temporada; el mapeo de episodio lo hace
+ * `match.mapEpisode`. AnimeJara además tiene películas en `/movie/<slug>`,
+ * así que su adaptador acepta el tipo `movie`.
+ */
+function makeAnimeAdapter(site) {
+  const def = anime.createSource(site);
+  const supportsMovies = !!site.movies;
+  return {
+    key: def.key,
+    label: def.label,
+    supportsMovies,
+    async search(query) {
+      const hits = await def.searchShows(query);
+      return (hits || []).map((h) => ({
+        title: h.title || h.name,
+        year: h.year,
+        ref: h.slug,
+        poster: h.poster,
+        kind: h.kind === 'movie' ? 'movie' : 'series',
+      }));
+    },
+    async resolve(candidates, want, ctx = {}) {
+      const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+      for (const cand of candidates) {
+        const kind = cand.kind === 'movie' ? 'movie' : 'series';
+        const step = { ref: cand.ref, title: cand.title, kind };
+        if (want.movie && !supportsMovies) {
+          step.skipped = 'la fuente solo tiene series';
+          diag.push(step);
+          continue;
+        }
+        if (want.movie && kind === 'series') {
+          step.skipped = 'la ficha es una serie, no una película';
+          diag.push(step);
+          continue;
+        }
+        if (!want.movie && kind === 'movie') {
+          step.skipped = 'la ficha es una película, no una serie';
+          diag.push(step);
+          continue;
+        }
+        try {
+          if (want.movie) {
+            // eslint-disable-next-line no-await-in-loop
+            const list = await def.getMovieStreams(cand.ref, { probe: !!ctx.deepDiag });
+            step.detail = list && list.diag ? list.diag : null;
+            const out = decorate(list, cand, { season: 1, episode: null, exact: true }, def.label);
+            step.hls = out.length;
+            diag.push(step);
+            if (out.length) return out;
+            continue;
+          }
+          // eslint-disable-next-line no-await-in-loop
+          const meta = await def.getMeta(cand.ref, kind);
+          step.meta = { ok: true, episodes: (meta.videos || []).length };
+          const ep = mapEpisode(meta, want, ctx);
+          if (!ep) {
+            step.episode = { found: false, want: `T${want.season}E${want.episode}` };
+            diag.push(step);
+            continue;
+          }
+          step.episode = { season: ep.season, episode: ep.episode, exact: ep.exact !== false };
+          // eslint-disable-next-line no-await-in-loop
+          const list = await def.getStreams(cand.ref, ep.season, ep.episode, { probe: !!ctx.deepDiag });
+          step.detail = list && list.diag ? list.diag : null;
+          const out = decorate(list, cand, ep, def.label);
+          step.hls = out.length;
+          diag.push(step);
+          if (out.length) return out;
+        } catch (e) {
+          step.error = e.message;
+          if (e.challenge) step.challenge = true;
+          diag.push(step);
+          log('pipeline', `${def.key} ${cand.ref}:`, e.message);
+        }
+      }
+      return [];
+    },
+  };
+}
+
 const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
 const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
+const ANIME_SOURCES = anime.ACTIVE_SITES.map(makeAnimeAdapter);
 
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
-const ALL_SOURCES = [DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP];
+const ALL_SOURCES = [DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, ...ANIME_SOURCES];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
@@ -516,8 +603,10 @@ module.exports = {
   DEFAULT_SOURCES,
   ALL_SOURCES,
   makeSeriesAdapter,
+  makeAnimeAdapter,
   DYT,
   DTP,
+  ANIME_SOURCES,
   decorate,
   resultCache,
   SEARCH_TIMEOUT,

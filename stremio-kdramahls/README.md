@@ -132,13 +132,43 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `wp-dex` | DoramaExpress | `/?s=` | `/serie/<slug>/` | `/episodio/<slug>-<S>x<E>/` |
 | `wp-dfb` | DoramasFlix.beer | `/?s=` | `/series/<slug>/` | `/episodios/<slug>-<S>x<EE>/` |
 | `dtp` | DeTodoPelículas | `/?s=` | `/pelicula/<slug>/` · `/serie/<slug>/` | `/episodio/<slug>/` (SxE en la ficha) |
+| `an-lat` | Latanime | `/buscar?q=` (plan B: `/animes?letra=X`) | `/anime/<slug>` | `/ver/<slug>-episodio-<n>` (`data-player` Base64) |
+| `an-aj` | AnimeJara | `/catalogo/?q=` | `/anime/<slug>/` · `/movie/<slug>/` | `/episode/<slug>-<S>x<E>` (`const enlaces`) |
+| `an-ia` | InfinityAnime | `/directorio/?s_keyword=` | `/<slug>/` | `/<slug>/episodio-<n>/` (`data-embed`) |
 
 Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
 API GraphQL); las tres siguientes usan el adaptador WordPress genérico
 (`lib/wordpress.js`) y **DeTodoPelículas** tiene módulo propio
 (`lib/detodopeliculas.js`) porque es la única que sirve **películas además de
-series**. El `label` que aparece en cada stream es el de la web de
+series**. Las tres de **anime** comparten módulo (`lib/anime.js`): cada ficha de
+esos sitios es una temporada (“Black Clover 2nd Season” y “Black Clover Latino”
+son fichas distintas), y **AnimeJara** también tiene películas propias en
+`/movie/<slug>/`. El `label` que aparece en cada stream es el de la web de
 la que sale, así que en Stremio se distingue el origen.
+
+### Anime: Latanime, AnimeJara e InfinityAnime
+
+- **Latanime** ✅ buscador `/buscar?q=` (con reto de Cloudflare a IPs de
+  datacenter), ficha `/anime/<slug>` con todos los episodios
+  (`/ver/<slug>-episodio-N`) y reproductores en `data-player` (Base64:
+  filemoon, lulustream, ok.ru, doodstream, mp4upload, embedv). Los que devuelven
+  `.m3u8` pasan el resolvedor común. Si `/buscar` cae en el reto se usa el
+  listado alfabético `/animes?letra=X` (responde sin reto) y se filtra en
+  memoria; el reproductor propio `/reproductor?url=` queda como plan B.
+- **AnimeJara** ⚠️ WordPress con catálogo `/catalogo/?q=` (series **y**
+  películas), ficha `/anime/<slug>/` o `/movie/<slug>/` y episodios
+  `/episode/<slug>-<S>x<E>`. El HTML trae `const enlaces = [...]` con un
+  **player intermedio** (`multiplayer.streamhj.top/…`) que a su vez lista los
+  hosts reales con `playVideo("…")` (bysekoze, uqload, mega, ok.ru, streamtape…);
+  el addon abre ese intermedio y resuelve los hosts. Es el sitio más agresivo
+  con Cloudflare: sin IP residencial (o `ANIME_COOKIE` de un navegador ya
+  validado) la mayoría de peticiones vuelven 403 y `/debug` lo marca con
+  `challenge: true`.
+- **InfinityAnime** ✅ WordPress con el tema FlexStream: buscador
+  `/directorio/?s_keyword=`, ficha `/<slug>/` con un `fs-eprow` por episodio y
+  episodios `/<slug>/episodio-N/` con botones `data-embed` agrupados en
+  **Sub**/**Dub** (byseraguci —filemoon clonado—, abyss, vidara, mp4upload,
+  streamtape). El idioma del grupo viaja como `audio` del stream.
 
 ### Estado y notas
 
@@ -239,8 +269,9 @@ La vía real es el proxy o self-hosting en una IP doméstica.
 que sí responden desde el hosting:
 
 ```bash
-ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp   # por defecto: todas
+ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,an-lat,an-aj,an-ia   # por defecto: todas
 ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp      # sin DoramasYT
+ADDON_SOURCES=an-lat,an-aj,an-ia                                   # solo anime
 ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres fuentes
 ```
 
@@ -249,7 +280,7 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp` |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,an-lat,an-aj,an-ia` |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
 | `DTP_BASE` | `https://detodopeliculas.nu` | dominio de DeTodoPelículas (por si cambia) |
@@ -257,6 +288,13 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | `DTP_UA` | vacío | User-Agent que acompaña a esa cookie (debe ser el mismo del navegador) |
 | `DTP_BREAKER_MS` | `600000` | cuánto se deja de intentar DeTodoPelículas tras un bloqueo |
 | `DTP_READERS` | `0` | `1` fuerza el camino con lectores públicos (solo sirve con uno que resuelva Cloudflare) |
+| `ANIME_SITES` | `lat,aj,ia` | webs de anime activas (Latanime, AnimeJara, InfinityAnime) |
+| `LATANIME_BASE` | `https://latanime.org` | dominio de Latanime (por si cambia) |
+| `ANIMEJARA_BASE` | `https://animejara.com` | dominio de AnimeJara |
+| `INFINITYANIME_BASE` | `https://infinityanime.net` | dominio de InfinityAnime |
+| `ANIME_UA` / `ANIME_COOKIE` | vacío | UA y cookie (`cf_clearance`) de un navegador ya validado en esos sitios |
+| `ANIME_READERS` | `0` | `1` fuerza el camino con lectores públicos (no pasan el reto de Cloudflare) |
+| `ANIME_BREAKER_MS` | `600000` | cuánto se deja en pausa un sitio de anime tras un 403 |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
 | `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasarla al proxy |
 | `WP_READER_FALLBACK` | `1` | si un sitio WP rechaza la IP del hosting, reintentar por un lector público |
@@ -358,6 +396,8 @@ stremio-kdramahls/
 │   ├── doramasyt.js      # ficha, caplist, players, /reproductor
 │   ├── doramasflix.js    # familia Next.js: .co / .in / Doramasia (espejos)
 │   ├── wordpress.js      # adaptador WP: TuDorama, DoramaExpress y .beer
+│   ├── detodopeliculas.js # Dooplay: series Y películas
+│   ├── anime.js          # Latanime, AnimeJara e InfinityAnime
 │   ├── blocklist.js      # hosts bloqueados (Cloudflare) con caducidad
 │   ├── resolvers.js      # Filemoon, Vidhide, StreamWish, Lulu, Byse, genérico
 │   ├── http.js           # fetch con cookies, redirects manuales, proxy, límites
