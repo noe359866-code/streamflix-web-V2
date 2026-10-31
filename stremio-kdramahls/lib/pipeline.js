@@ -377,8 +377,7 @@ function makePelisAdapter(site) {
             ep = { season: 1, episode: null, exact: true };
           } else if (site.episodes) {
             // eslint-disable-next-line no-await-in-loop
-            const meta = await pelis.getMeta(site, cand.ref);
-            const eps = (meta && meta.episodes) || [];
+            const eps = await pelis.getEpisodes(site, cand.ref, want.season);
             step.meta = { ok: true, episodes: eps.length };
             const hit = eps.find((e) => Number(e.season) === Number(want.season)
               && Number(e.episode) === Number(want.episode))
