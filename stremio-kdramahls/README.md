@@ -137,15 +137,24 @@ la que sale, así que en Stremio se distingue el origen.
 
 ### Estado y notas
 
-- **DoramasFlix (.co/.in) y Doramasia**: los embeds van por `embedshortener.co`,
+- **DoramasFlix (`.co`)** ✅ funciona: los embeds van por `embedshortener.co`,
   que lleva la URL real dentro de un JWT base64; se desenvuelve y se resuelve el
   host final (normalmente **ok.ru**, que sí entrega `.m3u8`).
-- **TuDorama**: la página del episodio trae los players en iframes y en la
-  sección *Descargas* (`cdn.tudorama.com/esp/download-N.php?id=…`, que redirige
-  al host). Se intentan ambos caminos.
-- **DoramasFlix.beer**: es otro sitio (WordPress) con catálogo propio, más
-  centrado en estrenos; el slug de la ficha lleva el año
-  (`tigers-sniff-the-rose-2026`) pero el del episodio no.
+- **DoramasFlix.in** y **Doramasia** ⚠️ registradas y funcionando en búsqueda,
+  ficha y mapa de episodios, pero su build nueva de Next.js (Turbopack) **carga
+  los reproductores por JavaScript**: el HTML de 595 KB no trae ningún embed.
+  El addon lo intenta todo (API relativa `/api/…`, `__NEXT_DATA__`, iframes) y
+  las usará en cuanto el servidor vuelva a renderizar los players; hoy
+  devuelven 0 streams y `/debug` lo dice explícitamente.
+- **TuDorama** ⚠️ búsqueda, ficha (`/serie/…`) y episodios (`/ver/<slug>-s1x3/`)
+  funcionan (20 capítulos detectados). La página solo expone los enlaces de
+  *Descargas* (`cdn.tudorama.com/esp/download-N.php?id=…`), que sirven una
+  página intermedia sin el reproductor: el addon la sigue y busca dentro
+  (iframes, JSON, hosts conocidos) pero hoy no hay `.m3u8`.
+- **DoramasFlix.beer** ⚠️ es otro sitio (WordPress) con catálogo propio, mucho
+  más centrado en estrenos 2026 (`tigers-sniff-the-rose-2026`); el slug del
+  episodio no lleva el año. Búsqueda `/?s=` operativa, pero su índice no
+  devuelve los títulos clásicos.
 - **DoramasYT**: ver abajo.
 - Los `.m3u8` de ok.ru llevan `srcIp=<ip del servidor>`: si la reproducción
   falla en tu red, es por eso (no es un fallo del addon).
