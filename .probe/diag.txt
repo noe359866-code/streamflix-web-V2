@@ -1,30 +1,16 @@
-== pelisforte ==
-  fetch desnudo -> 403 len=5638 url=https://www2.pelisforte.se/?s=animales
-     <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=Edge"><meta nam
-  getPage sin referer -> ERROR 403 HTTP 403 en https://www2.pelisforte.se/?s=animales
-  getPage Accept */* -> ERROR  Host bloqueado temporalmente: www2.pelisforte.se
-[[http] www2.pelisforte.se: vía reader (r.jina.ai) tras Host bloqueado temporalmente: www2.pelisforte.se]
-  reader (jina) -> 200 len=177604 url=https://www2.pelisforte.se/?s=animales
-     <html lang="es"> <head> <meta charset="UTF-8"> <meta name="viewport" content="width=device-width,minimum-scale=1,initial-scale=1"> <meta http-equiv="X-UA-Compatible" content="IE=edge"> <meta name="rob
-  getPage ignoreBlock -> ERROR 403 HTTP 403 en https://www2.pelisforte.se/?s=animales
-
-== voe ==
-  embed -> 200 len=745 url=https://voe.sx/e/svuuza1e9vsm
-     <!DOCTYPE html> <html lang="en"> <head> <meta charset="UTF-8"> <title>Redirecting...</title> </head> <body> <script> if (typeof localStorage !== 'undefined') { const permanentToken = localStorage.getI
-  redirect js: https://shanelocaldog.com/e/svuuza1e9vsm
-  salto -> 200 len=127404 url=https://shanelocaldog.com/e/svuuza1e9vsm
-     <!DOCTYPE html> <html lang="es"> <head> <meta charset="utf-8"> <title>Ver Animals 2026 5 1.WwW.CiNeHDPlus.OrG.mkv - VOE | Content Delivery Network (CDN) & Video Cloud</title> <meta http-equiv="X-UA-Co
+== voe variante ==
+  200 len=127412 m3u8=0 atob=0 eval=0
+  collectM3u8: []
+  unpack: []
+  ctx: <!DOCTYPE html> <html lang="es"> <head> <meta charset="utf-8"> <title>Ver Animals 2026 5 1.WwW.CiNeHDPlus.OrG.mkv - VOE | Content Delivery Network (CDN) & Video Cloud</title> <meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="heleket" content="b72124dd" /><meta http-equiv="Pragma" content="no-cache"><met
+  blob grande: no
   resolveEmbed: null
 
-== lamovie series ==
-  /?q=breaking -> 200 posts=1 Breaking Point: Pasión y Baile (2023) [movies]
-  /?q=from -> 200 posts=1 Algo de Tiffany’s (Something from Tiffany’s) (2022) [movies]
-  /?q=shogun -> 200 posts=0 
-  pelis "Breaking Bad" -> 1 [["El Camino: Una película de Breaking Bad","movie"]]
-  pelis "From" -> 1 [["Algo de Tiffany’s (Something from Tiffany’s)","movie"]]
-  pelis "Shogun" -> 0 []
-
-== ch ficha/ref ==
-  streams=0 diag={"site":"ch","page":"https://cinehdplus.org/pelicula-280804/animales","servers":10,"embeds":3,"resolve":{"embeds":[{"url":"https://voe.sx/e/oedy1z2jd2ab","host":"voe.sx","kind":"voe","ms":255,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null},{"url":"https://mixdrop.top/e/l76xpnkguelepk","host":"mixdrop.top","kind":"skip","ms":1,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"host descartado","probe":null},{"url":"https://veev.to/e/q8cvbdzamwfl","host":"veev.to","kind":"generic","ms":431,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null}]},"hls":0,"reason":"sin .m3u8 en los reproductores"}
+== pelisforte vía lector ==
+[[http] www2.pelisforte.se: vía reader (r.jina.ai) tras Host bloqueado temporalmente: www2.pelisforte.se]
+[PelisForte] vía lector: https://www2.pelisforte.se/?s=animales
+  search -> 14 [["Animales Fantasticos 3 2022","movie:pelicula/animales-fantasticos-3-2022-1656559908"],["Animales Fantasticos 2 2018","movie:pelicula/animales-fantasticos-2-2018-1706818522"],["Animales Fantasticos 1 2016","movie:pelicula/animales-fantasticos-1-2016-1634050658"]]
+[PelisForte] vía lector: https://www2.pelisforte.se/pelicula/animales-fantasticos-3-2022-1656559908
+  streams -> 0 {"site":"pf","page":"https://www2.pelisforte.se/pelicula/animales-fantasticos-3-2022-1656559908","hashes":3,"embeds":3,"resolve":{"embeds":[{"url":"https://byseraguci.com/e/tse927kxyjui/AFSDUM-18LA_2.mp4","host":"byseraguci.com","kind":"byse","ms":553,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null},{"url":"https://byseraguci.com/e/d2pbiqymkxg8/AFSDUM-18CA_2.mp4","host":"byseraguci.com","kind":"byse","ms":506,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null},{"url":"https://byseraguci.com/e/fz05ltfpitie/AFSDUM-18SU_2.mp4","host":"byseraguci.com","kind":"byse","ms":510,"ok":false,"status":null
 
 DONE
