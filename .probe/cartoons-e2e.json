@@ -20,10 +20,10 @@
     "page": "https://www.lacartoons.com/serie/capitulo/2864?t=1",
     "embeds": 1,
     "hls": 0,
-    "reason": "la página no trae reproductores",
+    "reason": "el player CubeEmbed falló (CubeEmbed 400 {\"message\": \"Request is invalid\"})",
     "cube": {
      "code": "dkwyp",
-     "error": "CubeEmbed: la respuesta no parece cifrada"
+     "error": "CubeEmbed 400 {\"message\": \"Request is invalid\"}"
     },
     "resolved": []
    }
@@ -48,10 +48,10 @@
     "page": "https://www.lacartoons.com/serie/capitulo/2868?t=1",
     "embeds": 1,
     "hls": 0,
-    "reason": "la página no trae reproductores",
+    "reason": "el player CubeEmbed falló (CubeEmbed 400 {\"message\": \"Request is invalid\"})",
     "cube": {
      "code": "j6vdd",
-     "error": "CubeEmbed: la respuesta no parece cifrada"
+     "error": "CubeEmbed 400 {\"message\": \"Request is invalid\"}"
     },
     "resolved": []
    }
@@ -76,10 +76,10 @@
     "page": "https://www.lacartoons.com/serie/capitulo/318?t=1",
     "embeds": 1,
     "hls": 0,
-    "reason": "la página no trae reproductores",
+    "reason": "el player CubeEmbed falló (CubeEmbed 400 {\"message\": \"Request is invalid\"})",
     "cube": {
      "code": "fm8vz",
-     "error": "CubeEmbed: la respuesta no parece cifrada"
+     "error": "CubeEmbed 400 {\"message\": \"Request is invalid\"}"
     },
     "resolved": []
    }
@@ -104,10 +104,10 @@
     "page": "https://www.lacartoons.com/serie/capitulo/320?t=1",
     "embeds": 1,
     "hls": 0,
-    "reason": "la página no trae reproductores",
+    "reason": "el player CubeEmbed falló (CubeEmbed 400 {\"message\": \"Request is invalid\"})",
     "cube": {
      "code": "3d1ro",
-     "error": "CubeEmbed: la respuesta no parece cifrada"
+     "error": "CubeEmbed 400 {\"message\": \"Request is invalid\"}"
     },
     "resolved": []
    }
@@ -133,7 +133,7 @@
    },
    "streams": [
     {
-     "url": "https://vd589.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793560078947&srcIp=4.236.172.148&pr=10&srcAg=CHR",
+     "url": "https://vd589.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793560299334&srcIp=172.208.93.181&pr=10&srcAg=CH",
      "quality": "480p",
      "server": "Okru",
      "audio": "Latino",
@@ -173,7 +173,7 @@
    },
    "streams": [
     {
-     "url": "https://callistanise.com/stream/tjn3hmRH3f1nBHJkNkj_vQ/hjkrhuihghfvu/1793516884/19208453/master.m3u8",
+     "url": "https://callistanise.com/stream/w_gR9uRXX6v-UE75XJonpg/hjkrhuihghfvu/1793517104/19208453/master.m3u8",
      "quality": "1080p",
      "server": "Vidhide",
      "audio": "Latino",
@@ -208,7 +208,7 @@
    ],
    "streams": [
     {
-     "url": "https://callistanise.com/stream/DTVSJcTUL029ncnsfLbdTg/hjkrhuihghfvu/1793516887/40825657/m",
+     "url": "https://callistanise.com/stream/KD_0gICTTpPkzFZKk65q_g/hjkrhuihghfvu/1793517107/40825657/m",
      "quality": "1080p",
      "source": "Danimados",
      "server": "Vidhide",
@@ -233,7 +233,7 @@
    ],
    "streams": [
     {
-     "url": "https://callistanise.com/stream/4ezhBLBuPWNh0AlYzxc_0w/hjkrhuihghfvu/1793516890/40825674/m",
+     "url": "https://callistanise.com/stream/IX2B_qFqgNoBeYAOWQHZbw/hjkrhuihghfvu/1793517110/40825674/m",
      "quality": "1080p",
      "source": "Danimados",
      "server": "Vidhide",
