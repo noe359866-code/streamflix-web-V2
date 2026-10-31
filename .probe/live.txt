@@ -25,3 +25,32 @@
   búsqueda: 0 fichas → []
 
 DONE
+[PelisForte] en pausa 600s: HTTP 403 en https://www2.pelisforte.se/?s=Animales%20fant%C3%A1sticos%3A%20los%20secretos%20de%20Dumbledore
+
+### pf "Animales fantásticos: los secretos de Dumbledore" [película]
+  ERROR: PelisForte no responde a esta IP (403). Suele ser Cloudflare o el sitio caído: prueba PELIS_UA/PELIS_COOKIE de un navegador validado o PELIS_READERS=1.
+
+### ch "Animales" [película]
+  búsqueda: 14 fichas → ["Animales (?) [movie] movie:pelicula-280804/animales","Animales (?) [movie] movie:pelicula-277137/animales","El Colegio De Los Animales Magicos 3 (?) [movie] movie:pelicula-260786/el-colegio-de-los-animales-magicos-3"]
+  ref movie:pelicula-280804/animales → 0 HLS en 8947ms {"site":"ch","page":"https://cinehdplus.org/movie:pelicula-280804/animales","servers":5,"embeds":3,"resolve":{"embeds":[{"url":"https://voe.sx/e/svuuza1e9vsm","host":"voe.sx","kind":"voe","ms":862,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null},{"url":"https://mixdrop.top/e/ow74j0g0h8zje7","host":"mixdrop.top","kind":"skip","ms":2,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"host descartado","probe":null},{"url":"https://veev.to/e/lfxe5gbyv0kk","host":"veev.to","kind":"generic","ms":413,"ok":false,"status":null,"bytes":null,
+  ref movie:pelicula-277137/animales → 0 HLS en 8515ms {"site":"ch","page":"https://cinehdplus.org/movie:pelicula-277137/animales","servers":5,"embeds":3,"resolve":{"embeds":[{"url":"https://voe.sx/e/svuuza1e9vsm","host":"voe.sx","kind":"voe","ms":271,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null},{"url":"https://mixdrop.top/e/ow74j0g0h8zje7","host":"mixdrop.top","kind":"skip","ms":1,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"host descartado","probe":null},{"url":"https://veev.to/e/lfxe5gbyv0kk","host":"veev.to","kind":"generic","ms":421,"ok":false,"status":null,"bytes":null,
+
+### pj "Spider-Man: A través del Spider-Verso" [película]
+  búsqueda: 1 fichas → ["Spider-Man: A través del Spider-Verso (2023) [movie] movie:spider-man-a-traves-del-spider-verso-2023"]
+  ref movie:spider-man-a-traves-del-spider-verso-2023 → 1 HLS en 2141ms {"site":"pj","page":"https://pelisjuanita.org/pelicula/spider-man-a-traves-del-spider-verso-2023","player":"https://videoapp.mov/e/movie/569094","embeds":1,"resolve":{"embeds":[{"url":"https://vimeos.net/embed-fug6bx9d89st.html?cf=eyJhbGciOiJIUzI1NiIsImtpZCI6Im1haW4iLCJ0eXAiOiJWSURBUEktQ0YifQ.eyJhZHMiOjAsImFvIjpbImh0dHBzOi8vdmlkZW9hcHAubW92IiwiaHR0cHM6Ly9wZWxpc2p1YW5pdGEub3JnIl0sImFwIjoiZGVmYXVsdCIsImMiOnsiYWNjZW50IjoiI2Y1OWUwYiIsImljb24iOiIjZmZmZmZmIiwic2Vjb25kYXJ5IjoiIzExMTgyNyJ9LCJjayI6Im1vdmllIiwiY3QiOjMwLCJjdiI6MiwiZG0iOjEsImVlIjoiaHR0cHM6Ly92aWRlb2FwcC5tb3YvXy9yIiwiZXIiOnRydWUsImV4cCI6MT
+     · 720p Vimeos https://vimeos.zip/hls2/03/00000/fug6bx9d89st_,n,h,.urlset/master.m3u8?t=4wY3MF7bFkt4Ilts9FriLX1TxU5F1wU0ZpIlEEcAFxQ&s=1793479944&
+
+### pj "WandaVision" [T1E1]
+  búsqueda: 1 fichas → ["WandaVision (2021) [series] series:wandavision-2021"]
+  ref series:wandavision-2021 → 1 HLS en 1460ms {"site":"pj","page":"https://pelisjuanita.org/serie/wandavision-2021","episodes":9,"player":"https://videoapp.mov/e/tv/85271/1/1","embeds":1,"resolve":{"embeds":[{"url":"https://vimeos.net/embed-575kb45zeyoz.html?cf=eyJhbGciOiJIUzI1NiIsImtpZCI6Im1haW4iLCJ0eXAiOiJWSURBUEktQ0YifQ.eyJhZHMiOjAsImFvIjpbImh0dHBzOi8vdmlkZW9hcHAubW92IiwiaHR0cHM6Ly9wZWxpc2p1YW5pdGEub3JnIl0sImFwIjoiZGVmYXVsdCIsImMiOnsiYWNjZW50IjoiI2Y1OWUwYiIsImljb24iOiIjZmZmZmZmIiwic2Vjb25kYXJ5IjoiIzExMTgyNyJ9LCJjayI6InNlcmllIiwiY3QiOjMwLCJjdiI6MiwiZG0iOjEsImVlIjoiaHR0cHM6Ly92aWRlb2FwcC5tb3YvXy9yIiwiZXAiOjEsImVwaXNvZGUiOjEsImVyIjp0cnVlL
+     · 720p Vimeos https://p3.vimeos.zip/hls2/03/00003/575kb45zeyoz_,n,h,.urlset/master.m3u8?t=4-vuhSm9XyHnCyQYMVk-fMiDBVKFMvq2xhGUmtbqf5M&s=17934799
+
+### lm "Animales" [película]
+  búsqueda: 1 fichas → ["Animales (2026) [movie] movie:91024:animales-2026"]
+  ref movie:91024:animales-2026 → 1 HLS en 1921ms {"site":"lm","page":"https://lamovie.org/peliculas/animales-2026","embeds":1,"resolve":{"embeds":[{"url":"https://vimeos.net/embed-zzk6labe17xm.html","host":"vimeos.net","kind":"generic","ms":372,"ok":true,"status":null,"bytes":null,"hasM3u8":null,"reason":null,"probe":null}]},"hls":1}
+     · 720p LaMovie https://vimeos.zip/hls2/03/00013/zzk6labe17xm_,n,h,.urlset/master.m3u8?t=b1YmAytSLLCFnbyyF-Z6S52pFMXECVbpyszxJQNdeYY&s=1793479949&
+
+### lm "Vision Quest" [T1E1]
+  búsqueda: 0 fichas → []
+
+DONE
