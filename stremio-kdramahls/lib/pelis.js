@@ -32,9 +32,23 @@
  *                    (hoy responde «Just a moment…» a IPs de servidor).
  *   pp  PelisPedia    https://pelispedia.mov       Hoy 504/timeout.
  *
- * pg y pp se incluyen pero quedan **apagadas por defecto**: desde un servidor
- * no hay forma de pasar el reto de Cloudflare ni de esperar menos de 12 s. Se
- * activan con `PELIS_SITES=pv-pf,pv-ch,pv-pj,pv-lm,pv-pg,pv-pp`.
+ * Estado (comprobado contra los sitios reales, 2026-10):
+ *
+ *   pv-pj  ✅ películas y series. HLS verificado (Vimeos 720p).
+ *   pv-lm  ✅ películas. HLS verificado (Vimeos 720p). Su buscador no
+ *          devuelve series, así que en la práctica es solo películas.
+ *   pv-pf  ⚠️  la web solo responde a través del lector de texto y todos sus
+ *          reproductores acaban en Byse v15 (AES-256-GCM con `key_parts`
+ *          derivados en el player), que todavía no sabemos descifrar.
+ *   pv-ch  ⚠️  la cadena de 5 saltos se resuelve bien, pero los 5 destinos
+ *          (VOE, Mixdrop, Veev, Streamplay, Streamtape) montan el player por
+ *          JavaScript y no dejan un .m3u8 accesible.
+ *   pv-pg  ⚠️  Cloudflare («Just a moment…») a cualquier IP de servidor.
+ *   pv-pp  ⚠️  504/timeout desde servidores.
+ *
+ * Por eso solo pj y lm vienen activas. Las demás se encienden con
+ * `PELIS_SITES=pv-pf,pv-ch,pv-pg,pv-pp` (o `PELIS_SITES=all`) cuando el sitio
+ * cambie; el código de parseo y la cadena de CineHDPlus ya están hechos.
  */
 
 const { getPage, getPageFallback } = require('./http');
@@ -58,7 +72,6 @@ const SITES = [
     base: () => env('PELISFORTE_BASE', 'https://www2.pelisforte.se'),
     searchPath: (q) => `/?s=${encodeURIComponent(q)}`,
     movies: true,
-    on: true,
   },
   {
     key: 'ch',
@@ -66,7 +79,6 @@ const SITES = [
     base: () => env('CINEHDPLUS_BASE', 'https://cinehdplus.org'),
     searchPath: (q) => `/?s=${encodeURIComponent(q)}`,
     movies: true,
-    on: true,
   },
   {
     key: 'pj',
@@ -105,12 +117,16 @@ const SITES = [
 ];
 
 const ALL_KEYS = SITES.map((s) => s.key);
-const ENABLED = process.env.PELIS_SITES
-  ? String(process.env.PELIS_SITES)
-    .split(',')
+function enabledKeys() {
+  const raw = String(process.env.PELIS_SITES || '').trim();
+  if (!raw) return SITES.filter((s) => s.on).map((s) => s.key);
+  if (/^(all|todas)$/i.test(raw)) return ALL_KEYS;
+  return raw.split(',')
     .map((x) => x.trim().toLowerCase().replace(/^pv-/, ''))
-    .filter(Boolean)
-  : SITES.filter((s) => s.on).map((s) => s.key);
+    .filter((k) => ALL_KEYS.includes(k));
+}
+
+const ENABLED = enabledKeys();
 
 const ACTIVE_SITES = SITES.filter((s) => ENABLED.includes(s.key));
 

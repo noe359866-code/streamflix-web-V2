@@ -278,11 +278,11 @@ test('pelis: cleanTitle limpia sufijos de los sitios', () => {
 
 test('pelis: las fuentes se registran en el pipeline', () => {
   const keys = pipeline.ALL_SOURCES.map((s) => s.key);
-  for (const key of ['pv-pf', 'pv-ch', 'pv-pj', 'pv-lm']) {
+  for (const key of ['pv-pj', 'pv-lm']) {
     assert.ok(keys.includes(key), `falta ${key}`);
   }
   const byKey = new Map(pipeline.ALL_SOURCES.map((s) => [s.key, s]));
-  for (const key of ['pv-pf', 'pv-ch', 'pv-pj', 'pv-lm']) {
+  for (const key of ['pv-pj', 'pv-lm']) {
     const src = byKey.get(key);
     assert.equal(src.supportsMovies, true, `${key} debe servir películas`);
     assert.equal(typeof src.search, 'function');
@@ -290,11 +290,15 @@ test('pelis: las fuentes se registran en el pipeline', () => {
   }
 });
 
-test('pelis: las fuentes experimentales quedan apagadas por defecto', () => {
+test('pelis: solo las fuentes verificadas vienen activas', () => {
   const keys = pipeline.ALL_SOURCES.map((s) => s.key);
-  assert.ok(!keys.includes('pv-pg'));
-  assert.ok(!keys.includes('pv-pp'));
-  assert.ok(pelis.ALL_KEYS.includes('pg'), 'siguen declaradas y activables con PELIS_SITES');
+  assert.deepEqual(
+    keys.filter((k) => k.startsWith('pv-')),
+    ['pv-pj', 'pv-lm'],
+  );
+  // Las demás siguen declaradas y se encienden con PELIS_SITES.
+  assert.deepEqual(pelis.ALL_KEYS.sort(), ['ch', 'lm', 'pf', 'pg', 'pj', 'pp']);
+  assert.equal(pelis.ACTIVE_SITES.map((s) => s.key).join(','), 'pj,lm');
 });
 
 test('pelis: una búsqueda demasiado corta no toca la red', async () => {

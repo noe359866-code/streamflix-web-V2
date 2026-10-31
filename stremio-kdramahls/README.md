@@ -137,6 +137,16 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `an-ia` | InfinityAnime | `/directorio/?s_keyword=` | `/<slug>/` | `/<slug>/episodio-<n>/` (`data-embed`) |
 | `ct-lc` | LACartoons | `/?Titulo=` | `/serie/<id>` | `/serie/capitulo/<n>?t=<temporada>` (iframe ok.ru) |
 | `ct-dm` | Danimados | `/?s=` | `/series/<slug>/` | `/episodios/<slug>-<S>x<E>/` (Dooplay `doo_player_ajax`) |
+| `pv-pj` | PelisJuanita | `/api/rest/v1/search?q=` | `/api/rest/v1/content/<kind>/<slug>` | `/api/rest/v1/episodes?item_id=` → `videoapp.mov` → Vimeos |
+| `pv-lm` | LaMovie | `/wp-api/v1/search?q=` | `/peliculas/<slug>` · `/series/<slug>` | `/wp-api/v1/player?postId=` → Vimeos |
+| `pv-pf`* | PelisForte | `/?s=` | `/pelicula/<slug>-<id>` | `mp4.nu/?h=` → `r.php` → Byse |
+| `pv-ch`* | CineHDPlus | `/?s=` | `/pelicula-<id>/<slug>/` | `player.php` → `goto` → `rd` → `go_ddh` → `redir_ddh` → VOE/Mixdrop/Veev/Streamplay/Streamtape |
+| `pv-pg`* | PelisGO | `/search?q=` | `/movies/<slug>` | iframes (montados por JS) |
+| `pv-pp`* | PelisPedia | `/?s=` | `/pelicula/<slug>` | iframes (montados por JS) |
+
+Las filas con `*` están implementadas pero **apagadas por defecto**: hoy no
+entregan ningún `.m3u8` verificado (ver el estado más abajo). Se encienden con
+`PELIS_SITES`.
 
 Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
 API GraphQL); las tres siguientes usan el adaptador WordPress genérico
@@ -147,8 +157,10 @@ esos sitios es una temporada (“Black Clover 2nd Season” y “Black Clover La
 son fichas distintas), y **AnimeJara** también tiene películas propias en
 `/movie/<slug>/`. Las dos de **animación clásica** también comparten módulo
 (`lib/cartoons.js`) y reutilizan el adaptador genérico porque solo tienen
-series. El `label` que aparece en cada stream es el de la web de
-la que sale, así que en Stremio se distingue el origen.
+series. Las seis de **cine en español** comparten módulo (`lib/pelis.js`), con
+un adaptador propio en el pipeline porque sirven películas y series. El `label`
+que aparece en cada stream es el de la web de la que sale, así que en Stremio se
+distingue el origen.
 
 ### Anime: Latanime, AnimeJara e InfinityAnime
 
@@ -202,6 +214,26 @@ la que sale, así que en Stremio se distingue el origen.
 
 Las dos son **solo series** (`supportsMovies: false`); no se anuncian para
 películas de IMDb.
+
+### Películas y series en español: PelisJuanita, LaMovie y cuatro en espera
+
+Módulo propio (`lib/pelis.js`) porque estas webs no comparten motor con las
+anteriores. Sirven **películas y series** (`supportsMovies: true`), así que el
+adaptador del pipeline filtra por `kind` igual que DeTodoPelículas.
+
+| Web | Cadena | Estado |
+|---|---|---|
+| **PelisJuanita** | `/api/rest/v1/search?q=` → `/content/<movie\|series>/<slug>` → `/episodes?item_id=` → `videoapp.mov/e/…` → iframe `vimeos.net` con el master en el HTML | ✅ película y serie (T1E1 de *WandaVision* → Vimeos 720p verificado) |
+| **LaMovie** | `/wp-api/v1/search?q=` → `/wp-api/v1/player?postId=<_id>` → embed Vimeos (el parámetro es **`postId`**, no `_id`) | ✅ película (*Animales*, 2026 → Vimeos 720p verificado). Su buscador no devuelve series |
+| **PelisForte** | `/?s=` → `/pelicula/<slug>-<id>` → `data-src="https://mp4.nu/?h=<base64>"` → `r.php` (302) → `byseraguci.com/e/<code>` | ⚠️ la web solo responde por lector de texto (`r.jina.ai`; devuelve 403 a la IP del hosting) y **todos** sus reproductores acaban en **Byse v15**: `playback.algorithm=AES-256-GCM` con 30 `key_parts` (704 bytes) y `version: 15`. La derivación de esa clave se hace en el player, que está ofuscado; sin ella no hay `.m3u8` |
+| **CineHDPlus** | `/?s=` → `/pelicula-<id>/<slug>/` → `button[data-url]` → `player.php` → `goto.php` → POST `rd.php` → `go_ddh.php` → POST `redir_ddh.php` → formulario `vid`/`hash` | ⚠️ la cadena se recorre entera y el último salto se descifra (**base64 + ROT13** → `https://voe.sx/e/<id>`), pero los cinco destinos (`voe`, `mixdropp`, `veev`, `streamplay`, `streamtape`) montan el player por JavaScript: la página de VOE nueva (con redirección a un mirror tipo `shanelocaldog.com`) no deja el `.m3u8` en el HTML |
+| **PelisGO** | Next.js + Cloudflare | ⚠️ 403 «Just a moment…» desde cualquier IP de servidor (también por lector) |
+| **PelisPedia** | WordPress | ⚠️ 504/timeout desde servidores |
+
+Las cuatro en espera siguen registradas y con su parseo probado
+(`test/pelis.test.js`), así que basta `PELIS_SITES=pv-pf,pv-ch,pv-pg,pv-pp`
+(o `PELIS_SITES=all`) para probarlas cuando el sitio cambie; no gastan tiempo
+mientras estén apagadas.
 
 ### Estado y notas
 
@@ -305,6 +337,8 @@ que sí responden desde el hosting:
 ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,an-lat,an-aj,an-ia,ct-lc,ct-dm   # todas
 ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp      # sin DoramasYT
 ADDON_SOURCES=an-lat,an-aj,an-ia                                   # solo anime
+ADDON_SOURCES=dtp,pv-pj,pv-lm                                      # solo películas y series en español
+PELIS_SITES=pv-pf,pv-ch,pv-pg,pv-pp                                # encender las cuatro en espera
 ADDON_SOURCES=dyt,ct-lc,ct-dm                                      # solo caricaturas
 ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres fuentes
 ```
@@ -314,7 +348,7 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,an-lat,an-aj,an-ia,ct-lc,ct-dm` |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,an-lat,an-aj,an-ia,ct-lc,ct-dm,pv-pj,pv-lm` (las `pv-*` en espera también se pueden nombrar aquí, pero antes hay que encenderlas con `PELIS_SITES`) |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
 | `DTP_BASE` | `https://detodopeliculas.nu` | dominio de DeTodoPelículas (por si cambia) |
@@ -337,6 +371,16 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | `CARTOONS_BREAKER_MS` | `600000` | cuánto se deja en pausa un sitio tras un 403 |
 | `CUBEEMBED_BASE` | `https://cubeembed.rpmvid.com` | player de LACartoons (por si cambia de dominio) |
 | `CUBEEMBED_KEY` / `CUBEEMBED_IV` | clave/IV del player | solo hace falta si el sitio rota el cifrado |
+| `PELIS_SITES` | `pj,lm` | webs en español activas (`pf,ch,pj,lm,pg,pp`, o `all`) |
+| `PELISJUANITA_BASE` | `https://pelisjuanita.org` | dominio de PelisJuanita |
+| `LAMOVIE_BASE` | `https://lamovie.org` | dominio de LaMovie |
+| `PELISFORTE_BASE` | `https://www2.pelisforte.se` | dominio de PelisForte |
+| `CINEHDPLUS_BASE` | `https://cinehdplus.org` | dominio de CineHDPlus |
+| `PELISGO_BASE` | `https://pelisgo.online` | dominio de PelisGO |
+| `PELISPEDIA_BASE` | `https://pelispedia.mov` | dominio de PelisPedia |
+| `PELIS_UA` / `PELIS_COOKIE` | vacío | UA y cookie (`cf_clearance`) de un navegador ya validado en esos sitios |
+| `PELIS_READERS` | `0` | `1` fuerza el camino con lectores públicos en las seis webs |
+| `PELIS_BREAKER_MS` | `600000` | cuánto se deja en pausa una web tras un fallo |
 | `LATANIME_BUSCAR` | `0` | `1` usa `/buscar?q=` en Latanime (mejor búsqueda, pero su 403 aparca el host 20 min si Cloudflare te reta) |
 | `LATANIME_PROXY` | `0` | `1` reintenta los embeds por el reproductor propio `/reproductor?url=` (una tanda extra de peticiones) |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |

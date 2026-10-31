@@ -9,8 +9,8 @@
  *
  *   IMDb -> título (ES/EN) -> búsqueda en DoramasYT / DoramasFlix /
  *   Doramasia / TuDorama / DeTodoPelículas / Latanime / AnimeJara /
- *   InfinityAnime -> episodio equivalente -> HLS
- *   (.m3u8)
+ *   InfinityAnime / LACartoons / Danimados / PelisJuanita / LaMovie ->
+ *   episodio equivalente -> HLS (.m3u8)
  *
  * Cualquier MP4/MKV se descarta.
  */
@@ -34,7 +34,8 @@ const manifest = {
     'Solo streams HLS. Abre cualquier película o serie en Stremio y busca su título ' +
     'en DoramasYT, DoramasFlix (.co/.in), Doramasia, TuDorama, DoramasFlix.beer y ' +
     'DeTodoPelículas (series y películas en español latino), anime en Latanime, ' +
-    'AnimeJara e InfinityAnime y animación clásica en LACartoons y Danimados. ' +
+    'AnimeJara e InfinityAnime, animación clásica en LACartoons y Danimados y cine ' +
+    'en español en PelisJuanita y LaMovie. ' +
     'Sin catálogo: únicamente enlaces .m3u8.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],
