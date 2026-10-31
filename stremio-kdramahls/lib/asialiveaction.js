@@ -16,7 +16,7 @@ const { Cache } = require('./cache');
 const { resolveEmbed, collectM3u8, unpackAll, parseJwTracks, iframeSrcs, classify } = require('./resolvers');
 const {
   stripTags, absoluteUrl, hostOf, pMap,
-  langOf, prettyServer, isHlsUrl, qualityFromUrl, DESKTOP_UA, log,
+  langOf, prettyServer, isHlsUrl, qualityFromUrl, DESKTOP_UA, log, tagDiag,
 } = require('./util');
 
 const BASE = 'https://asialiveaction.com';
@@ -255,13 +255,17 @@ async function getStreams(tmdbId, season, slug, episode) {
   }
   if (!epUrl) throw new Error(`Episodio ${ep} no encontrado`);
 
+  const diag = { page: epUrl, directMedia: false, embeds: 0, hls: 0, reason: null };
   const page = await getPage(epUrl, { referer: BASE + '/', timeoutMs: 15000 });
   if (page.directMedia) {
-    return isHlsUrl(page.url) ? [{
+    diag.directMedia = true;
+    diag.hls = isHlsUrl(page.url) ? 1 : 0;
+    if (!diag.hls) diag.reason = 'el episodio apunta a un vídeo que no es HLS';
+    return isHlsUrl(page.url) ? tagDiag([{
       url: page.url, quality: qualityFromUrl(page.url),
       headers: { 'User-Agent': DESKTOP_UA, Referer: epUrl },
       subtitles: [], server: 'Directo', audio: langOf(slug || ''), source: SOURCE, episode: ep,
-    }] : [];
+    }], diag) : tagDiag([], diag);
   }
   const html = page.body || '';
 
@@ -271,6 +275,7 @@ async function getStreams(tmdbId, season, slug, episode) {
     ...iframeSrcs(html, page.url),
   ].filter((u, i, a) => a.indexOf(u) === i).slice(0, 8);
 
+  diag.embeds = l0.length;
   const deadline = Date.now() + 24000;
   const found = [];
   const seen = new Set();
@@ -326,7 +331,13 @@ async function getStreams(tmdbId, season, slug, episode) {
   }, 3);
 
   const audio = langOf(slug || '');
-  return found.map((r) => ({ ...r, audio, source: SOURCE, episode: ep }));
+  diag.hls = found.length;
+  if (!found.length) {
+    diag.reason = l0.length
+      ? 'los embeds no devolvieron .m3u8'
+      : 'la página del episodio no trae embeds';
+  }
+  return tagDiag(found.map((r) => ({ ...r, audio, source: SOURCE, episode: ep })), diag);
 }
 
 module.exports = {

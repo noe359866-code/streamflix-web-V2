@@ -22,13 +22,44 @@ const { parseImdbId } = require('./lib/imdb');
 
 const PORT = Number(process.env.PORT || 7000);
 
+// Revisión desplegada. Dokku/BeamUp exporta GIT_REV; Heroku usa
+// HEROKU_SLUG_COMMIT y Render RENDER_GIT_COMMIT. Sirve para que el CI pueda
+// comprobar que el contenedor nuevo está realmente en producción.
+const BUILD_REV = String(
+  process.env.GIT_REV
+  || process.env.SOURCE_VERSION
+  || process.env.HEROKU_SLUG_COMMIT
+  || process.env.RENDER_GIT_COMMIT
+  || ''
+).trim();
+
 const addonRouter = getRouter(builder.getInterface());
+
+/**
+ * Cabeceras anti-caché.
+ *
+ * BeamUp pone nginx (y Cloudflare) delante del contenedor. Si se cachea
+ * `/manifest.json`, Stremio sigue viendo la versión vieja del addon y no
+ * llega a pedir streams para los IDs `tt…`. `X-Accel-Expires: 0` es lo que
+ * nginx respeta por defecto para no guardar la respuesta en `proxy_cache`.
+ */
+const NO_CACHE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+  'Pragma': 'no-cache',
+  'X-Accel-Expires': '0',
+};
+
+function applyNoCache(res) {
+  for (const name of Object.keys(NO_CACHE_HEADERS)) {
+    res.setHeader(name, NO_CACHE_HEADERS[name]);
+  }
+}
 
 function sendJson(res, status, body) {
   const data = JSON.stringify(body, null, 2);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
+    ...NO_CACHE_HEADERS,
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': '*',
   });
@@ -191,6 +222,8 @@ const server = http.createServer((req, res) => {
       version: manifest.version,
       resources: manifest.resources,
       catalogs: manifest.catalogs.length,
+      rev: BUILD_REV || null,
+      node: process.version,
       uptime: Math.round(process.uptime()),
     });
     return;
@@ -203,6 +236,16 @@ const server = http.createServer((req, res) => {
   }
 
   // Protocolo de addons (manifest, stream, etc.)
+  //
+  // El router del SDK reescribe `Cache-Control` (p. ej. `max-age=60, public`)
+  // en las respuestas de recursos. Con nginx/Cloudflare delante, eso deja el
+  // manifest viejo "pegado" y Stremio no actualiza el addon, así que aquí se
+  // fuerza nuestra política: el router no puede sobrescribirla.
+  applyNoCache(res);
+  const rawSetHeader = res.setHeader.bind(res);
+  res.setHeader = (name, value) => (
+    String(name).toLowerCase() === 'cache-control' ? res : rawSetHeader(name, value)
+  );
   addonRouter(req, res, () => {
     res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ err: 'not found' }));

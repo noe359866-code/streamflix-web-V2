@@ -52,24 +52,38 @@ const DYT = {
     return cards.map((c) => ({ title: c.title, ref: c.slug, poster: c.poster, kind: c.kind }));
   },
   async resolve(candidates, want, ctx = {}) {
+    const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
     for (const cand of candidates) {
+      const step = { ref: cand.ref, title: cand.title };
       try {
         let meta = null;
         try {
           // eslint-disable-next-line no-await-in-loop
           meta = await dyt.getMeta(cand.ref);
+          step.meta = { ok: true, episodes: (meta.videos || []).length };
         } catch (e) {
+          step.meta = { ok: false, error: e.message };
           if (!want.movie) throw e;
         }
         const ep = meta
           ? mapEpisode(meta, want, ctx)
           : (want.movie ? { season: 1, episode: 0, exact: true } : null);
-        if (!ep) continue;
+        if (!ep) {
+          step.episode = { found: false, want: `T${want.season}E${want.episode}` };
+          diag.push(step);
+          continue;
+        }
+        step.episode = { season: ep.season, episode: ep.episode, exact: ep.exact !== false };
         // eslint-disable-next-line no-await-in-loop
         const list = await dyt.getStreams(cand.ref, ep.episode);
+        step.detail = list && list.diag ? list.diag : null;
         const out = decorate(list, cand, ep, DYT.label);
+        step.hls = out.length;
+        diag.push(step);
         if (out.length) return out;
       } catch (e) {
+        step.error = e.message;
+        diag.push(step);
         log('pipeline', `dyt ${cand.ref}:`, e.message);
       }
     }
@@ -87,17 +101,30 @@ const DFX = {
   },
   async resolve(candidates, want, ctx = {}) {
     if (want.movie) return [];
+    const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
     for (const cand of candidates) {
+      const step = { ref: cand.ref, title: cand.title };
       try {
         // eslint-disable-next-line no-await-in-loop
         const meta = await dfx.getMeta(cand.ref);
+        step.meta = { ok: true, episodes: (meta.videos || []).length };
         const ep = mapEpisode(meta, want, ctx);
-        if (!ep) continue;
+        if (!ep) {
+          step.episode = { found: false, want: `T${want.season}E${want.episode}` };
+          diag.push(step);
+          continue;
+        }
+        step.episode = { season: ep.season, episode: ep.episode, exact: ep.exact !== false };
         // eslint-disable-next-line no-await-in-loop
         const list = await dfx.getStreams(cand.ref, ep.season, ep.episode);
+        step.detail = list && list.diag ? list.diag : null;
         const out = decorate(list, cand, ep, DFX.label);
+        step.hls = out.length;
+        diag.push(step);
         if (out.length) return out;
       } catch (e) {
+        step.error = e.message;
+        diag.push(step);
         log('pipeline', `dfx ${cand.ref}:`, e.message);
       }
     }
@@ -139,15 +166,22 @@ const ALA = {
       const bm = Number(b.season) === Number(want.season) ? 0 : 1;
       return am - bm;
     });
+    const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
     for (const cand of sorted) {
+      const step = { ref: cand.ref, title: cand.title };
       try {
         const season = Number(cand.season || want.season || 1);
         // eslint-disable-next-line no-await-in-loop
         const list = await ala.getStreams(cand.ref.tmdbId, season, cand.ref.slug, want.episode);
+        step.detail = list && list.diag ? list.diag : null;
         const ep = { season, episode: want.episode, exact: season === Number(want.season) };
         const out = decorate(list, cand, ep, ALA.label);
+        step.hls = out.length;
+        diag.push(step);
         if (out.length) return out;
       } catch (e) {
+        step.error = e.message;
+        diag.push(step);
         log('pipeline', `ala ${cand.ref && cand.ref.tmdbId}:`, e.message);
       }
     }
@@ -272,20 +306,21 @@ async function resolveStreams({
     : [];
   const directPromise = directSources.length ? Promise.all(directSources.map(async (source) => {
     const started = Date.now();
+    const diag = [];
     try {
       const list = await withTimeout(
-        source.resolveByTmdbId(tmdbId, want, ctx),
+        source.resolveByTmdbId(tmdbId, want, { ...ctx, diag }),
         Math.max(12000, Math.min(DIRECT_TIMEOUT, deadline - Date.now())),
         `direct ${source.key}`
       );
       return {
         source: source.key, label: source.label, direct: true,
-        query: `tmdb:${tmdbId}`, ms: Date.now() - started, streams: list || [],
+        query: `tmdb:${tmdbId}`, ms: Date.now() - started, streams: list || [], diag,
       };
     } catch (e) {
       return {
         source: source.key, label: source.label, direct: true,
-        query: `tmdb:${tmdbId}`, ms: Date.now() - started, error: e.message, streams: [],
+        query: `tmdb:${tmdbId}`, ms: Date.now() - started, error: e.message, streams: [], diag,
       };
     }
   })).catch(() => []) : null;
@@ -315,9 +350,10 @@ async function resolveStreams({
     // eslint-disable-next-line no-await-in-loop
     const resolvedRound = await Promise.all(chosen.map(async (pick) => {
       const started = Date.now();
+      const diag = [];
       try {
         const list = await withTimeout(
-          pick.source.resolve(pick.picked, want, ctx),
+          pick.source.resolve(pick.picked, want, { ...ctx, diag }),
           remaining,
           `resolve ${pick.source.key}`
         );
@@ -327,6 +363,7 @@ async function resolveStreams({
           query: q,
           ms: Date.now() - started,
           streams: list || [],
+          diag,
         };
       } catch (e) {
         return {
@@ -336,6 +373,7 @@ async function resolveStreams({
           ms: Date.now() - started,
           error: e.message,
           streams: [],
+          diag,
         };
       }
     }));
@@ -397,6 +435,7 @@ async function resolveStreams({
       ms: s.ms,
       count: (s.streams || []).length,
       error: s.error || null,
+      diag: s.diag || [],
     })),
     streams: finalStreams,
     ms: Date.now() - t0,

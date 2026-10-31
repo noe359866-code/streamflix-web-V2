@@ -17,7 +17,7 @@ const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
 const {
   decodeHtml, stripTags, absoluteUrl, hostOf, pMap,
-  langOf, prettyServer, log,
+  langOf, prettyServer, log, tagDiag,
 } = require('./util');
 
 const SITE = 'https://www.doramasyt.com';
@@ -442,10 +442,23 @@ async function getStreams(slug, episode) {
   if (!html) throw lastErr || new Error('Episodio no encontrado');
 
   const key = playerKeyOf(html);
-  let players = parsePlayers(html).filter((p) => !SKIP_PLAYERS.test(p.name));
+  const allPlayers = parsePlayers(html);
+  const diag = {
+    page: epUrl,
+    pageChars: html.length,
+    hasPlayerAttr: /data-player=/i.test(html),
+    players: allPlayers.map((p) => p.name).slice(0, 12),
+    skipped: allPlayers.filter((p) => SKIP_PLAYERS.test(p.name)).map((p) => p.name).slice(0, 12),
+    opened: 0,
+    embeds: 0,
+    hls: 0,
+    reason: null,
+  };
+  let players = allPlayers.filter((p) => !SKIP_PLAYERS.test(p.name));
   if (!players.length) {
     log(SOURCE, 'sin players HLS viables en', epUrl);
-    return [];
+    diag.reason = allPlayers.length ? 'todos los players están en la lista de descartados' : 'la página del episodio no tiene players';
+    return tagDiag([], diag);
   }
   players = players.sort((a, b) => playerRank(a.name) - playerRank(b.name)).slice(0, 6);
 
@@ -453,12 +466,19 @@ async function getStreams(slug, episode) {
   const opened = (await pMap(players, (pl) => openPlayer(pl, epUrl, key), 3))
     .filter(Boolean)
     .slice(0, 8);
-  if (!opened.length) return [];
+  diag.opened = opened.length;
+  if (!opened.length) {
+    diag.reason = 'ningún reproductor devolvió un embed';
+    return tagDiag([], diag);
+  }
 
   const audio = langOf(`${slug} ${stripTags((/<title>([^<]*)/.exec(html) || [])[1])}`);
   const embeds = opened.map((o) => ({ url: o.url, server: prettyServer(o.player && /filemoon|do7go|lulu|voe|mixdrop|cybervynx|listeamed/i.test(o.player) ? o.player : hostOf(o.url)), referer: epUrl }));
+  diag.embeds = embeds.length;
   const resolved = await resolveEmbedList(embeds, { referer: epUrl, concurrency: 3, budgetMs: 22000 });
-  return resolved.map((r) => ({ ...r, audio, source: SOURCE, slug, episode: ep }));
+  diag.hls = resolved.length;
+  if (!resolved.length) diag.reason = 'los embeds no devolvieron .m3u8';
+  return tagDiag(resolved.map((r) => ({ ...r, audio, source: SOURCE, slug, episode: ep })), diag);
 }
 
 module.exports = {

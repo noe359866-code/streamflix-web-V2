@@ -17,7 +17,7 @@ const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
 const {
   stripTags, absoluteUrl, hostOf, pMap,
-  langOf, prettyServer, log,
+  langOf, prettyServer, log, tagDiag,
 } = require('./util');
 
 const BASES = process.env.DFX_BASES
@@ -400,6 +400,15 @@ async function getStreams(slug, season, episode) {
   const { collectM3u8 } = require('./resolvers');
   const direct = collectM3u8(html, page.url);
   const audio = langOf(slug);
+  const diag = {
+    page: epUrl,
+    finalUrl: page.url,
+    pageChars: html.length,
+    direct: direct.length,
+    embeds: links.length,
+    hls: 0,
+    reason: null,
+  };
   const found = [];
   for (const u of [...new Set(direct)].slice(0, 4)) {
     found.push({
@@ -416,9 +425,16 @@ async function getStreams(slug, season, episode) {
   const resolved = await resolveEmbedList(embeds, { referer: page.url, concurrency: 3, budgetMs: 22000 });
   for (const r of resolved) found.push({ ...r, audio, source: SOURCE, slug, episode: Number(episode) });
 
+  diag.hls = found.length;
+  if (!found.length) {
+    diag.reason = links.length || direct.length
+      ? 'los embeds no devolvieron .m3u8'
+      : 'la página del episodio no trae embeds';
+  }
+
   // Dedupe por URL
   const seen = new Set();
-  return found.filter((x) => !seen.has(x.url) && (seen.add(x.url), true));
+  return tagDiag(found.filter((x) => !seen.has(x.url) && (seen.add(x.url), true)), diag);
 }
 
 module.exports = {
