@@ -1,0 +1,233 @@
+[
+ {
+  "name": "LAT ficha",
+  "url": "https://latanime.org/anime/black-clover-latino",
+  "status": 200,
+  "len": 89150,
+  "first": "<!DOCTYPE html> <html lang=\"es\"> <head> <meta charset=\"UTF-8\"> <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>Black Clover Latino — Latanime</title> <meta name=\"csrf-token\" content=\"XF62ZhJftkkCgLEO7FJCLEVN4rp5uN2qAu1",
+  "m3u8": [],
+  "mp4": [],
+  "packer": 0
+ },
+ {
+  "name": "LAT episodio",
+  "url": "https://latanime.org/ver/black-clover-latino-episodio-1",
+  "status": 200,
+  "len": 55444,
+  "first": "<!DOCTYPE html> <html lang=\"es\"> <head> <meta charset=\"UTF-8\"> <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>Black Clover Latino episodio 1 — Latanime</title> <meta name=\"csrf-token\" content=\"XF62ZhJftkkCgLEO7FJCLEVN",
+  "m3u8": [],
+  "mp4": [
+   "https://www.mediafire.com/file/aja47xkh6qt1h4h/BCLAT-001.mp4/file"
+  ],
+  "packer": 0
+ },
+ {
+  "name": "LAT embeds",
+  "embeds": [
+   {
+    "url": "https://filemoon.sx/e/e874s2obtx9d",
+    "server": "Filemoon",
+    "lang": ""
+   },
+   {
+    "url": "https://doodstream.com/e/zfqr2u0r47fv",
+    "server": "Doodstream",
+    "lang": ""
+   },
+   {
+    "url": "https://ok.ru/videoembed/8409369873118",
+    "server": "Ok",
+    "lang": ""
+   },
+   {
+    "url": "https://embedv.net/e/PlBVEZ0kWXX5Dv9",
+    "server": "Embedv",
+    "lang": ""
+   },
+   {
+    "url": "https://www.mp4upload.com/embed-2jixfq9xfvrg.html",
+    "server": "Mp4upload",
+    "lang": ""
+   },
+   {
+    "url": "https://lulustream.com/e/64nyz7qolsl3",
+    "server": "LuluStream",
+    "lang": ""
+   }
+  ],
+  "proxy": "https://latanime.org/reproductor?url="
+ },
+ {
+  "name": "LAT resolve",
+  "count": 1,
+  "items": [
+   {
+    "url": "https://ok6-2.vkuser.net/video.m3u8?cmd=videoPlayerCdn&expires=1793551998521&srcIp=20.171.125.132&pr=10&srcAg=CHROME&ch=1676822812&ms=95.142",
+    "quality": "720p",
+    "server": "Ok"
+   }
+  ],
+  "diag": [
+   {
+    "host": "filemoon.sx",
+    "kind": "filemoon",
+    "ok": false,
+    "reason": "sin .m3u8 en el embed",
+    "status": null,
+    "ms": 943
+   },
+   {
+    "host": "lulustream.com",
+    "kind": "lulu",
+    "ok": false,
+    "reason": "HTTP 403 en https://luluvdo.com/e/64nyz7qolsl3",
+    "status": null,
+    "ms": 552
+   },
+   {
+    "host": "ok.ru",
+    "kind": "okru",
+    "ok": true,
+    "reason": null,
+    "status": null,
+    "ms": 1454
+   },
+   {
+    "host": "embedv.net",
+    "kind": "generic",
+    "ok": false,
+    "reason": "Red https://embedv.net/e/PlBVEZ0kWXX5Dv9: timeout",
+    "status": null,
+    "ms": 12001
+   },
+   {
+    "host": "doodstream.com",
+    "kind": "skip",
+    "ok": false,
+    "reason": "host descartado",
+    "status": null,
+    "ms": 0
+   },
+   {
+    "host": "www.mp4upload.com",
+    "kind": "skip",
+    "ok": false,
+    "reason": "host descartado",
+    "status": null,
+    "ms": 0
+   }
+  ]
+ },
+ {
+  "name": "LAT reproductor",
+  "url": "https://latanime.org/reproductor?url=https%3A%2F%2Ffilemoon.sx%2Fe%2Fe874s2obtx9d",
+  "status": 200,
+  "len": 2077,
+  "first": "<!DOCTYPE html> <html lang=\"es\"> <head> <meta charset=\"UTF-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"> <meta http-equiv=\"X-UA-Compatible\" content=\"ie=edge\"> <title>Stream</title> <link rel=\"icon\" type=\"image/png\" href=\"https://latanime.org/favicon.ico\" /> <meta name=\"r",
+  "m3u8": [],
+  "mp4": [],
+  "packer": 0
+ },
+ {
+  "name": "LAT reproductor resolve",
+  "hit": null
+ },
+ {
+  "name": "LAT buscar (último)",
+  "url": "https://latanime.org/buscar?q=black+clover",
+  "error": "HTTP 403 en https://latanime.org/buscar?q=black+clover",
+  "status": 403
+ },
+ {
+  "name": "LAT ficha post-403",
+  "url": "https://latanime.org/anime/black-clover-latino",
+  "error": "Host bloqueado temporalmente: latanime.org"
+ },
+ {
+  "name": "BYSE playback",
+  "url": "https://byseraguci.com/api/videos/iwyc8pami63f/embed/playback",
+  "error": "HTTP 405 en https://byseraguci.com/api/videos/iwyc8pami63f/embed/playback",
+  "status": 405
+ },
+ {
+  "name": "BYSE playback2",
+  "url": "https://byseraguci.com/api/videos/iwyc8pami63f/playback",
+  "error": "HTTP 405 en https://byseraguci.com/api/videos/iwyc8pami63f/playback",
+  "status": 405
+ },
+ {
+  "name": "BYSE embed",
+  "url": "https://byseraguci.com/api/videos/iwyc8pami63f/embed",
+  "error": "HTTP 404 en https://byseraguci.com/api/videos/iwyc8pami63f/embed",
+  "status": 404
+ },
+ {
+  "name": "BYSE meta",
+  "url": "https://byseraguci.com/api/videos/iwyc8pami63f/",
+  "status": 200,
+  "len": 2384,
+  "first": "{\"id\":60766429,\"code\":\"iwyc8pami63f\",\"title\":\"Black Clover 2Nd Season Episodio 1\",\"description\":\"\",\"duration_seconds\":1430,\"views\":203,\"downloads\":9,\"created_at\":\"2026-10-03T15:29:12Z\",\"owner_id\":22993,\"owner_login\":\"animelife\",\"poster_url\":\"https://img-place.com/iwyc8pami63f.jpg\",\"allowed_countries",
+  "m3u8": [],
+  "mp4": [],
+  "packer": 0
+ },
+ {
+  "name": "VIDARA page",
+  "url": "https://vidara.so/e/if12iyKLfAjFy",
+  "status": 200,
+  "len": 34581,
+  "first": "<!DOCTYPE html> <html> <head> <meta charset=\"utf-8\"> <script> (function () { var MIRROR = 'https://g8w90qhngo.com/e/if12iyKLfAjFy'; var MIRROR_ORIGIN = 'https://g8w90qhngo.com'; var PROBE_TIMEOUT_MS = 2500; try { var params = new URLSearchParams(window.location.search); var token = (typeof localStor",
+  "m3u8": [],
+  "mp4": [],
+  "packer": 0
+ },
+ {
+  "name": "VIDARA /api/stream ctx",
+  "ctx": "unction(x){return x.k})},function(){return b});return Promise.race([p,new Promise(function(r){setTimeout(function(){r(b)},800)})])}let filecode=getFilecodeFromURL();if(filecode){globalFilecode=filecode;let e=new URLSearchParams(window.location.search);e.delete(\"filecode\");let n=e.toString(),apiURL=\"/api/stream\"+(n?\"?\"+n:\"\");detectCodecs().then(function(cs){return fetch(apiURL,{method:\"POST\",headers:{\"Content-Type\":\"application/json\"},body:JSON.stringify({filecode:filecode,device:detectDevice(),codecs:cs})})}).then(t=>t.json()).then(t=>{window.videoSubtitles=t.subtitles||[],window.defaultSubtit"
+ },
+ {
+  "name": "VIDARA mirror",
+  "mirror": "https://g8w90qhngo.com/e/if12iyKLfAjFy"
+ },
+ {
+  "name": "VIDARA mirror page",
+  "url": "https://g8w90qhngo.com/e/if12iyKLfAjFy",
+  "status": 200,
+  "len": 31399,
+  "first": "<!DOCTYPE html> <html> <head> <meta charset=\"utf-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, user-scalable=no\"> <meta property=\"og:image\" content=\"https://m696yefd.s1q2105.com/thumbnail/DeJSGqto2r/if12iyKLfAjFy.jpg\" /> <title>Black Clover 2Nd Season Episodio 1</title> <",
+  "m3u8": [],
+  "mp4": [],
+  "packer": 0
+ },
+ {
+  "name": "ABYSS page",
+  "url": "https://play.abyssplayer.com/OHoKjKvSU",
+  "status": 200,
+  "len": 10047,
+  "first": "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><title>Black Clover 2Nd Season Episodio 1.mp4</title><style>#overlay, html {background: #000;}#overlay,#playback {bottom: 0;position: absolute}#overlay, svg {cursor: pointer}* {marg",
+  "m3u8": [],
+  "mp4": [],
+  "packer": 0
+ },
+ {
+  "name": "AJ player",
+  "url": "https://multiplayer.streamhj.top/player/multiplayer/embed1.php?idanime=2087&idcapitulo=1",
+  "status": 200,
+  "len": 15270,
+  "first": "<!DOCTYPE html> <html lang=\"es\"> <head> <meta charset=\"UTF-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\"> <title>HenaoJara Player</title> <link rel=\"icon\" href=\"icono2.png\" type=\"image/png\"> <link rel=\"shortcut icon\" href=\"icono2.png\" ",
+  "m3u8": [],
+  "mp4": [],
+  "packer": 0
+ },
+ {
+  "name": "AJ player hosts",
+  "hosts": [
+   "https://bysekoze.com/e/ipt3u87cxk3f",
+   "https://uqload.com/embed-k7ro9mi7g7va.html",
+   "https://nyuu.streamhj.top/player/e/v/go.php?v=https://www.yourupload.com/embed/Apa3qKO06fAW",
+   "https://mega.nz/embed/!xe8VBJhS!modg95narvdNfUUUCVg1rF6vb-Q34PEivw3aCwvMi8o",
+   "https://ok.ru/videoembed/4787623037612",
+   "https://streamtape.com/e/bvpZwK00byfPA8Q/"
+  ]
+ }
+]
