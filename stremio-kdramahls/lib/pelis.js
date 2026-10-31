@@ -180,21 +180,41 @@ async function fetchPage(site, url, opts = {}) {
   }
 }
 
+/**
+ * GET con dos redes de seguridad:
+ *   1. `getPage` directo; si falla por red, `getPageFallback` (lector de texto).
+ *   2. si el sitio responde 403 de Cloudflare, se prueba el lector otra vez:
+ *      pelisforte, por ejemplo, devuelve el HTML completo por ahí. Solo si
+ *      ambos fallan se abre el cortacircuitos.
+ */
 async function read(site, url, scope, opts = {}) {
   if (breakerOpen(site, scope)) {
     const e = new Error(`${site.label}: en pausa tras un fallo`);
     e.challenge = true;
     throw e;
   }
+  let directo = null;
   try {
     return await fetchPage(site, url, opts);
   } catch (e) {
-    if (isChallengeError(e)) {
-      tripBreaker(site, scope, e.message);
-      throw challengeError(site, e);
-    }
-    throw e;
+    directo = e;
+    if (!isChallengeError(e)) throw e;
   }
+  try {
+    const viaReader = await getPageFallback(url, {
+      referer: `${site.base()}/`,
+      timeoutMs: 20000,
+      headers: siteHeaders(opts.headers),
+    });
+    if (viaReader && viaReader.body && !/just a moment|attention required|cf-browser-verification/i.test(viaReader.body)) {
+      log(site.label, 'vía lector:', url);
+      return viaReader;
+    }
+  } catch (e) {
+    log(site.label, 'lector:', e.message);
+  }
+  tripBreaker(site, scope, directo.message);
+  throw challengeError(site, directo);
 }
 
 /** Petición cruda: devuelve cuerpo y `Location` sin seguir redirecciones. */
