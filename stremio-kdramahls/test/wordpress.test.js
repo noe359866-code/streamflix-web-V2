@@ -256,3 +256,18 @@ test('parseSearchResults: usa el alt del póster si el <a> no tiene title', () =
   const out = wp.parseSearchResults(html, DEX);
   assert.equal(out[0].title, 'Agente Kim reactivado');
 });
+
+test('filterOwnEpisodes: descarta episodios de otras series de la ficha', () => {
+  const page = `
+    <h1>Vincenzo</h1>
+    <div>Episodios 20</div>
+    <a href="https://doramaexpress.com/episodio/dead-end-job-1x3/">1x03</a>
+    <a href="https://doramaexpress.com/episodio/vincenzo-1x3/">1x03</a>`;
+  const info = wp.parseDetail(page, DEX);
+  const own = wp.filterOwnEpisodes(info.episodes, DEX, 'vincenzo');
+  assert.equal(own.length, 20);
+  assert.ok(own.every((e) => !e.url || e.url.includes('/vincenzo-1x3/')));
+  // sin enlaces propios se queda el mapa tal cual
+  const extra = [{ season: 1, episode: 1, url: 'https://doramaexpress.com/episodio/otra-1x1/' }];
+  assert.equal(wp.filterOwnEpisodes(extra, DEX, 'vincenzo').length, 1);
+});

@@ -211,11 +211,28 @@ async function searchShows(q, site = SITES[0]) {
   });
 }
 
+/**
+ * Deja solo los episodios cuyo enlace pertenece a esta ficha. Los que no
+ * tienen URL (relleno por total declarado) se conservan. Si el filtro deja la
+ * lista vacía se devuelve tal cual: mejor intentarlo que quedarse sin mapa.
+ */
+function filterOwnEpisodes(list, site, slug) {
+  const eps = Array.isArray(list) ? list : [];
+  if (!eps.some((e) => e && e.url)) return eps;
+  const epSlug = episodeSlug(site, slug);
+  const own = eps.filter((e) => !e.url || e.url.includes(`/${epSlug}-`) || e.url.includes(`/${epSlug}/`));
+  return own.length ? own : eps;
+}
+
 async function getMeta(slug, site = SITES[0]) {
   return metaCache.getOrSet(`wp:meta:${site.key}:${slug}`, async () => {
     const url = site.base + fillTemplate(site.detailPath, { slug: cleanSlug(slug) });
     const page = await getPageFallback(url, { referer: site.base + '/', timeoutMs: 15000 });
     const info = parseDetail(page.body, site);
+    // Las fichas arrastran episodios de otras series (widgets de "últimos
+    // episodios"): si el enlace no lleva el slug de esta ficha, no es suyo.
+    const own = filterOwnEpisodes(info.episodes, site, slug);
+    if (own.length) info.episodes = own;
     if (!info.episodes.length) {
       // Algunas fichas cargan el listado por JS: si declaran el total, se usa.
       const total = Math.min(info.declaredTotal || 0, 300);
@@ -327,6 +344,7 @@ module.exports = {
   extractEmbeds,
   searchShows,
   getMeta,
+  filterOwnEpisodes,
   getStreams,
   createSource,
   pMap,
