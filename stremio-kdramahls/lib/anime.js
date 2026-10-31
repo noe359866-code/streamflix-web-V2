@@ -305,9 +305,19 @@ function latParseEpisode(html) {
   return { embeds: out, proxy: /^https?:\/\//i.test(proxy) ? proxy : '' };
 }
 
+/**
+ * Latanime: `/buscar` está detrás de un reto de Cloudflare que responde 403 a
+ * cualquier IP de datacenter. Un 403 ahí además aparca el host entero en la
+ * lista negra (20 min) y dejaría sin ficha ni episodios a un sitio que sí
+ * funciona, así que el buscador real es el listado alfabético
+ * `/animes?letra=X` (responde 200) filtrado en memoria. `/buscar` solo se usa
+ * si se pide explícitamente con `LATANIME_BUSCAR=1`.
+ */
+const LAT_BUSCAR = process.env.LATANIME_BUSCAR === '1';
+
 async function latSearch(site, query) {
+  if (!LAT_BUSCAR) return latSearchByLetter(site, query);
   const b = site.base();
-  if (breakerOpen(site, 'search')) return latSearchByLetter(site, query);
   try {
     const page = await read(site, `${b}${site.searchPath(query)}`, 'search', { referer: `${b}/` });
     const hits = latParseSearch(page.body, b);
