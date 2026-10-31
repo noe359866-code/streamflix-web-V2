@@ -14,20 +14,30 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           ref: arena/3a4f0c3c-streamflix-web-v2
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Playwright
+        run: |
+          npm i --no-save playwright@1.47.2
+          npx playwright install --with-deps chromium
+
       - name: Probe
         run: |
           set +e
-          python3 .probe/p13.py
-          cp /tmp/out.txt .probe/p13.txt
+          node .probe/pw.js
+          cp /tmp/out.txt .probe/pw.txt
           git config user.name 'probe-bot'
           git config user.email 'probe@example.com'
-          git add .probe/p13.txt
+          git add .probe/pw.txt
           git commit -m 'chore(probe): cartoons [skip ci]' || true
           git push origin HEAD:arena/3a4f0c3c-streamflix-web-v2 || true
 
-# trigger 1793470851
+# trigger 1793470999
