@@ -15,6 +15,7 @@
 
 const crypto = require('node:crypto');
 const { getPage } = require('./http');
+const { isBlocked } = require('./blocklist');
 const {
   absoluteUrl, hostOf, originOf, isHlsUrl, qualityFromUrl, qualityRank,
   prettyServer, decodeHtml, DESKTOP_UA, withTimeout, log, tagDiag,
@@ -920,9 +921,22 @@ async function resolveEmbedList(embeds, opts = {}) {
     verifyBudgetMs = 9000,
     probe = false,
   } = opts;
-  const list = (embeds || []).filter((e) => e && e.url).slice(0, 10);
-  if (!list.length) return tagDiag([], { embeds: [] });
-  const traces = [];
+  const all = (embeds || []).filter((e) => e && e.url);
+  const blocked = all.filter((e) => isBlocked(hostOf(e.url)));
+  const list = all.filter((e) => !isBlocked(hostOf(e.url))).slice(0, 10);
+  if (!list.length) {
+    return tagDiag([], {
+      embeds: blocked.map((e) => ({
+        url: e.url, host: hostOf(e.url), ok: false, reason: 'host bloqueado temporalmente',
+      })),
+    });
+  }
+  const traces = blocked.map((e) => ({
+    url: e.url,
+    host: hostOf(e.url),
+    ok: false,
+    reason: 'host bloqueado temporalmente',
+  }));
 
   const t0 = Date.now();
   const deadline = t0 + budgetMs;

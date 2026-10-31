@@ -155,6 +155,32 @@ function parsePlayers(html) {
   return out;
 }
 
+/**
+ * Enlaces de la sección "Descargas" del episodio.
+ *
+ * Son páginas de descarga del mismo host (filemoon.sx/d/…, mixdrop, 1cloudfile…)
+ * que a veces sí sirven el HLS cuando el embed está limitado. Se usan como
+ * candidatos de último recurso, con prioridad baja.
+ */
+function parseDownloadLinks(html) {
+  const out = [];
+  const seen = new Set();
+  const re = /<a\b[^>]*\bhref=["'](https?:\/\/[^"']+)["'][^>]*>([\s\S]{0,120}?)<\/a>/gi;
+  const src = String(html || '');
+  let m;
+  // eslint-disable-next-line no-cond-assign
+  while ((m = re.exec(src)) !== null) {
+    const url = m[1];
+    if (seen.has(url)) continue;
+    if (!/filemoon|mixdrop|ok\.ru|uqload|voe|streamwish|earnvids|streamhg|dood|streamtape|vidhide/i.test(url)) continue;
+    if (!/\/(d|e|embed|v)\/|videoembed|embed-/i.test(url)) continue;
+    seen.add(url);
+    out.push({ url, name: stripTags(m[2]) || hostOf(url) });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
 /** Clave del reproductor embebido (<... class="...player..." data-key="...">). */
 function playerKeyOf(html) {
   const s = String(html || '');
@@ -468,24 +494,58 @@ async function getStreams(slug, episode, opts = {}) {
     .slice(0, 8);
   diag.opened = opened.length;
   if (!opened.length) {
-    diag.reason = 'ningún reproductor devolvió un embed';
-    return tagDiag([], diag);
+    // Sin players: probar los enlaces de descarga del propio episodio
+    const dl = parseDownloadLinks(html);
+    diag.downloads = dl.map((d) => d.url);
+    if (!dl.length) {
+      diag.reason = 'ningún reproductor devolvió un embed';
+      return tagDiag([], diag);
+    }
+    const resolvedDl = await resolveEmbedList(
+      dl.map((d) => ({ url: d.url, server: prettyServer(hostOf(d.url)), referer: epUrl })),
+      { referer: epUrl, concurrency: 2, budgetMs: 14000, probe: !!opts.probe }
+    );
+    diag.resolve = resolvedDl && resolvedDl.diag ? resolvedDl.diag : null;
+    diag.hls = resolvedDl.length;
+    if (!resolvedDl.length) {
+      diag.reason = 'ni los players ni las descargas devolvieron .m3u8';
+      return tagDiag([], diag);
+    }
+    const audioDl = langOf(`${slug} ${stripTags((/<title>([^<]*)/.exec(html) || [])[1])}`);
+    return tagDiag(resolvedDl.map((r) => ({
+      ...r, audio: audioDl, source: SOURCE, slug, episode: ep,
+    })), diag);
   }
 
   const audio = langOf(`${slug} ${stripTags((/<title>([^<]*)/.exec(html) || [])[1])}`);
   const embeds = opened.map((o) => ({ url: o.url, server: prettyServer(o.player && /filemoon|do7go|lulu|voe|mixdrop|cybervynx|listeamed/i.test(o.player) ? o.player : hostOf(o.url)), referer: epUrl }));
   diag.embeds = embeds.length;
-  const resolved = await resolveEmbedList(embeds, {
+  let resolved = await resolveEmbedList(embeds, {
     referer: epUrl, concurrency: 3, budgetMs: 22000, probe: !!opts.probe,
   });
   diag.resolve = resolved && resolved.diag ? resolved.diag : null;
   diag.hls = resolved.length;
-  if (!resolved.length) diag.reason = 'los embeds no devolvieron .m3u8';
+
+  // Plan B: los enlaces de descarga del episodio (otro endpoint del mismo host)
+  let extra = [];
+  if (!resolved.length) {
+    const dl = parseDownloadLinks(html);
+    diag.downloads = dl.map((d) => d.url);
+    if (dl.length) {
+      extra = await resolveEmbedList(
+        dl.map((d) => ({ url: d.url, server: prettyServer(hostOf(d.url)), referer: epUrl })),
+        { referer: epUrl, concurrency: 2, budgetMs: 14000, probe: !!opts.probe }
+      );
+      if (extra.length) diag.hls = extra.length;
+    }
+  }
+  if (!resolved.length && !extra.length) diag.reason = 'los embeds no devolvieron .m3u8';
   return tagDiag(resolved.map((r) => ({ ...r, audio, source: SOURCE, slug, episode: ep })), diag);
 }
 
 module.exports = {
   SITE,
+  parseDownloadLinks,
   SOURCE,
   PER_PAGE,
   slugOf,

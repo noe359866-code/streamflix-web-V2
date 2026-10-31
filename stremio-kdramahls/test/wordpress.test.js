@@ -1,0 +1,148 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+
+const wp = require('../lib/wordpress');
+
+const TDR = wp.SITES.find((s) => s.key === 'tdr');
+const DFB = wp.SITES.find((s) => s.key === 'dfb');
+
+// ---------------------------------------------------------------------------
+// Configuración
+// ---------------------------------------------------------------------------
+
+test('SITES: incluye TuDorama y DoramasFlix.beer', () => {
+  assert.deepEqual(wp.SITES.map((s) => s.key), ['tdr', 'dfb']);
+  assert.equal(TDR.base, 'https://tudorama.com');
+  assert.equal(DFB.base, 'https://doramasflix.beer');
+});
+
+test('fillTemplate: sustituye las variables de la ruta', () => {
+  assert.equal(
+    wp.fillTemplate('/ver/{slug}-s{S}x{E}/', { slug: 'hola', S: 2, E: 7 }),
+    '/ver/hola-s2x7/'
+  );
+});
+
+test('episodeSlug: .beer quita el año de la ficha', () => {
+  assert.equal(wp.episodeSlug(DFB, 'tigers-sniff-the-rose-2026'), 'tigers-sniff-the-rose');
+  assert.equal(wp.episodeSlug(DFB, 'tigers-sniff-the-rose'), 'tigers-sniff-the-rose');
+  // En TuDorama el slug se respeta tal cual
+  assert.equal(wp.episodeSlug(TDR, 'vincenzo'), 'vincenzo');
+});
+
+// ---------------------------------------------------------------------------
+// Buscador
+// ---------------------------------------------------------------------------
+
+test('parseSearchResults: TuDorama (/serie/<slug>/)', () => {
+  const html = `
+    <div class="resultado">
+      <a href="https://tudorama.com/serie/vincenzo/"><img src="x.jpg"></a>
+      <h3><a href="https://tudorama.com/serie/vincenzo/">Vincenzo</a></h3>
+    </div>
+    <div class="resultado">
+      <h3><a href="https://tudorama.com/serie/vincenzo-latino/">Vincenzo Latino</a></h3>
+    </div>`;
+  const out = wp.parseSearchResults(html, TDR);
+  assert.deepEqual(out.map((x) => x.slug), ['vincenzo', 'vincenzo-latino']);
+  assert.equal(out[0].title, 'Vincenzo');
+});
+
+test('parseSearchResults: DoramasFlix.beer (/series/<slug>-<año>/)', () => {
+  const html = `
+    <a href="https://doramasflix.beer/series/tigers-sniff-the-rose-2026/">Tigers Sniff the Rose (2026)</a>
+    <a href="https://doramasflix.beer/series/summer-vacation-2026/">Summer Vacation (2026)</a>
+    <a href="https://doramasflix.beer/peliculas/hope/">Hope</a>`;
+  const out = wp.parseSearchResults(html, DFB);
+  assert.deepEqual(out.map((x) => x.slug), ['tigers-sniff-the-rose-2026', 'summer-vacation-2026']);
+});
+
+test('parseSearchResults: sin resultados', () => {
+  assert.deepEqual(wp.parseSearchResults('<p>No results</p>', DFB), []);
+});
+
+// ---------------------------------------------------------------------------
+// Ficha
+// ---------------------------------------------------------------------------
+
+test('parseDetail: temporada y episodios (TuDorama)', () => {
+  const html = `
+    <html><head>
+      <meta property="og:title" content="Vincenzo » TuDorama">
+      <meta property="og:image" content="https://media.themoviedb.org/t/p/w342/x.jpg">
+    </head><body>
+      <h1>Vincenzo</h1>
+      <p><strong>Año:</strong> 2021</p>
+      <a href="https://tudorama.com/ver/vincenzo-s1x1/">Episodio 1</a>
+      <a href="https://tudorama.com/ver/vincenzo-s1x2/">Episodio 2</a>
+      <a href="https://tudorama.com/ver/otro-drama-s1x1/">Otro</a>
+    </body></html>`;
+  const d = wp.parseDetail(html, TDR);
+  assert.equal(d.title, 'Vincenzo');
+  assert.equal(d.year, 2021);
+  assert.equal(d.poster, 'https://media.themoviedb.org/t/p/w342/x.jpg');
+  assert.deepEqual(d.episodes.map((e) => `${e.season}x${e.episode}`), ['1x1', '1x2', '1x1']);
+});
+
+test('parseDetail: episodios con dos dígitos (DoramasFlix.beer)', () => {
+  const html = `
+    <h1>Tigers Sniff the Rose (2026)</h1>
+    <a href="https://doramasflix.beer/episodios/tigers-sniff-the-rose-1x01/">1x1</a>
+    <a href="https://doramasflix.beer/episodios/tigers-sniff-the-rose-1x17/">1x17</a>`;
+  const d = wp.parseDetail(html, DFB);
+  assert.equal(d.year, 2026);
+  assert.deepEqual(d.episodes.map((e) => `${e.season}x${e.episode}`), ['1x1', '1x17']);
+});
+
+// ---------------------------------------------------------------------------
+// Embeds de la página de episodio
+// ---------------------------------------------------------------------------
+
+test('extractEmbeds: iframes, data-*, JSON y hosts conocidos', () => {
+  const html = `
+    <iframe src="https://filemoon.sx/e/abc123" allowfullscreen></iframe>
+    <div data-player="https://voe.sx/e/xyz"></div>
+    <script>var allVideos = {"server":"https:\\/\\/ok.ru\\/videoembed\\/123"};
+      fetch("https://embedshortener.co/e/eyJhbGciOi.eyJsaW5rIjoiIn0.firma")</script>
+    <a href="https://1cloudfile.com/2MRl5">Cloud</a>
+    <a href="https://cdn.tudorama.com/esp/download-2.php?id=r24d7x288cxo">Descargar</a>`;
+  const out = wp.extractEmbeds(html, 'https://tudorama.com/ver/vincenzo-s1x3/');
+  const urls = out.map((e) => e.url);
+  assert.ok(urls.includes('https://filemoon.sx/e/abc123'));
+  assert.ok(urls.includes('https://voe.sx/e/xyz'));
+  assert.ok(urls.includes('https://ok.ru/videoembed/123'));
+  assert.ok(urls.some((u) => u.startsWith('https://embedshortener.co/e/')));
+  assert.ok(urls.some((u) => u.includes('download-2.php?id=r24d7x288cxo')));
+  // No se cuelan enlaces de 1cloudfile (no es reproductor HLS conocido)
+  assert.ok(!urls.some((u) => u.includes('1cloudfile')));
+});
+
+test('extractEmbeds: sin duplicados y sin enlaces de la propia web', () => {
+  const html = `
+    <iframe src="https://voe.sx/e/aaa"></iframe>
+    <iframe src="https://voe.sx/e/aaa"></iframe>
+    <a href="https://tudorama.com/ver/vincenzo-s1x2/">Anterior</a>
+    <a href="https://www.facebook.com/share">FB</a>`;
+  const out = wp.extractEmbeds(html, 'https://tudorama.com/ver/vincenzo-s1x3/');
+  assert.equal(out.filter((e) => e.url.includes('voe.sx')).length, 1);
+  assert.ok(!out.some((e) => /facebook/.test(e.url)));
+});
+
+test('extractEmbeds: página sin embeds', () => {
+  assert.deepEqual(wp.extractEmbeds('<html><body><p>hola</p></body></html>'), []);
+});
+
+// ---------------------------------------------------------------------------
+// Fuente
+// ---------------------------------------------------------------------------
+
+test('createSource: expone el interfaz que espera el pipeline', () => {
+  const src = wp.createSource(TDR);
+  assert.equal(src.key, 'wp-tdr');
+  assert.equal(src.label, 'TuDorama');
+  for (const fn of ['searchShows', 'getMeta', 'getStreams']) {
+    assert.equal(typeof src[fn], 'function', fn);
+  }
+});

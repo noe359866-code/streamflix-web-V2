@@ -9,6 +9,47 @@
  */
 
 const { absoluteUrl, hostOf, isHlsUrl, DESKTOP_UA } = require('./util');
+const { isBlocked, blockHost, detectChallenge } = require('./blocklist');
+
+/**
+ * Proxy opcional para redes donde el hosting está bloqueado por Cloudflare.
+ *
+ *   PROXY_TEMPLATE=https://mi-proxy.example/?url={url}
+ *
+ * `{url}` se sustituye por la URL codificada (o tal cual con
+ * PROXY_TEMPLATE_RAW=1). Sirve para proxies/scrapers que reciben la URL como
+ * parámetro; sin variable no cambia nada.
+ */
+const PROXY_TEMPLATE = String(process.env.PROXY_TEMPLATE || '').trim();
+const PROXY_RAW = process.env.PROXY_TEMPLATE_RAW === '1';
+
+function viaProxy(u) {
+  if (!PROXY_TEMPLATE) return u;
+  const target = PROXY_RAW ? u : encodeURIComponent(u);
+  return PROXY_TEMPLATE.includes('{url}')
+    ? PROXY_TEMPLATE.replace('{url}', target)
+    : PROXY_TEMPLATE + target;
+}
+
+/** ¿Está el host en la lista negra temporal? (se puede saltar con ignoreBlock) */
+function blockedError(u) {
+  const host = hostOf(u);
+  if (host && isBlocked(host)) {
+    const e = new Error(`Host bloqueado temporalmente: ${host}`);
+    e.blocked = true;
+    return e;
+  }
+  return null;
+}
+
+/** Registra bloqueos a partir de lo que devolvió el servidor. */
+function noteBlock(status, body, headers, url) {
+  const why = detectChallenge(status, body, headers);
+  if (!why) return;
+  const host = hostOf(url);
+  if (!host) return;
+  blockHost(host, { status, why });
+}
 
 const MAX_BODY = 3_000_000; // 3 MB
 const REDIRECTS = [301, 302, 303, 307, 308];
@@ -89,6 +130,11 @@ async function getPage(url, opts = {}) {
       return { url: current, body: '', status: 0, referer: ref, contentType: '', directMedia: true };
     }
 
+    if (!opts.ignoreBlock) {
+      const be = blockedError(current);
+      if (be) throw be;
+    }
+
     const ctrl = new AbortController();
     const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, timeoutMs);
     let res;
@@ -96,7 +142,7 @@ async function getPage(url, opts = {}) {
       const h = baseHeaders(ref || undefined, headers);
       const ck = cookieHeader(current);
       if (ck) h.Cookie = ck;
-      res = await fetch(current, { headers: h, redirect: 'manual', signal: ctrl.signal });
+      res = await fetch(viaProxy(current), { headers: h, redirect: 'manual', signal: ctrl.signal });
     } catch (e) {
       clearTimeout(timer);
       throw new Error(`Red ${current}: ${e && e.name === 'AbortError' ? 'timeout' : (e && e.message) || e}`);
@@ -129,6 +175,7 @@ async function getPage(url, opts = {}) {
 
     if (!res.ok) {
       try { if (res.body && res.body.cancel) await res.body.cancel(); } catch (_) {}
+      noteBlock(status, '', res.headers, finalUrl);
       const e = new Error(`HTTP ${status} en ${finalUrl}`);
       e.status = status;
       e.url = finalUrl;
@@ -153,6 +200,7 @@ async function getPage(url, opts = {}) {
 
     const body = await res.text();
     if (body.length > MAX_BODY * 2) throw new Error(`HTML demasiado grande en ${finalUrl}`);
+    noteBlock(200, body, res.headers, finalUrl);
     return { url: finalUrl, body, status, referer: ref, contentType: ctype, directMedia: false };
   }
 
@@ -178,9 +226,12 @@ async function postForm(url, params, opts = {}) {
     } catch (_) {}
     const ck = cookieHeader(url);
     if (ck) h.Cookie = ck;
-    const res = await fetch(url, { method: 'POST', headers: h, body, redirect: 'follow', signal: ctrl.signal });
+    const be = blockedError(url);
+    if (be) throw be;
+    const res = await fetch(viaProxy(url), { method: 'POST', headers: h, body, redirect: 'follow', signal: ctrl.signal });
     storeCookies(res.url || url, res.headers);
     const text = await res.text();
+    noteBlock(res.status || 0, text, res.headers, res.url || url);
     let json = null;
     try { json = JSON.parse(text); } catch (_) {}
     return { status: res.status || 0, url: res.url || url, json, text };
@@ -200,7 +251,9 @@ async function postJson(url, data, opts = {}) {
       'Content-Type': 'application/json',
       ...headers,
     });
-    const res = await fetch(url, {
+    const be = blockedError(url);
+    if (be) throw be;
+    const res = await fetch(viaProxy(url), {
       method: 'POST',
       headers: h,
       body: JSON.stringify(data || {}),
@@ -208,6 +261,7 @@ async function postJson(url, data, opts = {}) {
       signal: ctrl.signal,
     });
     const text = await res.text();
+    noteBlock(res.status || 0, text, res.headers, res.url || url);
     let json = null;
     try { json = JSON.parse(text); } catch (_) {}
     return { status: res.status || 0, url: res.url || url, json, text };
@@ -216,4 +270,4 @@ async function postJson(url, data, opts = {}) {
   }
 }
 
-module.exports = { getPage, postForm, postJson, DESKTOP_UA };
+module.exports = { getPage, postForm, postJson, viaProxy, DESKTOP_UA };

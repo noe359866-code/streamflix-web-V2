@@ -52,3 +52,29 @@ test('unwrapNextImages + pickArt: póster y fondo TMDB', () => {
   assert.equal(art.poster, 'https://image.tmdb.org/t/p/w342/poster.jpg');
   assert.equal(art.backdrop, 'https://image.tmdb.org/t/p/w1280/back.jpg');
 });
+
+test('MIRRORS: incluye .co, .in y Doramasia con sus rutas', () => {
+  const keys = dfx.MIRRORS.map((m) => m.key);
+  assert.deepEqual(keys, ['dfx', 'dfi', 'dsa']);
+  const dfi = dfx.MIRRORS.find((m) => m.key === 'dfi');
+  assert.equal(dfi.base, 'https://doramasflix.in');
+  assert.equal(dfi.detailPath, '/doramas-online/');
+  assert.ok(dfi.episodePaths.includes('/episodios/'));
+  const dsa = dfx.MIRRORS.find((m) => m.key === 'dsa');
+  assert.equal(dsa.base, 'https://doramasia.com');
+});
+
+test('createSource: una fuente por espejo con su etiqueta', () => {
+  for (const m of dfx.MIRRORS) {
+    const src = dfx.createSource(m);
+    assert.equal(src.label, m.label);
+    assert.equal(src.key, `dfx-${m.key}`);
+    assert.equal(typeof src.getStreams, 'function');
+  }
+});
+
+test('scanEpisodeUrls: reconoce /capitulos/ y /episodios/', () => {
+  const text = '<a href="/capitulos/vincenzo-1x3">a</a><a href="/episodios/otro-2x5/">b</a>';
+  const out = dfx.scanEpisodeUrls(text, 'vincenzo');
+  assert.equal(out.get('1x3'), '/capitulos/vincenzo-1x3');
+});

@@ -19,6 +19,8 @@ const { getRouter } = require('stremio-addon-sdk');
 const { builder, manifest } = require('./addon');
 const { resolveStreams } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
+const { blockedHosts } = require('./lib/blocklist');
+const { ALL_SOURCES } = require('./lib/pipeline');
 
 const PORT = Number(process.env.PORT || 7000);
 
@@ -114,7 +116,9 @@ function landingPage(req) {
     <div class="tag">Solo streams HLS · sin catálogo</div>
     <h1>${manifest.name}</h1>
     <p>Series asiáticas (K-dramas) con subtítulos en español desde
-       <strong>DoramasYT</strong>, <strong>DoramasFlix</strong> y <strong>AsiaLiveAction</strong>.</p>
+       <strong>DoramasYT</strong>, <strong>DoramasFlix</strong> (co / .in),
+       <strong>Doramasia</strong>, <strong>TuDorama</strong> y
+       <strong>DoramasFlix.beer</strong>.</p>
     <p>Este addon <strong>no añade catálogos</strong>: no verás listas ni fichas nuevas.
        Abre cualquier serie en Stremio y el addon buscará su título de IMDb en
        esas webs y devolverá los enlaces <code>.m3u8</code> disponibles.</p>
@@ -222,6 +226,8 @@ const server = http.createServer((req, res) => {
       version: manifest.version,
       resources: manifest.resources,
       catalogs: manifest.catalogs.length,
+      sources: ALL_SOURCES.map((s) => s.key),
+      blocked: blockedHosts(),
       rev: BUILD_REV || null,
       node: process.version,
       uptime: Math.round(process.uptime()),

@@ -1,12 +1,16 @@
 'use strict';
 
 /**
- * DoramasFlix (https://doramasflix.co con respaldo .in)
- * - Sitio Next.js + API GraphQL pública para buscar.
- * - Ficha: /doramas/<slug>
+ * Familia "doramasgo" (Next.js + API GraphQL): un mismo motor para varios
+ * espejos que comparten plantilla pero cambian de rutas.
+ *
+ *   doramasflix.co   ficha /doramas/<slug>          capítulo /capitulos/<slug>-SxE
+ *   doramasflix.in   ficha /doramas-online/<slug>   capítulo /episodios/<slug>-SxE
+ *   doramasia.com    ficha /doramas/<slug>          capítulo /capitulos/<slug>-SxE
+ *
  * - Temporada: /temporadas/<slug>-<s>
- * - Episodio: /episodios/<slug>-<s>x<e>
- * - Embeds: <iframe> + __NEXT_DATA__ (apolloState server.json.link)
+ * - Embeds: <iframe> + __NEXT_DATA__ (apolloState server.json.link) y, cada vez
+ *   más, wrappers embedshortener.co con la URL real dentro de un JWT.
  *
  * Solo se indexan doramas (no películas) y en búsqueda se filtran
  * los que son claramente de otro país (fail-open si no se sabe).
@@ -20,32 +24,73 @@ const {
   langOf, prettyServer, log, tagDiag,
 } = require('./util');
 
-const BASES = process.env.DFX_BASES
-  ? String(process.env.DFX_BASES).split(',').map((s) => s.trim()).filter(Boolean)
-  : ['https://doramasflix.co', 'https://doramasflix.in'];
+const MIRRORS = [
+  {
+    key: 'dfx',
+    label: 'DoramasFlix',
+    base: 'https://doramasflix.co',
+    detailPath: '/doramas/',
+    episodePaths: ['/capitulos/', '/episodios/'],
+  },
+  {
+    key: 'dfi',
+    label: 'DoramasFlix.in',
+    base: 'https://doramasflix.in',
+    detailPath: '/doramas-online/',
+    episodePaths: ['/episodios/', '/capitulos/'],
+  },
+  {
+    key: 'dsa',
+    label: 'Doramasia',
+    base: 'https://doramasia.com',
+    detailPath: '/doramas/',
+    episodePaths: ['/capitulos/', '/episodios/'],
+  },
+];
+
+// DFX_MIRRORS=dfx,dfi,dsa permite activar/desactivar espejos sin tocar código.
+const ENABLED = process.env.DFX_MIRRORS
+  ? String(process.env.DFX_MIRRORS).split(',').map((x) => x.trim()).filter(Boolean)
+  : MIRRORS.map((m) => m.key);
+const ACTIVE_MIRRORS = MIRRORS.filter((m) => ENABLED.includes(m.key));
+
+const BASES = ACTIVE_MIRRORS.map((m) => m.base);
 const API = process.env.DFX_API || 'https://doramasflix-api.dracot16.workers.dev/';
-const SOURCE = 'DoramasFlix';
+const SOURCE = MIRRORS[0].label;
+const PRIMARY = MIRRORS[0];
 
 const metaCache = new Cache(30 * 60 * 1000, 300);
 const epUrlCache = new Cache(30 * 60 * 1000, 500); // `${slug}:${SxE}` -> URL real
 const searchCache = new Cache(10 * 60 * 1000, 200);
-let baseState = { url: BASES[0], at: 0 };
+const baseState = new Map(); // base -> { ok, at }
 
-async function base() {
-  if (Date.now() - baseState.at < 30 * 60 * 1000) return baseState.url;
-  // Se prueban los dominios en paralelo para no sumar timeouts.
-  const checks = await Promise.all(BASES.map(async (b) => {
-    try {
-      const p = await getPage(b + '/', { timeoutMs: 6000 });
-      return (p.status === 200 && /doramasflix/i.test(p.body)) ? b : null;
-    } catch (e) {
-      log(SOURCE, 'base caída:', b, '-', e.message);
-      return null;
-    }
-  }));
-  const ok = checks.find(Boolean);
-  if (ok) baseState = { url: ok, at: Date.now() };
-  return baseState.url;
+/** ¿Responde bien el espejo? Cachea el resultado 30 min. */
+async function alive(mirror) {
+  const cached = baseState.get(mirror.base);
+  if (cached && Date.now() - cached.at < 30 * 60 * 1000) return cached.ok;
+  let ok = false;
+  try {
+    const p = await getPage(mirror.base + '/', { timeoutMs: 6000 });
+    ok = p.status === 200 && /doramas(flix|ia)|com\.asiapp/i.test(p.body);
+  } catch (e) {
+    log(mirror.label, 'base caída:', mirror.base, '-', e.message);
+  }
+  baseState.set(mirror.base, { ok, at: Date.now() });
+  return ok;
+}
+
+/** Devuelve la base del espejo si está viva (o null). */
+async function base(mirror = PRIMARY) {
+  return (await alive(mirror)) ? mirror.base : null;
+}
+
+/** Primer espejo vivo (compatibilidad). */
+async function anyBase() {
+  for (const m of ACTIVE_MIRRORS) {
+    // eslint-disable-next-line no-await-in-loop
+    if (await alive(m)) return m.base;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -71,8 +116,9 @@ async function searchApi(q) {
 }
 
 /** Fallback si la API cae: busca enlaces /doramas/ en páginas del sitio. */
-async function searchSiteFallback(q) {
-  const b = await base();
+async function searchSiteFallback(q, mirror = PRIMARY) {
+  const b = await base(mirror);
+  if (!b) return [];
   const paths = [`/buscar?q=${encodeURIComponent(q)}`, `/search?q=${encodeURIComponent(q)}`, `/?s=${encodeURIComponent(q)}`];
   for (const p of paths) {
     try {
@@ -80,7 +126,8 @@ async function searchSiteFallback(q) {
       const page = await getPage(b + p, { referer: b + '/', timeoutMs: 10000 });
       const hits = [];
       const seen = new Set();
-      const re = /\/doramas\/([a-z0-9][a-z0-9\-]*)/gi;
+      const detail = mirror.detailPath.replace(/\//g, '\/');
+      const re = new RegExp(`${detail}([a-z0-9][a-z0-9\\-]*)`, 'gi');
       let m;
       // eslint-disable-next-line no-cond-assign
       while ((m = re.exec(page.body)) !== null && hits.length < 12) {
@@ -254,9 +301,11 @@ function parseYear(html) {
 }
 
 async function getMeta(slug, opts = {}) {
-  return metaCache.getOrSet(`dfx:meta:${slug}`, async () => {
-    const b = await base();
-    const detailUrl = `${b}/doramas/${slug}`;
+  const mirror = opts.mirror || PRIMARY;
+  return metaCache.getOrSet(`dfx:meta:${mirror.key}:${slug}`, async () => {
+    const b = await base(mirror);
+    if (!b) throw new Error(`${mirror.label}: espejo caído`);
+    const detailUrl = `${b}${mirror.detailPath}${slug}`;
     const page = await getPage(detailUrl, { referer: b + '/', timeoutMs: 15000 });
     const html = page.body;
 
@@ -289,7 +338,7 @@ async function getMeta(slug, opts = {}) {
 
     // Guardar las URLs reales de los episodios que aparezcan enlazados
     for (const [k, path] of scanEpisodeUrls(haystack, slug)) {
-      epUrlCache.set(`dfxurl:${slug}:${k}`, absoluteUrl(path, detailUrl) || `${b}${path}`);
+      epUrlCache.set(`dfxurl:${mirror.key}:${slug}:${k}`, absoluteUrl(path, detailUrl) || `${b}${path}`);
     }
 
     const bySeason = new Map();
@@ -328,7 +377,7 @@ async function getMeta(slug, opts = {}) {
       poster,
       posterShape: 'poster',
       background: backdrop,
-      description: `${audio} · Fuente: ${SOURCE}${ccName ? ` · ${ccName}` : ''}\n\n${parseSynopsis(html) || 'Sin sinopsis.'}`,
+      description: `${audio} · Fuente: ${mirror.label}${ccName ? ` · ${ccName}` : ''}\n\n${parseSynopsis(html) || 'Sin sinopsis.'}`,
       genres,
       releaseInfo: year || '',
       videos,
@@ -337,10 +386,11 @@ async function getMeta(slug, opts = {}) {
   });
 }
 
-async function searchShows(q) {
+async function searchShows(q, opts = {}) {
+  const mirror = opts.mirror || PRIMARY;
   const query = String(q || '').trim();
   if (query.length < 2) return [];
-  return searchCache.getOrSet(`dfx:search:${query.toLowerCase()}`, async () => {
+  return searchCache.getOrSet(`dfx:search:${mirror.key}:${query.toLowerCase()}`, async () => {
     let hits = [];
     try {
       hits = await searchApi(query);
@@ -351,9 +401,9 @@ async function searchShows(q) {
     // se intenta el buscador del propio sitio.
     if (!Array.isArray(hits) || !hits.length) {
       try {
-        hits = await searchSiteFallback(query);
+        hits = await searchSiteFallback(query, mirror);
       } catch (e) {
-        log(SOURCE, 'buscador del sitio falló:', e.message);
+        log(mirror.label, 'buscador del sitio falló:', e.message);
         hits = [];
       }
     }
@@ -361,15 +411,16 @@ async function searchShows(q) {
     if (!hits.length) return [];
 
     // Filtro K-Drama: descarta solo si el país es claramente otro (fail-open)
-    const b = await base();
+    const b = await base(mirror);
+    if (!b) return [];
     const checked = await pMap(hits, async (h) => {
       try {
-        const p = await getPage(`${b}/doramas/${h.slug}`, { referer: b + '/', timeoutMs: 10000 });
+        const p = await getPage(`${b}${mirror.detailPath}${h.slug}`, { referer: b + '/', timeoutMs: 10000 });
         const cc = countryOf(p.body);
         if (cc === 'OTHER') return null;
         const { poster } = pickArt(unwrapNextImages(p.body));
         const year = parseYear(p.body);
-        return { ...h, name: parseTitle(p.body, h.slug) || h.name, poster, year, country: countryName(p.body) };
+        return { ...h, name: parseTitle(p.body, h.slug) || h.name, poster, year, mirror, country: countryName(p.body) };
       } catch (_) {
         return h; // fail-open
       }
@@ -410,19 +461,21 @@ function extractEmbedLinks(html) {
 }
 
 async function getStreams(slug, season, episode, opts = {}) {
-  const b = await base();
-  const epUrl = `${b}/episodios/${slug}-${Number(season)}x${Number(episode)}`;
-  const referer = `${b}/doramas/${slug}`;
+  const mirror = opts.mirror || PRIMARY;
+  const b = await base(mirror);
+  if (!b) throw new Error(`${mirror.label}: espejo caído`);
+  const referer = `${b}${mirror.detailPath}${slug}`;
+  const se = `${Number(season)}x${Number(episode)}`;
   // El sitio puede exigir la barra final y, sobre todo, la ruta real del
-  // enlace (a veces no es /episodios/<slug>-<s>x<e>). Se prueban en orden.
-  const realUrl = epUrlCache.get(`dfxurl:${slug}:${Number(season)}x${Number(episode)}`);
-  // DoramasFlix usa /capitulos/<slug>-<S>x<E> (antes /episodios/…)
-  const capUrl = `${b}/capitulos/${slug}-${Number(season)}x${Number(episode)}`;
-  const tried = [];
-  for (const u of [realUrl, capUrl, `${capUrl}/`, epUrl, `${epUrl}/`]) {
-    if (u && !tried.includes(u)) tried.push(u);
+  // enlace (cada espejo usa /capitulos/ o /episodios/). Se prueban en orden.
+  const realUrl = epUrlCache.get(`dfxurl:${mirror.key}:${slug}:${se}`);
+  const candidates = [];
+  const add = (u) => { if (u && !candidates.includes(u)) candidates.push(u); };
+  add(realUrl);
+  for (const path of mirror.episodePaths) {
+    add(`${b}${path}${slug}-${se}`);
+    add(`${b}${path}${slug}-${se}/`);
   }
-  const candidates = tried;
   let page = null;
   let lastErr = null;
   for (const u of candidates) {
@@ -444,6 +497,7 @@ async function getStreams(slug, season, episode, opts = {}) {
   const audio = langOf(slug);
   const diag = {
     page: epUrl,
+    mirror: mirror.key,
     tried: candidates,
     finalUrl: page.url,
     pageChars: html.length,
@@ -469,7 +523,8 @@ async function getStreams(slug, season, episode, opts = {}) {
     referer: page.url, concurrency: 3, budgetMs: 22000, probe: !!opts.probe,
   });
   diag.resolve = resolved && resolved.diag ? resolved.diag : null;
-  for (const r of resolved) found.push({ ...r, audio, source: SOURCE, slug, episode: Number(episode) });
+  const label = mirror.label;
+  for (const r of resolved) found.push({ ...r, audio, source: label, slug, episode: Number(episode) });
 
   diag.hls = found.length;
   if (!found.length) {
@@ -483,10 +538,29 @@ async function getStreams(slug, season, episode, opts = {}) {
   return tagDiag(found.filter((x) => !seen.has(x.url) && (seen.add(x.url), true)), diag);
 }
 
+/**
+ * Fuente independiente por espejo: cada una busca, resuelve y etiqueta con su
+ * propio nombre, para que en Stremio se vea de qué web sale cada stream.
+ */
+function createSource(mirror) {
+  return {
+    key: `dfx-${mirror.key}`,
+    label: mirror.label,
+    mirror,
+    searchShows: (q) => searchShows(q, { mirror }),
+    getMeta: (slug) => getMeta(slug, { mirror }),
+    getStreams: (slug, season, episode, opts = {}) => getStreams(slug, season, episode, { ...opts, mirror }),
+  };
+}
+
 module.exports = {
+  MIRRORS,
+  ACTIVE_MIRRORS,
   BASES,
   SOURCE,
   base,
+  anyBase,
+  createSource,
   searchShows,
   getMeta,
   getStreams,
