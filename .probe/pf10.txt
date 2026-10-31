@@ -1,0 +1,39 @@
+################# CINEHDPLUS cadena completa
+  voe        rd.php=302 -> https://api.cinehdplus.org/ir/go_ddh.php?h=VTJGc2RHVmtYMTlSSlVhVzV5SmVsWTR5aVVOamlUNkcxdCtYZDBqd3dybHJVZ0d2ejR
+     go_ddh=200 loc=
+     destino=https://api.cinehdplus.org/ir/go_ddh.php?h=VTJGc2RHVmtYMTlSSlVhVzV5SmVsWTR5aVVOamlUNkcxdCtYZDBqd3dyb -> 200 (8076 chars)
+     iframes: []
+     m3u8: []
+     urls: ['http://www.w3.org/1999/xhtml', 'http://www.w3.org/2000/svg', 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd', 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092']
+  mixdropp   rd.php=302 -> https://api.cinehdplus.org/ir/go_ddh.php?h=VTJGc2RHVmtYMS9KOS8rbFFPd2wvdm9OSGFLQWU1TmJOeWxNcVVmZlJkQnZ1TVZadUF
+     go_ddh=200 loc=
+     destino=https://api.cinehdplus.org/ir/go_ddh.php?h=VTJGc2RHVmtYMS9KOS8rbFFPd2wvdm9OSGFLQWU1TmJOeWxNcVVmZlJkQ -> 200 (8076 chars)
+     iframes: []
+     m3u8: []
+     urls: ['http://www.w3.org/1999/xhtml', 'http://www.w3.org/2000/svg', 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd', 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092']
+  veev       rd.php=302 -> https://api.cinehdplus.org/ir/go_ddh.php?h=VTJGc2RHVmtYMThnazhBSHphdGwvRUVEMytCSEhNdlZmbnFWMFJOTDI4Z0JzazRFWkl
+     go_ddh=200 loc=
+     destino=https://api.cinehdplus.org/ir/go_ddh.php?h=VTJGc2RHVmtYMThnazhBSHphdGwvRUVEMytCSEhNdlZmbnFWMFJOTDI4Z -> 200 (8076 chars)
+     iframes: []
+     m3u8: []
+     urls: ['http://www.w3.org/1999/xhtml', 'http://www.w3.org/2000/svg', 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd', 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092']
+
+################# LAMOVIE config + api
+siteConfig: (no)
+  page apiUrl[^,;]{0,80} ["apiUrl: 'https://lamovie.org/wp-json/wpf/v1'"]
+  page player[^,;]{0,100} ['Player"', 'player"', 'player){\n    \t\twindow.siteConfig.player = {}   \n\t\t}\n\t\twindow.siteConfig.player.prior = ["vimeos"', 'player.lamovie = true']
+app.js -> 200 (1494883 chars)
+  js source[s]?\"?\s*:      ['source":', 'source:', 'sources:']
+  contexto .m3u8: N(!1),3e3))}catch(ye){v({loading:!1,error:ye.message,data:null})}};u.useEffect(()=>{L(!1),x(null),b(t),N(!1)},[e==null?void 0:e._id,t]),u.useEffect(()=>{e!=null&&e._id&&parseInt(e._id)>0&&A(e._id,o)},[e,t,o]),u.useEffect(()=>{const G=V=>{if(V.origin!=="https://vimeos.net")return;const q=V.data;typeof q!="string"&&typeof q!="object"||(typeof q=="string"&&q.includes("vimeos.net")&&q.includes("master.m3u8")&&q!==M&&L(q),typeof q=="object"&&q.type==="videoReady"&&q.hlsUrl&&q.hlsUrl!==M&&L(q.hlsUrl))};return window.addEventListener("message",G),()=>{window.removeEventListener("message",G)}},[M]);co
+
+################# PELISJUANITA episodio
+player page -> 200 (19477 chars)
+  iframe: https://vimeos.net/embed-0lia6sj0bylg.html?cf=eyJhbGciOiJIUzI1NiIsImtpZCI6Im1haW4iLCJ0eXAiOiJWSURBUEktQ0YifQ.e
+  vimeos -> 200 (37761 chars) m3u8=['https://p5.vimeos.zip/hls2/03/00014/0lia6sj0bylg_,n,h,.urlset/master.m3u8?t=eL2hMtQuDVBTRP5mQAIbzD7mA3cxzyB9-iVJdpzNIFQ&s=1793477893&e=43200&v=415881170&srv=s1&i=0.0&sp=0&fr=0lia6sj0bylg&r=e']
+  master -> 200 (1856 chars)
+
+################# PELISGO directo + subdominios
+  https://pelisgo.online/                    -> 403 (5693 chars) <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Typ
+  https://pelisgo.online/api/                -> 403 (5726 chars) <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Typ
+  https://api.pelisgo.online/                -> 0 (56 chars) ERR <urlopen error [Errno -2] Name or service not known>
+  https://pelisgo.online/movies/animales     -> 403 (5759 chars) <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Typ
