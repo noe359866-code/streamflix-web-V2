@@ -419,6 +419,16 @@ test('anime: search rechaza consultas demasiado cortas sin salir a la red', asyn
   assert.deepEqual(await anime.searchShows('', anime.siteOf('aj')), []);
 });
 
+test('resolvers: Vidara se clasifica aparte y se saca su código', () => {
+  const res = require('../lib/resolvers');
+  assert.equal(res.classify('vidara.so'), 'vidara');
+  assert.equal(res.classify('play.abyssplayer.com'), 'generic');
+  assert.equal(res.vidaraCode('https://vidara.so/e/if12iyKLfAjFy'), 'if12iyKLfAjFy');
+  assert.equal(res.vidaraCode('https://vidara.so/e/abcd?filecode=zzz12345'), 'abcd');
+  assert.equal(res.vidaraCode('https://vidara.so/e/?filecode=zzz12345'), 'zzz12345');
+  assert.equal(res.vidaraCode('https://vidara.so/'), null);
+});
+
 test('anime: el cortacircuitos es por sitio y se puede reiniciar', () => {
   anime.resetBreakers();
   assert.equal(anime.breakerOpen(anime.siteOf('aj'), 'content'), false);

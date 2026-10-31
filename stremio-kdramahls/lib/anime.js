@@ -337,7 +337,7 @@ async function latSearchByLetter(site, query) {
   if (!/[a-z0-9]/.test(letter)) return [];
   const rows = await letterCache.getOrSet(`lat:letter:${letter}`, async () => {
     const acc = [];
-    for (let page = 1; page <= 3; page++) {
+    for (let page = 1; page <= 5; page++) {
       // eslint-disable-next-line no-await-in-loop
       const p = await read(site, `${b}${site.letterPath(letter, page)}`, 'letter', { referer: `${b}/`, timeoutMs: 15000 });
       const hits = latParseSearch(p.body, b);

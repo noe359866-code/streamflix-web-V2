@@ -152,9 +152,12 @@ la que sale, así que en Stremio se distingue el origen.
   datacenter), ficha `/anime/<slug>` con todos los episodios
   (`/ver/<slug>-episodio-N`) y reproductores en `data-player` (Base64:
   filemoon, lulustream, ok.ru, doodstream, mp4upload, embedv). Los que devuelven
-  `.m3u8` pasan el resolvedor común. Si `/buscar` cae en el reto se usa el
-  listado alfabético `/animes?letra=X` (responde sin reto) y se filtra en
-  memoria; el reproductor propio `/reproductor?url=` queda como plan B.
+  `.m3u8` pasan el resolvedor común. La búsqueda va por el listado alfabético
+  `/animes?letra=X` (responde sin reto, ~30 fichas por página, se filtra en
+  memoria); `/buscar?q=` funciona mejor pero un 403 suyo aparca el host entero
+  20 min y dejaría sin ficha ni episodios a un sitio que sí responde, así que
+  queda detrás de `LATANIME_BUSCAR=1`. El reproductor propio `/reproductor?url=`
+  es un plan B opcional (`LATANIME_PROXY=1`). Probado: ok.ru → `.m3u8` 720p/1080p.
 - **AnimeJara** ⚠️ WordPress con catálogo `/catalogo/?q=` (series **y**
   películas), ficha `/anime/<slug>/` o `/movie/<slug>/` y episodios
   `/episode/<slug>-<S>x<E>`. El HTML trae `const enlaces = [...]` con un
@@ -295,6 +298,8 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | `ANIME_UA` / `ANIME_COOKIE` | vacío | UA y cookie (`cf_clearance`) de un navegador ya validado en esos sitios |
 | `ANIME_READERS` | `0` | `1` fuerza el camino con lectores públicos (no pasan el reto de Cloudflare) |
 | `ANIME_BREAKER_MS` | `600000` | cuánto se deja en pausa un sitio de anime tras un 403 |
+| `LATANIME_BUSCAR` | `0` | `1` usa `/buscar?q=` en Latanime (mejor búsqueda, pero su 403 aparca el host 20 min si Cloudflare te reta) |
+| `LATANIME_PROXY` | `0` | `1` reintenta los embeds por el reproductor propio `/reproductor?url=` (una tanda extra de peticiones) |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
 | `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasarla al proxy |
 | `WP_READER_FALLBACK` | `1` | si un sitio WP rechaza la IP del hosting, reintentar por un lector público |
