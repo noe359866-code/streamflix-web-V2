@@ -22,10 +22,10 @@ jobs:
       - name: Probe
         run: |
           set +e
-          python3 .probe/p3.py
-          cp /tmp/out.txt .probe/p3.txt
+          node .probe/e2e.py .probe/cartoons-e2e.json
+          true
           git config user.name 'probe-bot'
           git config user.email 'probe@example.com'
-          git add .probe/p3.txt
+          git add .probe/*.json
           git commit -m 'chore(probe): cartoons [skip ci]' || true
           git push origin HEAD:arena/3a4f0c3c-streamflix-web-v2 || true

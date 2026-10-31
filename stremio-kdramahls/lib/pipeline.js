@@ -12,6 +12,7 @@
  *   wp-tdr/wp-dex/wp-dfb  TuDorama, DoramaExpress, DoramasFlix.beer
  *   dtp              DeTodoPelículas (Dooplay: series Y películas)
  *   an-lat/an-aj/an-ia  Anime: Latanime, AnimeJara (series y películas), InfinityAnime
+ *   ct-lc/ct-dm      Animación clásica: LACartoons y Danimados
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -21,6 +22,7 @@ const dfx = require('./doramasflix');
 const wp = require('./wordpress');
 const dtp = require('./detodopeliculas');
 const anime = require('./anime');
+const cartoons = require('./cartoons');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
@@ -322,9 +324,11 @@ function makeAnimeAdapter(site) {
 const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
 const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
 const ANIME_SOURCES = anime.ACTIVE_SITES.map(makeAnimeAdapter);
+// Caricaturas: series con temporadas, el mismo adaptador genérico sirve.
+const CARTOON_SOURCES = cartoons.ACTIVE_SITES.map((s) => makeSeriesAdapter(cartoons.createSource(s)));
 
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
-const ALL_SOURCES = [DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, ...ANIME_SOURCES];
+const ALL_SOURCES = [DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, ...ANIME_SOURCES, ...CARTOON_SOURCES];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
@@ -607,6 +611,7 @@ module.exports = {
   DYT,
   DTP,
   ANIME_SOURCES,
+  CARTOON_SOURCES,
   decorate,
   resultCache,
   SEARCH_TIMEOUT,

@@ -119,8 +119,9 @@ function landingPage(req) {
        <strong>películas y series en español</strong>, desde
        <strong>DoramasYT</strong>, <strong>DoramasFlix</strong> (co / .in),
        <strong>Doramasia</strong>, <strong>TuDorama</strong>,
-       <strong>DoramasFlix.beer</strong>, <strong>DeTodoPelículas</strong> y anime en
-       <strong>Latanime</strong>, <strong>AnimeJara</strong> e <strong>InfinityAnime</strong>.</p>
+       <strong>DoramasFlix.beer</strong>, <strong>DeTodoPelículas</strong>, anime en
+       <strong>Latanime</strong>, <strong>AnimeJara</strong> e <strong>InfinityAnime</strong>
+       y animación clásica en <strong>LACartoons</strong> y <strong>Danimados</strong>.</p>
     <p>Este addon <strong>no añade catálogos</strong>: no verás listas ni fichas nuevas.
        Abre cualquier película o serie en Stremio y el addon buscará su título de
        IMDb en esas webs y devolverá los enlaces <code>.m3u8</code> disponibles.</p>

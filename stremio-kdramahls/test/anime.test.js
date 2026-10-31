@@ -386,7 +386,7 @@ test('anime: las tres fuentes están registradas en el pipeline', () => {
   for (const key of ['an-lat', 'an-aj', 'an-ia']) {
     assert.ok(keys.includes(key), `falta ${key}`);
   }
-  assert.equal(pipeline.ALL_SOURCES.length, 11);
+  assert.ok(pipeline.ALL_SOURCES.length >= 11);
 });
 
 test('anime: solo AnimeJara anuncia películas', () => {

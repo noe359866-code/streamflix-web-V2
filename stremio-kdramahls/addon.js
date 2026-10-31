@@ -33,8 +33,8 @@ const manifest = {
   description:
     'Solo streams HLS. Abre cualquier película o serie en Stremio y busca su título ' +
     'en DoramasYT, DoramasFlix (.co/.in), Doramasia, TuDorama, DoramasFlix.beer y ' +
-    'DeTodoPelículas (series y películas en español latino) y anime en Latanime, ' +
-    'AnimeJara e InfinityAnime. ' +
+    'DeTodoPelículas (series y películas en español latino), anime en Latanime, ' +
+    'AnimeJara e InfinityAnime y animación clásica en LACartoons y Danimados. ' +
     'Sin catálogo: únicamente enlaces .m3u8.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],
