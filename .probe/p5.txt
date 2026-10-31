@@ -1,0 +1,10 @@
+=== shell 200 (1753 chars)
+   <!doctype html> <html lang="en">     <head>         <meta charset="UTF-8" />         <link rel="icon" type="image/svg+xml" href="/favicon.png" />         <meta name="viewport" content="width=device-width, initial-scale=1.0" />         <title>Loading...</title>       <script type="module" crossorigin src="/assets/index-B82x0F06.js"></script>       <link rel="stylesheet" crossorigin href="/assets/index-CqMqaILZ.css">     </head>     <body style="display: flex; justify-content: center; align-items: center">     <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce7018
+  scripts: ['/assets/index-B82x0F06.js', 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092', 'https://www.googletagmanager.com/gtag/js?id=G-QD0EQ1F2VZ', 'https://mc.yandex.ru/metrika/tag.js', '/download-page-link.js']
+
+=== bundle https://cubeembed.rpmvid.com/assets/index-B82x0F06.js -> 200 (974765 chars)
+  /api/ literales: []
+  fetch( : ['n.href,r', 's,e', 's,e', 'o.src,{method:"HEAD",credentials:r,signal:a.signal}', '', 'e,t', 'this.request', 'i', 'e', 'i']
+  hostnames: ['http://www.w3.org', 'https://aomedia.org', 'https://f.vimeocdn.com', 'https://fresnel.vimeocdn.com', 'https://googleads.g.doubleclick.net', 'https://i.vimeocdn.com', 'https://i.ytimg.com', 'https://imasdk.googleapis.com', 'https://static.doubleclick.net', 'https://www.google.com', 'https://www.gstatic.com']
+  claves json: ['video']
+  contexto api: function Va(){const s=["margin-top: 8px;","show","forEach","applyDynamicConfig","expire","top","p2pStream","target","sourceUrl","translateX(-","navigator","px; height: min-content; position: absolute; border: 0px; overflow: hidden;","--video-controls-color","menuPrimary","tooltipColor","getHeight","/api/v1/info?id=","fatal","timeFontWeight","player-button","Banner Ads","provider-change","No folder found","start","remove","ALL_ADS_COMPLETED","AES-CBC","height","In-House","toString","src","COUNTDOWN","removeItem","background-color: #03A9F4; cursor: pointer; pointer-events: auto;","black","/gg/",
