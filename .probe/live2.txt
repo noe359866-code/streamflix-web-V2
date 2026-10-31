@@ -1,0 +1,35 @@
+
+========================================================================
+## an-yt "one piece" {"movie":false,"season":1,"episode":1159}
+[[http] animeyt.cc: vía reader (r.jina.ai) tras HTTP 403 en https://animeyt.cc/wp-json/aniyt/v1/catalog/search?q=one%20piece]
+  candidatos: 0 · 
+
+========================================================================
+## an-yt "one piece" {"movie":false,"season":1,"episode":1}
+  candidatos: 0 · 
+
+========================================================================
+## dr-prs "the double" {"movie":false,"season":1,"episode":1}
+  candidatos: 3 · The Double[series] | The Double Game[series] | The Double - Mini[series]
+  streams: 0 (3536ms)
+  diag: [{"ref":"/serie/the-double-582","title":"The Double","kind":"series","meta":{"ok":true,"episodes":41},"detail":{"site":"princess","ref":"/serie/the-double-582","epUrl":"https://www.doramasprincess.com/serie/the-double-582-1-season-1-episode","servers":3,"embeds":0,"hls":0},"hls":0},{"ref":"/serie/the-double-game-1889","title":"The Double Game","kind":"series","meta":{"ok":true,"episodes":20},"detail":{"site":"princess","ref":"/serie/the-double-game-1889","epUrl":"https://www.doramasprincess.com/serie/the-double-game-1889-1-season-1-episode","reason":"sin reproductores en el episodio"},"hls":0},{"ref":"/serie/the-double-mini-885","title":"The Double - Mini","kind":"series","meta":{"ok":true,"episodes":20},"detail":{"site":"princess","ref":"/serie/the-double-mini-885","epUrl":"https://www.doramasprincess.com/serie/the-double-mini-885-1-season-1-episode","servers":3,"embeds":0,"hls":0},"hls
+
+========================================================================
+## dr-prs "goblin" {"movie":false,"season":1,"episode":1}
+  candidatos: 1 · The Story of Bihyung: Enchanted Master of the Goblin[series]
+  streams: 0 (1536ms)
+  diag: [{"ref":"/serie/the-story-of-bihyung-enchanted-master-of-the-goblin-1537","title":"The Story of Bihyung: Enchanted Master of the Goblin","kind":"series","meta":{"ok":true,"episodes":12},"detail":{"site":"princess","ref":"/serie/the-story-of-bihyung-enchanted-master-of-the-goblin-1537","epUrl":"https://www.doramasprincess.com/serie/the-story-of-bihyung-enchanted-master-of-the-goblin-1537-1-season-1-episode","servers":2,"embeds":0,"hls":0},"hls":0}]
+
+========================================================================
+## dr-lat "goblin" {"movie":false,"season":1,"episode":1}
+  candidatos: 2 · Goblin: El solitario ser inmortal – Doramas Latino[series] | Re:Monster – Doramas Latino[series]
+  streams: 0 (4193ms)
+  diag: [{"ref":"series:goblin-el-solitario-ser-inmortal-doramas-latino","title":"Goblin: El solitario ser inmortal – Doramas Latino","kind":"series","meta":{"ok":true,"episodes":16},"detail":{"site":"doramaslat","ref":"series:goblin-el-solitario-ser-inmortal-doramas-latino","pageUrl":"https://doramaslat.com/episodes/goblin-el-solitario-ser-inmortal-1x1/","options":2,"embeds":0,"hls":0},"hls":0},{"ref":"series:remonster-doramas-latino","title":"Re:Monster – Doramas Latino","kind":"series","meta":{"ok":true,"episodes":12},"detail":{"site":"doramaslat","ref":"series:remonster-doramas-latino","pageUrl":"https://doramaslat.com/episodes/remonster-1x1/","options":3,"embeds":0,"hls":0},"hls":0}]
+
+========================================================================
+## dr-lat "mision secreta" {"movie":true}
+  candidatos: 8 · Misión secreta – Pelicula en español latino[movie] | Mi hija es una zombi – Pelicula en español latino[movie] | Si las estrellas hablaran – Doramas Latino[series] | Last Ninja – Blue Shadow – Pelicula en español latino[movie]
+  streams: 0 (5006ms)
+  diag: [{"ref":"movie:mision-secreta-pelicula-en-espanol-latino","title":"Misión secreta – Pelicula en español latino","kind":"movie","detail":{"site":"doramaslat","ref":"movie:mision-secreta-pelicula-en-espanol-latino","pageUrl":"https://doramaslat.com/movies/mision-secreta-pelicula-en-espanol-latino/","options":2,"embeds":0,"hls":0},"hls":0},{"ref":"movie:mi-hija-es-una-zombi-pelicula-en-espanol-latino","title":"Mi hija es una zombi – Pelicula en español latino","kind":"movie","detail":{"site":"doramaslat","ref":"movie:mi-hija-es-una-zombi-pelicula-en-espanol-latino","pageUrl":"https://doramaslat.com/movies/mi-hija-es-una-zombi-pelicula-en-espanol-latino/","options":2,"embeds":0,"hls":0},"hls":0},{"ref":"series:si-las-estrellas-hablaran-doramas-latino","title":"Si las estrellas hablaran – Doramas Latino","kind":"series","skipped":"la ficha es una serie"},{"ref":"movie:last-ninja-blue-shadow-p
+
+DONE
