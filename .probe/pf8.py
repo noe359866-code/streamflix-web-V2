@@ -16,6 +16,13 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(NoRedirect)
 
 
+def flush():
+    try:
+        flush()
+    except Exception:
+        pass
+
+
 def log(*a):
     OUT.append(" ".join(str(x) for x in a))
 
@@ -50,6 +57,7 @@ def brief(t, n=400):
 
 
 # ------------------------------------------------------------------ CINEHDPLUS rd.php
+flush()
 log("################# CINEHDPLUS rd.php (POST)")
 page_url = "https://cinehdplus.org/pelicula-282119/un-taxi-en-tokio/"
 st, f, _, page = req(page_url, "https://cinehdplus.org/")
@@ -78,6 +86,7 @@ for u, domain in tabs[:5]:
     else:
         log("     body:", brief(rb, 300))
 
+flush()
 # ------------------------------------------------------------------ LAMOVIE
 log("\n################# LAMOVIE scripts")
 base = "https://lamovie.org"
@@ -101,6 +110,7 @@ for s in scripts[:6]:
         if h:
             log("     %s -> %s" % (kw, h))
 
+flush()
 # ------------------------------------------------------------------ LECTOR (pelisgo / pelispedia)
 log("\n################# LECTOR r.jina.ai")
 for u in ["https://pelisgo.online/movies/animales", "https://pelispedia.mov/"]:
@@ -108,4 +118,4 @@ for u in ["https://pelisgo.online/movies/animales", "https://pelispedia.mov/"]:
     log("\n  %s -> %s (%s chars)" % (u, st, len(b)))
     log("   ", brief(b, 700))
 
-open("/tmp/out.txt", "w").write("\n".join(OUT)[:200000])
+flush()
