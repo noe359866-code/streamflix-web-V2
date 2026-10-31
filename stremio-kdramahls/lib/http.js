@@ -8,7 +8,7 @@
  * - límite de tamaño y timeouts
  */
 
-const { absoluteUrl, hostOf, isHlsUrl, DESKTOP_UA } = require('./util');
+const { absoluteUrl, hostOf, isHlsUrl, DESKTOP_UA, log } = require('./util');
 const { isBlocked, blockHost, detectChallenge } = require('./blocklist');
 
 /**
@@ -49,6 +49,114 @@ function noteBlock(status, body, headers, url) {
   const host = hostOf(url);
   if (!host) return;
   blockHost(host, { status, why });
+}
+
+/**
+ * Lectores/proxies de respaldo. Algunas webs (DoramaExpress) devuelven 503 a
+ * la IP de un hosting (BeamUp/Render son datacenter), mientras que sí atienden
+ * a un proxy. Se usan SOLO si la petición directa falla con 403/429/5xx.
+ *
+ *   READERS=https://mi-lector/?url={urlenc}   (lista separada por comas)
+ *
+ * `{url}` = URL tal cual; `{urlenc}` = URL codificada.
+ */
+const READER_FALLBACK = process.env.WP_READER_FALLBACK !== '0';
+const READERS = String(process.env.READERS || '').trim()
+  ? String(process.env.READERS).split(',').map((x) => x.trim()).filter(Boolean)
+  : [
+    // Jina renderiza por su cuenta y devuelve el HTML tal cual; es el que mejor
+    // aguanta desde un hosting. Los otros dos son proxies CORS clásicos y a
+    // veces están caídos, por eso van después y con enfriamiento.
+    'https://r.jina.ai/{url}',
+    'https://api.allorigins.win/raw?url={urlenc}',
+    'https://api.codetabs.com/v1/proxy?quest={urlenc}',
+  ];
+const READER_TTL = 10 * 60 * 1000;
+const READER_COOLDOWN = 5 * 60 * 1000;
+const readerOk = new Map(); // host -> ms de caducidad
+const readerDown = new Map(); // plantilla -> ms de caducidad
+
+function readerUrl(tpl, u) {
+  const out = String(tpl)
+    .replace('{urlenc}', encodeURIComponent(u))
+    .replace('{url}', u);
+  return out;
+}
+
+const RETRIABLE = [403, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524];
+
+/** Descarga HTML a través de los readers, en orden, hasta que uno responda. */
+async function getPageViaReader(url, opts = {}) {
+  const { timeoutMs = 8000 } = opts;
+  const deadline = Date.now() + 20000; // tope global: no comerse el presupuesto
+  let last = null;
+  for (const tpl of READERS) {
+    if ((readerDown.get(tpl) || 0) > Date.now()) continue;
+    const left = Math.min(timeoutMs, deadline - Date.now());
+    if (left <= 0) break;
+    const target = readerUrl(tpl, url);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, left);
+    try {
+      const headers = {
+        'User-Agent': DESKTOP_UA,
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'es-ES,es;q=0.9,en;q=0.5',
+      };
+      if (/r\.jina\.ai/.test(tpl)) headers['x-return-format'] = 'html';
+      // eslint-disable-next-line no-await-in-loop
+      const res = await fetch(target, { headers, signal: ctrl.signal });
+      if (!res.ok) throw new Error(`reader HTTP ${res.status}`);
+      // eslint-disable-next-line no-await-in-loop
+      const body = await res.text();
+      if (!body || body.length < 500) throw new Error('reader sin contenido');
+      readerDown.delete(tpl);
+      return { url, body, status: 200, referer: '', contentType: 'text/html', directMedia: false, via: hostOf(target) };
+    } catch (e) {
+      last = e;
+      readerDown.set(tpl, Date.now() + READER_COOLDOWN);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error(`readers sin respuesta (${(last && last.message) || '?'})`);
+}
+
+/**
+ * getPage con respaldo: primero directo y, si el host rechaza la IP del
+ * hosting, por reader. El host que ya funcionó por reader se recuerda 10 min
+ * para no pagar el 503 en cada petición.
+ */
+async function getPageFallback(url, opts = {}) {
+  const host = hostOf(url);
+  if (READER_FALLBACK && host && (readerOk.get(host) || 0) > Date.now()) {
+    try {
+      return await getPageViaReader(url, opts);
+    } catch (_) {
+      readerOk.delete(host);
+    }
+  }
+  try {
+    return await getPage(url, opts);
+  } catch (e) {
+    if (!READER_FALLBACK || !host) throw e;
+    // Un 403 deja el host en la lista negra 20 min; el reader lo salta igual,
+    // así que también se intenta cuando el error es "host bloqueado".
+    const retriable = e.blocked || !e.status || RETRIABLE.includes(e.status);
+    if (!retriable) throw e;
+    let page;
+    try {
+      page = await getPageViaReader(url, opts);
+    } catch (re) {
+      const err = new Error(`${e.message} · ${re.message}${e.snippet ? ` · ${e.snippet.slice(0, 140)}` : ''}`);
+      err.status = e.status;
+      err.url = e.url;
+      throw err;
+    }
+    readerOk.set(host, Date.now() + READER_TTL);
+    log(`[http] ${host}: vía reader (${page.via}) tras ${e.message}`);
+    return page;
+  }
 }
 
 const MAX_BODY = 3_000_000; // 3 MB
@@ -174,11 +282,18 @@ async function getPage(url, opts = {}) {
     storeCookies(finalUrl, res.headers);
 
     if (!res.ok) {
-      try { if (res.body && res.body.cancel) await res.body.cancel(); } catch (_) {}
-      noteBlock(status, '', res.headers, finalUrl);
+      // Se guarda un trozo del cuerpo: es lo único que dice si el 403/503 viene
+      // de Cloudflare ("Just a moment…"), de un WAF del hosting o del propio WP.
+      let snippet = '';
+      try { snippet = String(await res.text()).replace(/\s+/g, ' ').trim().slice(0, 400); } catch (_) {}
+      noteBlock(status, snippet, res.headers, finalUrl);
       const e = new Error(`HTTP ${status} en ${finalUrl}`);
       e.status = status;
       e.url = finalUrl;
+      if (snippet) e.snippet = snippet;
+      let server = '';
+      try { server = res.headers.get('server') || ''; } catch (_) {}
+      if (server) e.server = server;
       throw e;
     }
 
@@ -270,4 +385,13 @@ async function postJson(url, data, opts = {}) {
   }
 }
 
-module.exports = { getPage, postForm, postJson, viaProxy, DESKTOP_UA };
+module.exports = {
+  getPage,
+  getPageFallback,
+  getPageViaReader,
+  readerUrl,
+  postForm,
+  postJson,
+  viaProxy,
+  DESKTOP_UA,
+};

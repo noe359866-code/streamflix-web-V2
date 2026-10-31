@@ -15,7 +15,7 @@
  * pero las URLs de episodio no ("tigers-sniff-the-rose-1x01").
  */
 
-const { getPage } = require('./http');
+const { getPageFallback } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
 const { extractEmbeds } = require('./embeds');
@@ -190,7 +190,7 @@ async function searchShows(q, site = SITES[0]) {
   if (query.length < 2) return [];
   return searchCache.getOrSet(`wp:search:${site.key}:${query.toLowerCase()}`, async () => {
     const url = site.base + fillTemplate(site.searchPath, { q: encodeURIComponent(query) });
-    const page = await getPage(url, { referer: site.base + '/', timeoutMs: 12000 });
+    const page = await getPageFallback(url, { referer: site.base + '/', timeoutMs: 12000 });
     return parseSearchResults(page.body, site).slice(0, 12);
   });
 }
@@ -198,7 +198,7 @@ async function searchShows(q, site = SITES[0]) {
 async function getMeta(slug, site = SITES[0]) {
   return metaCache.getOrSet(`wp:meta:${site.key}:${slug}`, async () => {
     const url = site.base + fillTemplate(site.detailPath, { slug: cleanSlug(slug) });
-    const page = await getPage(url, { referer: site.base + '/', timeoutMs: 15000 });
+    const page = await getPageFallback(url, { referer: site.base + '/', timeoutMs: 15000 });
     const info = parseDetail(page.body, site);
     if (!info.episodes.length) {
       // Algunas fichas cargan el listado por JS: si declaran el total, se usa.
@@ -238,14 +238,23 @@ async function getStreams(slug, season, episode, opts = {}) {
   for (const u of candidates) {
     try {
       // eslint-disable-next-line no-await-in-loop
-      page = await getPage(u, { referer: site.base + '/', timeoutMs: 15000 });
+      page = await getPageFallback(u, { referer: site.base + '/', timeoutMs: 15000 });
       if (/<iframe|data-player|download(?:-\d+)?\.php\?id=|player/i.test(page.body)) break;
     } catch (e) {
       lastErr = e;
       page = null;
     }
   }
-  if (!page) throw lastErr || new Error(`${site.label}: episodio no encontrado`);
+  if (!page) {
+    const base = lastErr || new Error(`${site.label}: episodio no encontrado`);
+    if (lastErr && lastErr.snippet && !String(lastErr.message).includes(lastErr.snippet.slice(0, 40))) {
+      const e = new Error(`${lastErr.message} · ${lastErr.snippet.slice(0, 160)}`);
+      e.status = lastErr.status;
+      e.url = lastErr.url;
+      throw e;
+    }
+    throw base;
+  }
 
   const embeds = extractEmbeds(page.body, page.url);
   const diag = {
