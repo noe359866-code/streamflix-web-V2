@@ -868,8 +868,9 @@ async function resolveEmbed(embedUrl, opts = {}) {
     const inner = unwrapBase64Embed(url);
     if (inner && depth > 0) {
       if (trace) trace.unwrapped = inner;
+      // serverHint vacío: que etiquete el servidor real (OK.ru, Voe…), no el wrapper
       const deep = await resolveEmbed(inner, {
-        referer, depth: depth - 1, serverHint, trace,
+        referer, depth: depth - 1, serverHint: '', trace,
       });
       if (deep) return deep;
     }
