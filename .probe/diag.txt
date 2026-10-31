@@ -1,31 +1,30 @@
+== pelisforte ==
+  fetch desnudo -> 403 len=5638 url=https://www2.pelisforte.se/?s=animales
+     <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=Edge"><meta nam
+  getPage sin referer -> ERROR 403 HTTP 403 en https://www2.pelisforte.se/?s=animales
+  getPage Accept */* -> ERROR  Host bloqueado temporalmente: www2.pelisforte.se
+[[http] www2.pelisforte.se: vía reader (r.jina.ai) tras Host bloqueado temporalmente: www2.pelisforte.se]
+  reader (jina) -> 200 len=177604 url=https://www2.pelisforte.se/?s=animales
+     <html lang="es"> <head> <meta charset="UTF-8"> <meta name="viewport" content="width=device-width,minimum-scale=1,initial-scale=1"> <meta http-equiv="X-UA-Compatible" content="IE=edge"> <meta name="rob
+  getPage ignoreBlock -> ERROR 403 HTTP 403 en https://www2.pelisforte.se/?s=animales
 
-### https://www2.pelisforte.se/
-  ERROR 403: HTTP 403 en https://www2.pelisforte.se/
+== voe ==
+  embed -> 200 len=745 url=https://voe.sx/e/svuuza1e9vsm
+     <!DOCTYPE html> <html lang="en"> <head> <meta charset="UTF-8"> <title>Redirecting...</title> </head> <body> <script> if (typeof localStorage !== 'undefined') { const permanentToken = localStorage.getI
+  redirect js: https://shanelocaldog.com/e/svuuza1e9vsm
+  salto -> 200 len=127404 url=https://shanelocaldog.com/e/svuuza1e9vsm
+     <!DOCTYPE html> <html lang="es"> <head> <meta charset="utf-8"> <title>Ver Animals 2026 5 1.WwW.CiNeHDPlus.OrG.mkv - VOE | Content Delivery Network (CDN) & Video Cloud</title> <meta http-equiv="X-UA-Co
+  resolveEmbed: null
 
-### https://www2.pelisforte.se/?s=animales
-  ERROR : Host bloqueado temporalmente: www2.pelisforte.se
+== lamovie series ==
+  /?q=breaking -> 200 posts=1 Breaking Point: Pasión y Baile (2023) [movies]
+  /?q=from -> 200 posts=1 Algo de Tiffany’s (Something from Tiffany’s) (2022) [movies]
+  /?q=shogun -> 200 posts=0 
+  pelis "Breaking Bad" -> 1 [["El Camino: Una película de Breaking Bad","movie"]]
+  pelis "From" -> 1 [["Algo de Tiffany’s (Something from Tiffany’s)","movie"]]
+  pelis "Shogun" -> 0 []
 
-### https://www2.pelisforte.se/?s=Animales%20fant%C3%A1sticos%3A%20los%20secretos%20de%20Dumbledore
-  ERROR : Host bloqueado temporalmente: www2.pelisforte.se
-
-### https://cinehdplus.org/?s=animales
-  200 len=207571 fichas=25
-  <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><link rel='apple-touch-icon' href='https://cinehdplus.org/wp-content/uploads/2021/11/favicon.png'/><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="mobile-web-app-capable" content="yes"><meta name="viewport" content="width=device-width, initial-scale=1, s
-
-### https://lamovie.org/wp-api/v1/search?q=Breaking%20Bad
-  200 len=1486 fichas=0
-  {"error":false,"message":"","tcp":false,"time":"0.064s","data":{"posts":[{"_id":19259,"title":"El Camino: Una pel\u00edcula de Breaking Bad (2019)","overview":"El Camino: Una pel\u00edcula de Breaking Bad Despu\u00e9s de escapar de Jack y su pandilla, Jesse Pinkman huye de la polic\u00eda e intenta escapar de su propia tormenta interna.","slug":"el-camino-una-pelicula-de-breaking-bad-2019","images
-
-lm "Breaking Bad" -> [["El Camino: Una película de Breaking Bad","movie","movie:19259:el-camino-una-pelicula-de-breaking-bad-2019"]]
-
-lm "The Last of Us" -> []
-
-lm "Vision Quest" -> []
-
-ch search -> [["Animales","movie","movie:pelicula-280804/animales"],["Animales","movie","movie:pelicula-277137/animales"],["El Colegio De Los Animales Magicos 3","movie","movie:pelicula-260786/el-colegio-de-los-animales-magicos-3"]]
-ch streams -> 0 {"site":"ch","page":"https://cinehdplus.org/movie:pelicula-280804/animales","servers":5,"embeds":3,"resolve":{"embeds":[{"url":"https://voe.sx/e/svuuza1e9vsm","host":"voe.sx","kind":"voe","ms":789,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null},{"u
-[PelisForte] en pausa 600s: Host bloqueado temporalmente: www2.pelisforte.se
-
-pf search -> ERR PelisForte no responde a esta IP (red). Suele ser Cloudflare o el sitio caído: prueba PELIS_UA/PELIS_COOKIE de un navegador validado o PELIS_READERS=1.
+== ch ficha/ref ==
+  streams=0 diag={"site":"ch","page":"https://cinehdplus.org/pelicula-280804/animales","servers":10,"embeds":3,"resolve":{"embeds":[{"url":"https://voe.sx/e/oedy1z2jd2ab","host":"voe.sx","kind":"voe","ms":255,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null},{"url":"https://mixdrop.top/e/l76xpnkguelepk","host":"mixdrop.top","kind":"skip","ms":1,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"host descartado","probe":null},{"url":"https://veev.to/e/q8cvbdzamwfl","host":"veev.to","kind":"generic","ms":431,"ok":false,"status":null,"bytes":null,"hasM3u8":null,"reason":"sin .m3u8 en el embed","probe":null}]},"hls":0,"reason":"sin .m3u8 en los reproductores"}
 
 DONE
