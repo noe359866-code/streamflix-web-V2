@@ -223,6 +223,14 @@ manera.
 | **DoramasLat** (`dr-lat`) | `/?s=` → `/tvshows/<slug>/` · `/movies/<slug>/` → `/episodes/<slug>-<S>x<E>/` → `li.dooplay_player_option` → `POST /wp-admin/admin-ajax.php action=doo_player_ajax` → `embed_url` | ✅ películas y series. *Misión secreta* → HLS 1080p (OK.ru). La opción `streamaly` responde 500 y se descarta sola |
 | **AnimeYT** (`an-yt`) | API `/wp-json/aniyt/v1/catalog/search?q=` → ficha `/tv/<slug>/` → `/<post-id>/anime/<slug>-capitulo-<n>/` → iframe Mytsumi (`options.php`) → `azakuEncodedURL` (Base64) → `contenedor.php` → array `videoTabs` con OK.ru / Byse / rpmvid | ⚠️ **experimental**: el sitio está detrás de un *managed challenge* de Cloudflare y el catálogo solo responde a ratos por lector público, así que **no entra por defecto** (`ADDON_EXPERIMENTAL=1` o `ADDON_SOURCES=an-yt` para probarla). El player sí es HLS cuando la API contesta |
 
+**uTelevision** (`utelevision.to`) se evaluó y **no se registró**. Su catálogo
+(más de 40 000 películas y 11 000 series en los sitemaps) responde bien y el
+reproductor se resuelve con `GET /gStream?id=<server>|movie|imdb:<tt>&movie=…`,
+pero devuelve siempre *wrappers* de terceros —`2embed.cc`, `smashystream.com`,
+`databasegdriveplayer.xyz`, `vidsrc.me`, `player.vidplus.to`— que montan el
+vídeo por JavaScript. Probados los cinco desde servidor: 404, página sin
+`.m3u8` o reto de Cloudflare. Sin HLS verificable no entra.
+
 ### Películas y series en español: VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie
 
 Módulo propio (`lib/pelis.js`) porque estas webs no comparten motor con las
