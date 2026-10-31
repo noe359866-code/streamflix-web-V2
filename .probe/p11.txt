@@ -1,36 +1,0 @@
-404 self-ref /hls/dkwyp/master.m3u8                                                               <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /hls/dkwyp/master.m3u8                                                               <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 self-ref /hls/dkwyp/index.m3u8                                                                <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /hls/dkwyp/index.m3u8                                                                <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 self-ref /hls/master.m3u8?code=dkwyp                                                          <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /hls/master.m3u8?code=dkwyp                                                          <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 self-ref /hls/master.m3u8?id=dkwyp                                                            <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /hls/master.m3u8?id=dkwyp                                                            <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 self-ref /hlsmod/dkwyp/master.m3u8                                                            <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /hlsmod/dkwyp/master.m3u8                                                            <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 self-ref /gg/dkwyp/master.m3u8                                                                <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /gg/dkwyp/master.m3u8                                                                <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 self-ref /gg/master.m3u8?id=dkwyp                                                             <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /gg/master.m3u8?id=dkwyp                                                             <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 self-ref /gg/master.m3u8?code=dkwyp                                                           <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /gg/master.m3u8?code=dkwyp                                                           <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 self-ref /cf-master.m3u8?id=dkwyp                                                             <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /cf-master.m3u8?id=dkwyp                                                             <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 self-ref /cf-master.m3u8?code=dkwyp                                                           <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /cf-master.m3u8?code=dkwyp                                                           <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 self-ref /master.m3u8?id=dkwyp                                                                <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-404 LC-ref   /master.m3u8?id=dkwyp                                                                <html> <head><title>404 Not Found</title></head> <body> <center><h1>404 Not Found</h1></center> <hr><cente
-200 self-ref /api/v1/info?id=dkwyp&api=1                             application/octet-stream     3447f8049fe4140641c6f0d398552eb2c3feee5640efca37e7295a8791b2d4178549cd24b5e56049a23d01d19f7135291213f754ee8757
-200 LC-ref   /api/v1/info?id=dkwyp&api=1                             application/octet-stream     3447f8049fe4140641c6f0d398552eb2c3feee5640efca37e7295a8791b2d4178549cd24b5e56049a23d01d19f7135291213f754ee8757
-200 self-ref /api/v1/info?id=dkwyp&r=https://www.lacartoons.com/serie/capitulo/2864?t=1 application/octet-stream     3447f8049fe4140641c6f0d398552eb2c3feee5640efca37e7295a8791b2d4178549cd24b5e56049a23d01d19f7135291213f754ee8757
-200 LC-ref   /api/v1/info?id=dkwyp&r=https://www.lacartoons.com/serie/capitulo/2864?t=1 application/octet-stream     3447f8049fe4140641c6f0d398552eb2c3feee5640efca37e7295a8791b2d4178549cd24b5e56049a23d01d19f7135291213f754ee8757
-200 self-ref /api/v1/video?id=dkwyp&api=1                            application/octet-stream     3447f8049fe4140641c6f0d398552eb2c3feee5640efca37e7295a8791b2d4178549cd24b5e56049a23d01d19f7135291213f754ee8757
-200 LC-ref   /api/v1/video?id=dkwyp&api=1                            application/octet-stream     af4a0a85336d38bb1a45818d08c574a54cd12bb7392126890c2e195b2e409f6c49b44ffb9c76370d72e4ae43116612f3bb264b3ad6ec8a
-200 self-ref /api/v1/video?id=dkwyp&dl=1                             application/octet-stream     3447f8049fe4140641c6f0d398552eb2c3feee5640efca37e7295a8791b2d4178549cd24b5e56049a23d01d19f7135291213f754ee8757
-200 LC-ref   /api/v1/video?id=dkwyp&dl=1                             application/octet-stream     3447f8049fe4140641c6f0d398552eb2c3feee5640efca37e7295a8791b2d4178549cd24b5e56049a23d01d19f7135291213f754ee8757
-200 self-ref /api/v1/player?t=dkwyp&api=1                            application/octet-stream     {"error": "Token is invalid"} 
-200 LC-ref   /api/v1/player?t=dkwyp&api=1                            application/octet-stream     {"error": "Token is invalid"} 
-
-LC chapter 200, 101357 chars
-  scripts src: ['/assets/application-de8ccb4fdbe37240f5683b8a1da618b86fdce2e0faf6697d88d081e35b325ca2.js', 'https://www.googletagmanager.com/gtag/js?id=UA-123750673-1', 'https://pl15606228.profitablecpmratenetwork.com/5c/1e/a0/5c1ea031a03a8ed48e96ec50cfd65f26.js', 'https://pl15541632.profitablecpmratenetwork.com/92d29fda4c7ec1a7988b987caf548b77/invoke.js', '/assets/menu-6eaaae041a173e1c8dfd00402ef6caafbc4488486862f11571d6841f9542baad.js', 'https://pl15561240.profitablecpmratenetwork.com/5d/23/84/5d23845a305fdbee6e9a0ecc44bd768c.js']
-  rpmvid refs: ['cubeembed.rpmvid.com/']
