@@ -1,0 +1,12 @@
+
+===== https://www.lacartoons.com/serie/capitulo/2864?t=1  (code dkwyp)
+  iframe box: {"x":55,"y":374.6875,"width":805,"height":450}
+  frame d.com/#dkwyp crypt: {"keys":[],"decs":[{"kind":"importKey","fmt":"raw","alg":"AES-CBC","hex":"6b69656d7469656e6d75613931316361"},{"kind":"decrypt","alg":"AES-CBC","iv":"313233343536373839306f6975797472","inLen":1648,"inHex":"3447f8049fe4140641c6f0d398552eb2c3feee5640efca37e7295a8791b2d4178549cd24b5e56049a23d01d19f713529","out":"{\"title\":\"001-Aparece un Mini Goku,Su Nombre es Gohan - [Team Drive VIP RETRO].mkv\",\"allowDownload\":false,\"ads\":\"var cache_loader = {\\n    target1_urls: [\\n        'https:\\/\\/superagigo.com\\/s\\/Osb9sJhDb0lt8sTj?sub1=fee'\\n    ],\\n\\n    target2_urls: [\\n       'https:\\/\\/superagigo.com\\/s\\/R0FB1DMzrPbL9lom?sub1=fee'\\n    ],\\n\\n    getRandomItem: function(array) {\\n        return array[Math.floor(Math.random() * array.length)];\\n    },\\n\\n    createOverlay: function(urlToOpen, callback) {\\n       "}],"encs":[],"fetches":[{"url":"/api/v1/info?id=dkwyp","body":"3447f8049fe4140641c6f0d398552eb2c3feee5640efca37e7295a8791b2d4178549cd24b5e56049a23d01d19f7135291213f754ee875721ace52f0a"}],"err":[]}
+  video: {"cur":"","src":"","t":0,"rs":0}
+  --- media ---
+
+===== https://www.lacartoons.com/serie/capitulo/318?t=1  (code fm8vz)
+  iframe box: {"x":55,"y":374.6875,"width":805,"height":450}
+  frame d.com/#fm8vz crypt: {"keys":[],"decs":[{"kind":"importKey","fmt":"raw","alg":"AES-CBC","hex":"6b69656d7469656e6d75613931316361"},{"kind":"decrypt","alg":"AES-CBC","iv":"313233343536373839306f6975797472","inLen":1616,"inHex":"e58edfba06f2b80b4415cf45e29f00bbac076923b378e17f5a12e8e350e6a1d62d733ccdf32d60fb276109659d95a078","out":"{\"superPlayer\":false,\"ads\":\"var cache_loader = {\\n    target1_urls: [\\n        'https:\\/\\/superagigo.com\\/s\\/Osb9sJhDb0lt8sTj?sub1=fee'\\n    ],\\n\\n    target2_urls: [\\n       'https:\\/\\/superagigo.com\\/s\\/R0FB1DMzrPbL9lom?sub1=fee'\\n    ],\\n\\n    getRandomItem: function(array) {\\n        return array[Math.floor(Math.random() * array.length)];\\n    },\\n\\n    createOverlay: function(urlToOpen, callback) {\\n        var div = document.createElement('div');\\n        var h = window.innerHeight;\\n     "}],"encs":[],"fetches":[{"url":"/api/v1/info?id=fm8vz","body":"e58edfba06f2b80b4415cf45e29f00bbac076923b378e17f5a12e8e350e6a1d62d733ccdf32d60fb276109659d95a07846c816e25fa7cbac35243981"}],"err":[]}
+  video: {"cur":"","src":"","t":0,"rs":0}
+  --- media ---
