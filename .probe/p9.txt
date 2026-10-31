@@ -1,0 +1,60 @@
+cap 318 -> 200 https://cubeembed.rpmvid.com/#fm8vz
+cap 319 -> 200 https://cubeembed.rpmvid.com/#chq6o
+cap 320 -> 200 https://cubeembed.rpmvid.com/#3d1ro
+cap 321 -> 200 https://cubeembed.rpmvid.com/#xslmb
+cap 322 -> 200 https://cubeembed.rpmvid.com/#z1gst
+cap 323 -> 200 https://cubeembed.rpmvid.com/#fm8z3
+cap 324 -> 200 https://cubeembed.rpmvid.com/#9wfrg
+cap 325 -> 200 https://cubeembed.rpmvid.com/#68dzf
+cap 326 -> 200 https://cubeembed.rpmvid.com/#avrxn
+cap 327 -> 200 https://cubeembed.rpmvid.com/#ypaqf
+cap 328 -> 200 https://cubeembed.rpmvid.com/#jf6rl
+cap 329 -> 200 https://cubeembed.rpmvid.com/#z1gvw
+cap 2864 -> 200 https://cubeembed.rpmvid.com/#dkwyp
+cap 2865 -> 200 https://cubeembed.rpmvid.com/#9fzca
+cap 2866 -> 200 https://cubeembed.rpmvid.com/#nh8tw
+cap 2867 -> 200 https://cubeembed.rpmvid.com/#wm1y8
+cap 2868 -> 200 https://cubeembed.rpmvid.com/#j6vdd
+cap 2869 -> 200 https://cubeembed.rpmvid.com/#bw3mq
+cap 2870 -> 200 https://cubeembed.rpmvid.com/#l5a38
+cap 2871 -> 200 https://cubeembed.rpmvid.com/#epxvc
+cap 2872 -> 200 https://cubeembed.rpmvid.com/#zgjcl
+cap 2873 -> 200 https://cubeembed.rpmvid.com/#kxmlc
+cap 2874 -> 200 https://cubeembed.rpmvid.com/#tseza
+cap 2875 -> 200 https://cubeembed.rpmvid.com/#xlyvl
+
+RESUMEN ok=0 cube=24 siniframe=0
+
+=== bundle 200 (974765)
+
+--- contexto /api/v1/video?id= ---
+mat","subtitleColor","indexOf","referrer","vds-quality-tooltip","Video is not ready yet","classList","postMessage","padStart","generation:","impression","aria-pressed","Text","isArray","AdsRenderingSettings","&dl=1","getWidth","/api/v1/log?t=","fontFamily","/cf-master.","defaultAudio","allowExternal","textContent","Show playlist","width","capacityTokenExpire","encode","&capacityToken=","9PPJjXe","referrerPolicy","player","script","capacityToken","media-tooltip-content","adBlock","ggStream",".vds-airplay-tooltip.vds-tooltip","attributes","FULLSCREEN","protocol","isPremium","35cXjXPX","selected","Watch","metric","playerAds","iframeApi","--media-user-text-color","get","subtitle","ready","displayContainer","Start from beginning","volume","27948453MhqGWa","disabled","--media-resumable-reject-button","Sorry, this video is not available","some","http","sliderTrackColor","Resume","split","pointerup","Please use a modern browser to download this video","seek","next-slide-2","instance","userAgent","onClick","ttDomain","ancestorOrigins","Getting download link...","tooltipFontSize","DefaultConfig","hidden","mp4","from","Switch quality","offsetHeight","visibilityState","translations","assign","/api/v1/video?id=","min","cfStream","</div>","Watch Online","&r=","message","Push Ads","hls-error","3579","278220NPcaiO","/hlsmod/","codePointAt","adsResponse","load","detail","playlist-container","add","slot","direct","Get Video","token",'<div class="toast">',"Quality","hls-manifest-loading","body","vds-quality-button","language","unshift","userId","duration","--media-time-color","Sorry there is no download link for this video","menuTopBar","country","quality-change","swarmId","core","streamingConfig","70px","origin","deliveryType","getElementById","google","restrictCountry","prev-slide-1","slice","media-toggle-button","allow-scripts allow-forms allow-popups allow-same-origin","--media-slider-value-color","poster","Close Ad","visibilitychange","getStatus","50VnnULO","{{TIME}}","nextElementSibling","988932BHVwBL","observe","restrictEmbed",".vds-quality-button","--media-resumable-text-color","children","resume:","Opss! Headless Browser is not allowed","resumePlayback","LOADED","source","ipp","findIndex","cfNative","document","hlsVideoGoogle","test","--video-brand","vds-tooltip-content","left","floor","create","px; width: min-content; max-height: 100%; height: min-content; position: relative; overflow: hidden; cursor: pointer;","p2pEngine","media-tooltip-trigger",`</p>
+                <div class="resume-dialog-actions">
+                    <button class="resume-dialog-accept">`,"--media-menu-section-bg","Please disable adblock to download this video","Loading...","mouseout","43bbyTLK","includes","shadow-box","replaceChild","downloader-button","https:","sliderTimeColor","tooltipBackground","Verifying human...","resumeTextColor","allowDownload","11dAZQSA","unmute","iceServers","hash","--media-cue-font-size","getTime","insertBefore","button","open","json","none","Adblock Det
+
+--- contexto /api/v1/info?id= ---
+ig.maxBufferLength>n&&(this.debug(`Setting maxBufferLength to ${n}`),this.currentHlsInstance.config.maxBufferLength=n),this.currentHlsInstance.config.maxMaxBufferLength>n&&(this.debug(`Setting maxMaxBufferLength to ${n}`),this.currentHlsInstance.config.maxMaxBufferLength=n)}createFragmentLoaderClass(){const{core:e}=this,t=this;return class extends M3{constructor(n){super(n,e)}static getEngine(){return t}}}createPlaylistLoaderClass(){const e=this;return class extends N3{constructor(i){super(i),e.initHlsEvents()}}}}(function(s,e){const t=fe,i=s();for(;;)try{if(parseInt(t(141))/1*(-parseInt(t(487))/2)+-parseInt(t(576))/3*(parseInt(t(641))/4)+parseInt(t(512))/5*(-parseInt(t(337))/6)+-parseInt(t(589))/7*(parseInt(t(271))/8)+parseInt(t(358))/9*(-parseInt(t(685))/10)+parseInt(t(152))/11*(-parseInt(t(688))/12)+parseInt(t(602))/13===e)break;i.push(i.shift())}catch{i.push(i.shift())}})(Va,330605);function Va(){const s=["margin-top: 8px;","show","forEach","applyDynamicConfig","expire","top","p2pStream","target","sourceUrl","translateX(-","navigator","px; height: min-content; position: absolute; border: 0px; overflow: hidden;","--video-controls-color","menuPrimary","tooltipColor","getHeight","/api/v1/info?id=","fatal","timeFontWeight","player-button","Banner Ads","provider-change","No folder found","start","remove","ALL_ADS_COMPLETED","AES-CBC","height","In-House","toString","src","COUNTDOWN","removeItem","background-color: #03A9F4; cursor: pointer; pointer-events: auto;","black","/gg/","pointermove","webdriver","clientX","textTracks","100%","data-id","playerId",'<div class="dot-pulse"></div>',"/api/v1/player?t=","28694JenjER","placement","&subs=","previousElementSibling","img","firstChild","Playlist","nonLinearAdSlotHeight","px)","frag","cfDomain","value","vds-playlist-button","download","iconColor","requestAds","has","playing","vds-tooltip","subtitleFontWeight","&api=","--video-time-bg","reverse","inHouse","position: absolute; right: calc(50% - 40px); top: 0px; color: white; cursor: pointer; z-index: 5; background-color: black; padding: 0px 6px; border-radius: 4px; display: none","5WoDKac","is-shown","startsWith","UiElements","browser","transparent","type","setVolume","DIV","No videoId found","url","player-button-container",".resume-dialog-accept","vds-playlist-tooltip","Download is unavailable","Please use a modern browser to watch this video","thumbnails","subtle","hls-frag-loaded","sliderLoadColor","fromCodePoint","/hls/","catch","shift","hls","closed","currentSrc","downloadButton","change","pointercancel","networkError","coder","params","margin: 0px; padding: 0px; display: flex; justify-content: center; align-items: flex-end; height: 100%;",`</button>
+                    <button class="resume-dialog-abort">`,"player-loading","format","subtitleColor","indexOf","referrer","vds-quality-tooltip","Video is not ready yet","classList","postMessage","padStart","generation:","impression","aria-pressed","Text","isArray","AdsRenderingSettings","&dl=1","getWidth",
+
+atob(: 2 hits
+   ... toString(16);i.length<2&&(i="0"+i),e+=i}return e}function _0(s){return Uint8Array.from(s.replace(/^0x/,"").replace(/([\da-fA-F]{2}) ?/g,"0x$1 ").replace(/ +$/,"").split(" ")).buffer}function Zc(s){return Uint8Array.from(atob(s),e=>e.charCodeAt(0))}function Ai(s){return String.fromCharCode.apply(null,s)}const Oi=Math.pow(2,32)-1,Oe={avc1:1635148593,avcC:1635148611,hvc1:1752589105,hvcC:1752589123,btrt:1651798644,dinf:1684631142,dref:1685218662,esds:1702061171,free:1718773093,ft
+   ... nt,g=(o=u.querySelector("value"))==null?void 0:o.textContent;f&&g&&e.setRequestHeader(f,g)}}const l=n.querySelector("Challenge"),c=l?.textContent;if(!c)throw new Error("Cannot find <Challenge> in key message");return Wl(atob(c))}setupLicenseXHR(e,t,i,n,r){const a=this.config.licenseXhrSetup;return a?Promise.resolve().then(()=>(this.throwIfDestroyed(),a.call(this.hls,e,t,Ee(Ee({},i),{},{decryptdata:n}),r))).catch(o=>{if(!i.mediaKeysSession)throw o;return e.open("POST",t,!0),a.
+
+fromCharCode: 15 hits
+   ... (s){return typeof self<"u"&&s===self.ManagedMediaSource}function x0(s,e){const t=Object.keys(s),i=Object.keys(e),n=t.length,r=i.length;return!n||!r||n===r&&!t.some(a=>i.indexOf(a)===-1)}function rx(s){return btoa(String.fromCharCode(...s))}function Ja(s){return s instanceof ArrayBuffer||typeof SharedArrayBuffer<"u"&&s instanceof SharedArrayBuffer}const ax="utf-16",Ro="utf-16be",ad="utf-16le",aa="utf-8";function ox(s,e={}){let t;Ja(s)?t=new DataView(s):t=new DataView(s.buffer,
+   ... array(t));return{key:s.type,info:i,data:n}}const e=ri(s.data);return{key:s.type,info:"",data:e}}function bx(s){return s.type==="PRIV"?px(s):s.type[0]==="W"?xx(s):s.type==="APIC"?mx(s):yx(s)}function vx(s){const e=String.fromCharCode(s[0],s[1],s[2],s[3]),t=eo(s,4),i=10;return{type:e,size:t,data:s.subarray(i,i+t)}}const Or=10,Ex=10;function S0(s){let e=0;const t=[];for(;Qc(s,e);){const i=eo(s,e+6);s[e+5]>>6&1&&(e+=Or),e+=Or;const n=e+i;for(;e+Ex<n;){const r=vx(s.subarray(e)),a=
+
+parseInt(: 73 hits
+   ... const U=f[K],{height:V,width:z,top:oe,right:Z,bottom:re,left:Se}=U.getBoundingClientRect();if(a==="if-needed"&&_>=0&&P>=0&&w<=y&&C<=m&&(U===h&&!Ir(U)||_>=oe&&w<=re&&P>=Se&&C<=Z))return se;const ye=getComputedStyle(U),Le=parseInt(ye.borderLeftWidth,10),he=parseInt(ye.borderTopWidth,10),_e=parseInt(ye.borderRightWidth,10),Te=parseInt(ye.borderBottomWidth,10);let Re=0,He=0;const Ge="offsetWidth"in U?U.offsetWidth-U.clientWidth-Le-_e:0,rt="offsetHeight"in U?U.offsetHeight-U.clien
+   ... oe,right:Z,bottom:re,left:Se}=U.getBoundingClientRect();if(a==="if-needed"&&_>=0&&P>=0&&w<=y&&C<=m&&(U===h&&!Ir(U)||_>=oe&&w<=re&&P>=Se&&C<=Z))return se;const ye=getComputedStyle(U),Le=parseInt(ye.borderLeftWidth,10),he=parseInt(ye.borderTopWidth,10),_e=parseInt(ye.borderRightWidth,10),Te=parseInt(ye.borderBottomWidth,10);let Re=0,He=0;const Ge="offsetWidth"in U?U.offsetWidth-U.clientWidth-Le-_e:0,rt="offsetHeight"in U?U.offsetHeight-U.clientHeight-he-Te:0,Ve="offsetWidth"in 
+
+slice(0,16): 1 hits
+   ... lay:0,highWaterMark:e.sn==="initSegment"?1/0:Ed};d.stats.retry=e.stats.retry,e.stats=d.stats;const m={onSuccess:(y,v,E,S)=>{this.resetLoader(e,d);let T=y.data;E.resetIV&&e.decryptdata&&(e.decryptdata.iv=new Uint8Array(T.slice(0,16)),T=T.slice(16)),c({frag:e,part:null,payload:T,networkDetails:S})},onError:(y,v,E,S)=>{this.resetLoader(e,d),u(new Fi({type:xe.NETWORK_ERROR,details:M.FRAG_LOAD_ERROR,fatal:!1,frag:e,response:Ee({url:r,data:void 0},y),error:new Error(`HTTP Error ${y
+
+substring(0,16): 0 hits
+
+CryptoJS: 0 hits
+
+importKey: 2 hits
+   ... ),f=N,g=G,m=Y,y=Q,t=t+4}return E.buffer}}class T2{constructor(e,t,i){this.subtle=void 0,this.key=void 0,this.aesMode=void 0,this.subtle=e,this.key=t,this.aesMode=i}expandKey(){const e=_2(this.aesMode);return this.subtle.importKey("raw",this.key,{name:e},!1,["encrypt","decrypt"])}}function _2(s){switch(s){case _s.cbc:return"AES-CBC";case _s.ctr:return"AES-CTR";default:throw new Error(`[FastAESKey] invalid aes mode ${s}`)}}const C2=16;class tu{constructor(e,t){if(this.logEnable
+   ... owAdblock","hls-unsupported","AdsManagerLoadedEvent","visitorCountry","</p>","domain","raw","removeEventListener","parentElement","crypto","innerWidth","push","ads","onSegmentLoaded","started","AdsLoader","toISOString","importKey","hls-frag-loading","pop","time-update","true","delete","inhouse","contains","div","asset","iframe","player-logo","resize","preventDefault","click","className","null","firstElementChild"];return Va=function(){return s},Va()}function fe(s,e){return s=
