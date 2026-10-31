@@ -25,7 +25,14 @@ const SUGGEST = 'https://v3.sg.media-imdb.com/suggestion/x';
 const IMDB = 'https://www.imdb.com';
 const TMDB = 'https://www.themoviedb.org';
 
-const infoCache = new Cache(6 * 60 * 60 * 1000, 500); // 6 h
+const infoCache = new Cache(2 * 60 * 60 * 1000, 500); // 2 h
+
+// Países hispanohablantes: sus títulos alternativos son los que usan las webs.
+const ES_COUNTRIES = new Set([
+  'ES', 'MX', 'AR', 'CL', 'CO', 'PE', 'VE', 'UY', 'EC', 'BO', 'PY', 'CR',
+  'DO', 'GT', 'HN', 'NI', 'PA', 'SV', 'CU', 'PR', 'US',
+]);
+const ES_PLACES = /spain|españa|mexico|méxico|latin|latin america|latinoam|argentina|chile|colombia|peru|perú|venezuela|uruguay|ecuador|bolivia|paraguay|guatemala|honduras|nicaragua|panama|panamá|salvador|cuba|puerto rico|dominican/i;
 
 const ID_RE = /^(tt\d{5,10})(?::(\d{1,4}):(\d{1,5}))?$/i;
 
@@ -170,6 +177,58 @@ function parseImdbHtml(html) {
   return out;
 }
 
+/**
+ * Tabla de títulos alternativos de TMDB (`/{tv|movie}/{id}/titles`).
+ * Filas: <tr><td>Título</td><td>ES</td>…</tr>
+ * Devuelve [{ title, country }].
+ */
+function parseTmdbAltTitles(html) {
+  const out = [];
+  const seen = new Set();
+  const rows = String(html || '').matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi);
+  for (const row of rows) {
+    const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)]
+      .map((c) => stripTags(decodeHtml(c[1])).replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    if (cells.length < 2) continue;
+    const title = cleanName(cells[0]);
+    if (!title || /^(t[ií]tulo|title|pa[ií]s|country|idioma|language)$/i.test(title)) continue;
+    const country = (cells[1].match(/\b([A-Z]{2})\b/) || [])[1] || '';
+    const key = `${title.toLowerCase()}|${country}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ title, country });
+    if (out.length >= 60) break;
+  }
+  return out;
+}
+
+/**
+ * "Also known as" de IMDb (/title/<id>/releaseinfo/).
+ * Filas: <td class="aka-item__name">Título</td><td class="aka-item__details">(Spain)</td>
+ * Devuelve [{ title, place }].
+ */
+function parseImdbAkas(html) {
+  const s = String(html || '');
+  const out = [];
+  const seen = new Set();
+  const rows = s.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi);
+  for (const row of rows) {
+    const block = row[1];
+    const name = (/class="[^"]*aka-item__name[^"]*"[^>]*>([\s\S]*?)<\/td>/i.exec(block) || [])[1];
+    if (!name) continue;
+    const details = (/class="[^"]*aka-item__details[^"]*"[^>]*>([\s\S]*?)<\/td>/i.exec(block) || [])[1] || '';
+    const title = cleanName(name);
+    const place = stripTags(decodeHtml(details)).replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+    const key = title.toLowerCase();
+    if (!title || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ title, place });
+    if (out.length >= 60) break;
+  }
+  return out;
+}
+
 /** Página de TMDB: <title>, og:title y JSON-LD (título localizado/original). */
 function parseTmdbTitles(html) {
   const s = String(html || '');
@@ -248,18 +307,87 @@ async function fetchTmdbTitles(tmdbId, type) {
   }
 }
 
-/** Títulos alternativos (español sobre todo) desde TMDB + ficha de IMDb. */
-async function fetchAliases({ imdbId, tmdbId, type }) {
-  const [tmdbTitles, imdbPage] = await Promise.all([
-    withTimeout(fetchTmdbTitles(tmdbId, type), 7000, 'tmdb').catch(() => []),
-    withTimeout(fetchImdbPage(imdbId), 7000, 'imdb').catch(() => null),
-  ]);
-  const names = [...(tmdbTitles || [])];
-  if (imdbPage) {
-    if (imdbPage.name) names.push(imdbPage.name);
-    names.push(...(imdbPage.aliases || []));
+/** Tabla de títulos alternativos de TMDB ({tv|movie}/{id}/titles). */
+async function fetchTmdbAltTitles(tmdbId, type) {
+  if (!tmdbId) return [];
+  const kind = type === 'movie' ? 'movie' : 'tv';
+  try {
+    const page = await getPage(`${TMDB}/${kind}/${tmdbId}/titles?language=es-MX`, {
+      timeoutMs: 7000,
+      headers: { 'Accept-Language': 'es-MX,es;q=0.9,en;q=0.5' },
+    });
+    return parseTmdbAltTitles(page.body);
+  } catch (e) {
+    log('IMDb', 'TMDB títulos falló:', e.message);
+    return [];
   }
-  return [...new Set(names.map(cleanName).filter(Boolean))];
+}
+
+/** "Also known as" de IMDb. */
+async function fetchImdbAkas(imdbId) {
+  try {
+    const page = await getPage(`${IMDB}/title/${imdbId}/releaseinfo/`, {
+      timeoutMs: 7000,
+      headers: { 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.6' },
+    });
+    return parseImdbAkas(page.body);
+  } catch (e) {
+    log('IMDb', 'AKAs falló:', e.message);
+    return [];
+  }
+}
+
+/** Busca el id de TMDB en la web (fallback si Cinemeta no lo trae). */
+async function findTmdbId(name, type) {
+  if (!name) return '';
+  const kind = type === 'movie' ? 'movie' : 'tv';
+  try {
+    const page = await getPage(
+      `${TMDB}/search/${kind}?query=${encodeURIComponent(name)}&language=es-MX`,
+      { timeoutMs: 6000, headers: { 'Accept-Language': 'es-MX,es;q=0.9,en;q=0.5' } }
+    );
+    const m = new RegExp('/' + kind + '/([0-9]{2,8})-').exec(page.body);
+    return m ? m[1] : '';
+  } catch (e) {
+    log('IMDb', 'búsqueda TMDB falló:', e.message);
+    return '';
+  }
+}
+
+/**
+ * Títulos alternativos, priorizando los de España/Latinoamérica, que son los
+ * que usan DoramasYT y DoramasFlix.
+ * Devuelve { names, tmdbId }.
+ */
+async function fetchAliases({ imdbId, tmdbId, name, type }) {
+  let resolvedTmdbId = tmdbId || '';
+  if (!resolvedTmdbId && name) {
+    resolvedTmdbId = await withTimeout(findTmdbId(name, type), 6000, 'tmdb search').catch(() => '');
+  }
+
+  const [tmdbMain, tmdbAlt, akas] = await Promise.all([
+    withTimeout(fetchTmdbTitles(resolvedTmdbId, type), 7000, 'tmdb').catch(() => []),
+    withTimeout(fetchTmdbAltTitles(resolvedTmdbId, type), 7000, 'tmdb titles').catch(() => []),
+    withTimeout(fetchImdbAkas(imdbId), 7000, 'imdb akas').catch(() => []),
+  ]);
+
+  const names = [];
+  const seen = new Set();
+  const add = (value) => {
+    const n = cleanName(value);
+    const k = normText(n);
+    if (!n || !k || k.length < 2 || seen.has(k)) return;
+    seen.add(k);
+    names.push(n);
+  };
+
+  (tmdbMain || []).forEach(add);                                   // título localizado
+  (tmdbAlt || []).filter((x) => ES_COUNTRIES.has(x.country)).forEach((x) => add(x.title));
+  (akas || []).filter((x) => ES_PLACES.test(x.place)).forEach((x) => add(x.title));
+  (tmdbAlt || []).forEach((x) => add(x.title));                    // resto de idiomas
+  (akas || []).forEach((x) => add(x.title));
+
+  return { names: names.slice(0, 16), tmdbId: resolvedTmdbId };
 }
 
 /**
@@ -271,12 +399,18 @@ async function getTitleInfo({ imdbId, type = 'series' } = {}) {
   const kind = type === 'movie' ? 'movie' : 'series';
   return infoCache.getOrSet(`${id}:${kind}`, async () => {
     const [cineRes, sugRes] = await Promise.allSettled([
-      withTimeout(fetchCinemeta(id, kind), 8000, 'cinemeta'),
+      withTimeout(fetchCinemeta(id, kind), 7000, 'cinemeta'),
       withTimeout(fetchSuggestion(id), 6000, 'suggestion'),
     ]);
-    const cine = cineRes.status === 'fulfilled' ? cineRes.value : null;
-    const sug = sugRes.status === 'fulfilled' ? sugRes.value : null;
+    let cine = cineRes.status === 'fulfilled' ? cineRes.value : null;
+    let sug = sugRes.status === 'fulfilled' ? sugRes.value : null;
+    let imdbPage = null;
+
+    // Plan B: si Cinemeta y suggestion fallan, se lee la ficha de IMDb.
     if (!cine && !sug) {
+      imdbPage = await withTimeout(fetchImdbPage(id), 7000, 'imdb page').catch(() => null);
+    }
+    if (!cine && !sug && (!imdbPage || !imdbPage.name)) {
       const detail = [
         cineRes.status === 'rejected' ? `cinemeta: ${cineRes.reason && cineRes.reason.message}` : '',
         sugRes.status === 'rejected' ? `suggestion: ${sugRes.reason && sugRes.reason.message}` : '',
@@ -284,11 +418,13 @@ async function getTitleInfo({ imdbId, type = 'series' } = {}) {
       throw new Error(`título no encontrado en Cinemeta/IMDb${detail ? ` (${detail})` : ''}`);
     }
 
-    const aliases = await withTimeout(
-      fetchAliases({ imdbId: id, tmdbId: cine && cine.tmdbId, type: (cine && cine.type) || kind }),
-      9000,
+    const baseName = (cine && cine.name) || (sug && sug.name) || (imdbPage && imdbPage.name) || '';
+    const tmdbHint = (cine && cine.tmdbId) || '';
+    const aliasData = await withTimeout(
+      fetchAliases({ imdbId: id, tmdbId: tmdbHint, name: baseName, type: (cine && cine.type) || kind }),
+      14000,
       'aliases'
-    ).catch(() => []);
+    ).catch(() => ({ names: [], tmdbId: tmdbHint }));
 
     const names = [];
     const seen = new Set();
@@ -299,24 +435,23 @@ async function getTitleInfo({ imdbId, type = 'series' } = {}) {
       seen.add(k);
       names.push(n);
     };
-    push(cine && cine.name);
+    push(baseName);
     push(sug && sug.name);
-    aliases.forEach(push);
+    (imdbPage && imdbPage.aliases || []).forEach(push);
+    (aliasData.names || []).forEach(push);
 
+    const baseKeys = new Set([normText(baseName), normText(sug && sug.name)].filter(Boolean));
     return {
       imdbId: id,
       name: names[0] || '',
       names,
-      aliases: aliases.filter((a) => {
-        const k = normText(a);
-        return k && k !== normText(cine && cine.name) && k !== normText(sug && sug.name);
-      }),
-      year: (cine && cine.year) || (sug && sug.year) || null,
-      tmdbId: (cine && cine.tmdbId) || '',
+      aliases: (aliasData.names || []).filter((a) => !baseKeys.has(normText(a))),
+      year: (cine && cine.year) || (sug && sug.year) || (imdbPage && imdbPage.year) || null,
+      tmdbId: (cine && cine.tmdbId) || aliasData.tmdbId || '',
       type: (cine && cine.type) || (sug && sug.type) || kind,
       videos: (cine && cine.videos) || [],
       genres: (cine && cine.genres) || [],
-      source: cine ? 'cinemeta' : 'imdb',
+      source: cine ? 'cinemeta' : (sug ? 'imdb-suggestion' : 'imdb-page'),
     };
   });
 }
@@ -392,6 +527,8 @@ module.exports = {
   parseSuggestion,
   parseImdbHtml,
   parseTmdbTitles,
+  parseTmdbAltTitles,
+  parseImdbAkas,
   cleanName,
   yearOf,
   getTitleInfo,
@@ -402,5 +539,8 @@ module.exports = {
   fetchSuggestion,
   fetchImdbPage,
   fetchTmdbTitles,
+  fetchTmdbAltTitles,
+  fetchImdbAkas,
+  findTmdbId,
   fetchAliases,
 };

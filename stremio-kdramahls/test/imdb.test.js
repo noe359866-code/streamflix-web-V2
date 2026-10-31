@@ -4,7 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   parseImdbId, parseCinemeta, parseSuggestion, parseImdbHtml,
-  parseTmdbTitles, queriesFromInfo, absoluteEpisode, cleanName, yearOf,
+  parseTmdbTitles, parseTmdbAltTitles, parseImdbAkas,
+  queriesFromInfo, absoluteEpisode, cleanName, yearOf,
 } = require('../lib/imdb');
 
 test('parseImdbId: formatos de Stremio', () => {
@@ -96,6 +97,30 @@ test('parseTmdbTitles: título localizado desde og:title y JSON-LD', () => {
   assert.ok(titles.includes('Amor de aterrizaje de emergencia'));
   assert.ok(titles.includes('Crash Landing on You'));
   assert.ok(!titles.some((t) => /The Movie Database/.test(t)));
+});
+
+test('parseTmdbAltTitles: filas título/país de /titles', () => {
+  const html = `<table>
+    <tr><th>Título</th><th>País</th></tr>
+    <tr><td>Amor de aterrizaje de emergencia</td><td><a href="#">ES</a></td></tr>
+    <tr><td>Crash Landing on You</td><td><a href="#">US</a></td></tr>
+  </table>`;
+  const rows = parseTmdbAltTitles(html);
+  assert.deepEqual(rows[0], { title: 'Amor de aterrizaje de emergencia', country: 'ES' });
+  assert.ok(rows.some((r) => r.title === 'Crash Landing on You' && r.country === 'US'));
+  assert.ok(!rows.some((r) => /^título$/i.test(r.title)));
+  assert.deepEqual(parseTmdbAltTitles(''), []);
+});
+
+test('parseImdbAkas: filas "also known as" con país', () => {
+  const html = `<table>
+    <tr><td class="aka-item__name">Amor de aterrizaje de emergencia</td><td class="aka-item__details">(Spain)</td></tr>
+    <tr><td class="aka-item__name">Crash Landing on You</td><td class="aka-item__details">(United States)</td></tr>
+  </table>`;
+  const akas = parseImdbAkas(html);
+  assert.deepEqual(akas[0], { title: 'Amor de aterrizaje de emergencia', place: 'Spain' });
+  assert.ok(akas.some((a) => a.title === 'Crash Landing on You'));
+  assert.deepEqual(parseImdbAkas(''), []);
 });
 
 test('cleanName: quita sufijos de idioma, año y tipo', () => {

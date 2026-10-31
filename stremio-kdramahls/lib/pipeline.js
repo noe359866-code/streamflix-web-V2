@@ -20,7 +20,7 @@ const { withTimeout, isHlsUrl, qualityRank, dedupeBy, log } = require('./util');
 const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
 
 const SEARCH_TIMEOUT = 15000;
-const INFO_TIMEOUT = 15000;
+const INFO_TIMEOUT = 20000;
 const MAX_QUERIES = 3;
 const MAX_PER_SOURCE = 2;
 
@@ -240,16 +240,20 @@ async function resolveStreams({
     source: info.source || '',
   };
 
-  // 2) Búsqueda en las webs (varias consultas, la primera es la más probable)
+  // 2) Búsqueda + 3) resolución, consulta por consulta.
+  //    Si una consulta encuentra la ficha pero no da HLS, se prueba la siguiente.
   const activeSources = sources.filter((s) => !want.movie || s.supportsMovies !== false);
   const searchLog = [];
-  let chosen = [];
+  const settled = [];
+  let streams = [];
+  let anyPick = false;
 
   for (let qi = 0; qi < Math.min(queries.length, MAX_QUERIES); qi++) {
     const q = queries[qi];
     if (!q) continue;
     // Deja tiempo suficiente para resolver embeds
-    if (qi > 0 && Date.now() > deadline - 20000) break;
+    if (qi > 0 && Date.now() > deadline - 18000) break;
+
     // eslint-disable-next-line no-await-in-loop
     const round = await Promise.all(activeSources.map((s) => searchSource(s, q, info)));
     searchLog.push(...round.map((r) => ({
@@ -260,16 +264,50 @@ async function resolveStreams({
       picked: r.picked.map((p) => ({ title: p.title, score: Number(p.matchScore.toFixed(2)) })),
       error: r.error,
     })));
-    chosen = round.filter((r) => r.picked.length);
-    if (chosen.length) break;
+
+    const chosen = round.filter((r) => r.picked.length);
+    if (!chosen.length) continue;
+    anyPick = true;
+
+    const remaining = Math.max(12000, deadline - Date.now());
+    // eslint-disable-next-line no-await-in-loop
+    const resolvedRound = await Promise.all(chosen.map(async (pick) => {
+      const started = Date.now();
+      try {
+        const list = await withTimeout(
+          pick.source.resolve(pick.picked, want, ctx),
+          remaining,
+          `resolve ${pick.source.key}`
+        );
+        return {
+          source: pick.source.key,
+          label: pick.source.label,
+          query: q,
+          ms: Date.now() - started,
+          streams: list || [],
+        };
+      } catch (e) {
+        return {
+          source: pick.source.key,
+          label: pick.source.label,
+          query: q,
+          ms: Date.now() - started,
+          error: e.message,
+          streams: [],
+        };
+      }
+    }));
+    settled.push(...resolvedRound);
+    streams = settled.flatMap((s) => s.streams || []).filter((r) => r && isHlsUrl(r.url));
+    if (streams.length) break;
   }
 
-  if (!chosen.length) {
+  if (!settled.length) {
     const out = {
       ok: false,
       id,
       want,
-      reason: 'sin coincidencias en las webs',
+      reason: anyPick ? 'las webs no devolvieron HLS' : 'sin coincidencias en las webs',
       info: infoOut,
       queries,
       search: searchLog,
@@ -280,32 +318,14 @@ async function resolveStreams({
     return out;
   }
 
-  // 3) Resolver streams de cada web en paralelo (cada una con su presupuesto)
-  const remaining = Math.max(12000, deadline - Date.now());
-  const settled = await Promise.all(chosen.map(async (pick) => {
-    const started = Date.now();
-    try {
-      const list = await withTimeout(
-        pick.source.resolve(pick.picked, want, ctx),
-        remaining,
-        `resolve ${pick.source.key}`
-      );
-      return { source: pick.source.key, label: pick.source.label, ms: Date.now() - started, streams: list || [] };
-    } catch (e) {
-      return { source: pick.source.key, label: pick.source.label, ms: Date.now() - started, error: e.message, streams: [] };
-    }
-  }));
-
   // 4) Solo HLS, sin duplicados, mejor calidad primero
-  const all = settled.flatMap((s) => s.streams || []);
-  const streams = dedupeBy(all.filter((r) => r && isHlsUrl(r.url)), (r) => String(r.url).split('#')[0])
+  const finalStreams = dedupeBy(streams, (r) => String(r.url).split('#')[0])
     .sort((a, b) => (qualityRank(b.quality) - qualityRank(a.quality))
       || String(a.server || '').localeCompare(String(b.server || ''))
       || String(a.source || '').localeCompare(String(b.source || '')))
     .slice(0, 12);
-
   const out = {
-    ok: streams.length > 0,
+    ok: finalStreams.length > 0,
     id,
     want,
     info: infoOut,
@@ -318,12 +338,12 @@ async function resolveStreams({
       count: (s.streams || []).length,
       error: s.error || null,
     })),
-    streams,
+    streams: finalStreams,
     ms: Date.now() - t0,
   };
 
-  if (streams.length) resultCache.set(cacheKey, out);
-  log('pipeline', `${id} → ${streams.length} HLS`, `(${infoOut.names[0]} · ${out.ms} ms)`);
+  if (finalStreams.length) resultCache.set(cacheKey, out);
+  log('pipeline', `${id} → ${finalStreams.length} HLS`, `(${infoOut.names[0]} · ${out.ms} ms)`);
   return out;
 }
 

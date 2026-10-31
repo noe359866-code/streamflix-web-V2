@@ -15,8 +15,9 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
    - Cinemeta (Stremio): título internacional, año, TMDB id y lista de episodios.
    - IMDb suggestion: título + año.
    - Ficha de IMDb: `og:title`, JSON-LD, `alternateName`.
-   - TMDB (`?language=es-MX`): título en español, que es como indexan los sitios
-     de doramas.
+   - TMDB (`?language=es-MX` + `/{tv|movie}/{id}/titles`) y “also known as” de
+     IMDb: títulos alternativos, priorizando los de España/Latinoamérica, que es
+     como indexan los sitios de doramas.
 2. **Búsqueda por título** en las 3 webs, probando primero el título en español
    y después el original/inglés.
 3. **Emparejamiento** (`lib/match.js`) por similitud de título (ignora artículos
@@ -152,7 +153,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 77 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS)
+npm test    # 80 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS)
 ```
 
 Estructura:
@@ -185,8 +186,10 @@ Variables de entorno:
 
 ## Cómo funciona (resumen técnico)
 
-- **IMDb:** Cinemeta + suggestion + ficha IMDb + TMDB (es-MX) en paralelo;
-  todo cacheado 6 h. Los alias en español se prueban primero en los buscadores.
+- **IMDb:** Cinemeta + suggestion en paralelo; si fallan, la ficha de IMDb.
+  Después se añaden títulos alternativos desde TMDB (página localizada y
+  `/titles`) y del “also known as” de IMDb, priorizando España/Latinoamérica.
+  Todo cacheado 2 h. Esos alias en español se prueban primero en los buscadores.
 - **DoramasYT:** búsqueda `/buscar?q=` → ficha `/dorama/<slug>` → episodios por
   POST caplist (con jar de cookies para el token CSRF) → players `data-player`
   → `/reproductor?video=` → embed → resolver HLS.
@@ -199,7 +202,7 @@ Variables de entorno:
   → solo `.m3u8`.
 - **Filtro HLS:** verificación en cada resolver **y** en el handler de streams.
   Hosts solo-MP4 (MixDrop, StreamTape, Dood, OK.ru, etc.) se saltan sin descargar.
-- **Caché:** títulos IMDb 6 h · búsquedas 10 min · fichas 30 min ·
+- **Caché:** títulos IMDb 2 h · búsquedas 10 min · fichas 30 min ·
   resultados con streams 10 min.
 
 ## Alcance y honestidad

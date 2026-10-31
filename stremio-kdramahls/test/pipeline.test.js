@@ -95,6 +95,29 @@ test('resolveStreams: si la 1ª consulta no da nada, prueba la siguiente', async
   assert.equal(res.search[1].picked[0].title, 'Vincenzo');
 });
 
+test('resolveStreams: si la ficha no da HLS, prueba la siguiente consulta', async () => {
+  const queries = [];
+  const source = fakeSource({
+    search: async (q) => {
+      queries.push(q);
+      return [{ title: q, year: 2021, ref: q }];
+    },
+    resolve: async (cands) => (cands[0].ref === 'Vincenzo'
+      ? [{ url: 'https://x.com/ok.m3u8', quality: 'Auto', matchTitle: 'Vincenzo', matchedSeason: 1, matchedEpisode: 1 }]
+      : []),
+  });
+  const info = { ...INFO, names: ['Vincenzo', 'Binsenjo'], aliases: ['Binsenjo'] };
+  const res = await resolveStreams({
+    id: 'tt1342967:1:1', type: 'series', fresh: true, budgetMs: 20000,
+    infoProvider: async () => info, sources: [source],
+  });
+  assert.equal(res.ok, true);
+  assert.deepEqual(queries, ['Binsenjo', 'Vincenzo']);
+  assert.equal(res.search.length, 2);
+  assert.equal(res.sources.length, 2); // se intentaron ambas fichas
+  assert.equal(res.streams.length, 1);
+});
+
 test('resolveStreams: películas solo usan fuentes que las soportan', async () => {
   const used = [];
   const movieSource = fakeSource({ key: 's1', resolve: async () => { used.push('s1'); return [{ url: 'https://x.com/m.m3u8', quality: 'Auto' }]; } });
