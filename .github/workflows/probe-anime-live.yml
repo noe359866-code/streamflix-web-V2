@@ -26,7 +26,7 @@ jobs:
       - name: Probe
         run: |
           set +e
-          node .probe/live5.js .probe/anime-live6.json
+          node .probe/live6.js .probe/anime-live7.json
           git config user.name 'probe-bot'
           git config user.email 'probe@example.com'
           git add .probe/*.json
