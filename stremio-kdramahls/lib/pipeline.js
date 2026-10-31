@@ -15,7 +15,7 @@
  *   ct-lc/ct-dm      Animación clásica: LACartoons y Danimados
  *   pv-vpu/pv-cv3/pv-pj/pv-lm  Películas y series en español:
  *                    VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie
- *   an-yt            AnimeYT (API propia + Mytsumi)
+ *   an-yt            AnimeYT (API propia + Mytsumi; experimental, ver abajo)
  *   dr-prs/dr-lat    DoramasPrincess y DoramasLat
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
@@ -424,6 +424,7 @@ function makeLibraryAdapter(def) {
     key: def.key,
     label: def.label,
     supportsMovies: !!def.supportsMovies,
+    experimental: !!def.experimental,
     async search(query) {
       const hits = await def.searchShows(query);
       return (hits || []).map((h) => ({
@@ -514,6 +515,9 @@ const ANIMEYT = makeLibraryAdapter({
   key: 'an-yt',
   label: animeyt.SOURCE,
   supportsMovies: true,
+  // Cloudflare solo deja pasar el catálogo a ratos y siempre por lector
+  // público: se queda disponible pero apagada salvo que se pida.
+  experimental: true,
   searchShows: animeyt.searchShows,
   getMeta: animeyt.getMeta,
   getStreams: animeyt.getStreams,
@@ -550,9 +554,12 @@ const ALL_SOURCES = [
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
+const WITH_EXPERIMENTAL = /^(1|true|si|sí)$/i.test(String(process.env.ADDON_EXPERIMENTAL || ''));
+// Las fuentes marcadas `experimental` (hoy solo animeyt) no entran por defecto:
+// dependen de un lector público para saltar Cloudflare y fallan a menudo.
 const DEFAULT_SOURCES = ONLY
   ? ALL_SOURCES.filter((s) => ONLY.includes(s.key) || ONLY.includes(s.label))
-  : ALL_SOURCES;
+  : ALL_SOURCES.filter((s) => !s.experimental || WITH_EXPERIMENTAL);
 
 
 

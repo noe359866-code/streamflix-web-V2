@@ -1,6 +1,7 @@
 /* Verificación real de las tres fuentes nuevas a través del pipeline. */
 'use strict';
 
+process.env.ADDON_EXPERIMENTAL = '1';
 const pipeline = require('../stremio-kdramahls/lib/pipeline');
 
 const clip = (s, n = 110) => String(s || '').replace(/\s+/g, ' ').slice(0, n);
@@ -10,6 +11,7 @@ const CASES = [
   { key: 'an-yt', q: 'one piece', want: { movie: false, season: 1, episode: 1 } },
   { key: 'dr-prs', q: 'the double', want: { movie: false, season: 1, episode: 1 } },
   { key: 'dr-prs', q: 'goblin', want: { movie: false, season: 1, episode: 1 } },
+  { key: 'dr-prs', q: 'the double', want: { movie: false, season: 1, episode: 5 } },
   { key: 'dr-lat', q: 'goblin', want: { movie: false, season: 1, episode: 1 } },
   { key: 'dr-lat', q: 'mision secreta', want: { movie: true } },
 ];

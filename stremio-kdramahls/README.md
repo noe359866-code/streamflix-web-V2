@@ -137,6 +137,9 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `an-ia` | InfinityAnime | `/directorio/?s_keyword=` | `/<slug>/` | `/<slug>/episodio-<n>/` (`data-embed`) |
 | `ct-lc` | LACartoons | `/?Titulo=` | `/serie/<id>` | `/serie/capitulo/<n>?t=<temporada>` (iframe ok.ru) |
 | `ct-dm` | Danimados | `/?s=` | `/series/<slug>/` | `/episodios/<slug>-<S>x<E>/` (Dooplay `doo_player_ajax`) |
+| `dr-prs` | DoramasPrincess | `/search/<texto>` | `/serie/<slug>-<id>` | `/serie/<slug>-<id>-<E>-season-<S>-episode` → `POST /ajax/embed` |
+| `dr-lat` | DoramasLat | `/?s=` | `/tvshows/<slug>/` · `/movies/<slug>/` | `/episodes/<slug>-<S>x<E>/` (Dooplay `doo_player_ajax`) |
+| `an-yt` | AnimeYT | `/wp-json/aniyt/v1/catalog/search?q=` | `/tv/<slug>/` · `/pelicula/<slug>/` | `/<post-id>/anime/<slug>-capitulo-<n>/` → Mytsumi → `videoTabs` |
 | `pv-vpu` | VerPelículasUltra | `/index.php?do=search&subaction=search&story=` | `/<categoria>/<id>-<slug>.html` | `data-src` / `data-u` (base64) → iplayerhls, waaw1, vpge, streamwish |
 | `pv-cv3` | Cuevana 3 | `/explorar?s=` | `/pelicula/<slug>` · `/serie/<slug>` | `li[data-server]` → `/?token=` → XOR(atob) → filemoon/dood/player propio |
 | `pv-pj` | PelisJuanita | `/api/rest/v1/search?q=` | `/api/rest/v1/content/<kind>/<slug>` | `/api/rest/v1/episodes?item_id=` → `videoapp.mov` → Vimeos |
@@ -208,6 +211,17 @@ distingue el origen.
 
 Las dos son **solo series** (`supportsMovies: false`); no se anuncian para
 películas de IMDb.
+
+### Series y películas: DoramasPrincess, DoramasLat y AnimeYT
+
+Tres módulos pequeños, uno por web, porque cada una resuelve el player a su
+manera.
+
+| Web | Cadena | Estado |
+|---|---|---|
+| **DoramasPrincess** (`dr-prs`) | `/search/<texto>` → ficha `/serie/<slug>-<id>` → episodios `/serie/<slug>-<id>-<E>-season-<S>-episode` → botones `data-embed` → `POST /ajax/embed id=<id>` → `<iframe src=…>` | ✅ series. *The Double* T1E1 → HLS 720p (vidhide). Solo series: el apartado de películas no tiene URLs estables verificadas |
+| **DoramasLat** (`dr-lat`) | `/?s=` → `/tvshows/<slug>/` · `/movies/<slug>/` → `/episodes/<slug>-<S>x<E>/` → `li.dooplay_player_option` → `POST /wp-admin/admin-ajax.php action=doo_player_ajax` → `embed_url` | ✅ películas y series. *Misión secreta* → HLS 1080p (OK.ru). La opción `streamaly` responde 500 y se descarta sola |
+| **AnimeYT** (`an-yt`) | API `/wp-json/aniyt/v1/catalog/search?q=` → ficha `/tv/<slug>/` → `/<post-id>/anime/<slug>-capitulo-<n>/` → iframe Mytsumi (`options.php`) → `azakuEncodedURL` (Base64) → `contenedor.php` → array `videoTabs` con OK.ru / Byse / rpmvid | ⚠️ **experimental**: el sitio está detrás de un *managed challenge* de Cloudflare y el catálogo solo responde a ratos por lector público, así que **no entra por defecto** (`ADDON_EXPERIMENTAL=1` o `ADDON_SOURCES=an-yt` para probarla). El player sí es HLS cuando la API contesta |
 
 ### Películas y series en español: VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie
 
@@ -328,9 +342,9 @@ La vía real es el proxy o self-hosting en una IP doméstica.
 que sí responden desde el hosting:
 
 ```bash
-ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,an-lat,an-aj,an-ia,ct-lc,ct-dm   # todas
+ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,ct-lc,ct-dm   # todas
 ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp      # sin DoramasYT
-ADDON_SOURCES=an-lat,an-aj,an-ia                                   # solo anime
+ADDON_SOURCES=an-lat,an-aj,an-ia,an-yt                            # solo anime (an-yt es experimental)
 ADDON_SOURCES=dtp,pv-vpu,pv-cv3,pv-pj,pv-lm                         # solo cine en español
 PELIS_SITES=pv-vpu,pv-cv3,pv-pj,pv-lm                               # cine en español explícito
 ADDON_SOURCES=dyt,ct-lc,ct-dm                                      # solo caricaturas
@@ -342,7 +356,8 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,an-lat,an-aj,an-ia,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm` |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm` |
+| `ADDON_EXPERIMENTAL` | `0` | `1` enciende también las fuentes marcadas como experimentales (hoy `an-yt`) |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
 | `DTP_BASE` | `https://detodopeliculas.nu` | dominio de DeTodoPelículas (por si cambia) |
@@ -365,6 +380,9 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | `CARTOONS_BREAKER_MS` | `600000` | cuánto se deja en pausa un sitio tras un 403 |
 | `CUBEEMBED_BASE` | `https://cubeembed.rpmvid.com` | player de LACartoons (por si cambia de dominio) |
 | `CUBEEMBED_KEY` / `CUBEEMBED_IV` | clave/IV del player | solo hace falta si el sitio rota el cifrado |
+| `PRINCESS_BASE` | `https://www.doramasprincess.com` | dominio de DoramasPrincess |
+| `DORAMASLAT_BASE` | `https://doramaslat.com` | dominio de DoramasLat |
+| `ANIMEYT_BASE` | `https://animeyt.cc` | dominio de AnimeYT |
 | `PELIS_SITES` | `vpu,cv3,pj,lm` | webs en español activas (`vpu,cv3,pj,lm`, o `all`) |
 | `VPU_BASE` | `https://verpeliculasultra.com` | dominio de VerPelículasUltra |
 | `CUEVANA3_BASE` | `https://cuevana3c.pro` | dominio de Cuevana 3 |
