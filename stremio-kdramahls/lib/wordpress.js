@@ -157,10 +157,17 @@ function parseDetail(html, site = SITES[0]) {
 
   // Muchas fichas solo enlazan parte del listado: si declaran el total, se
   // completa la temporada 1 (los capítulos que no existan darán 0 streams).
-  const plain = stripTags(s).replace(/\s+/g, ' ');
-  const declared = /(\d{1,3})\s*(?:Episodios|Episodes|Capítulos)\b/i.exec(plain)
-    || /(?:Episodios|Episodes|Capítulos)\s*[:•·]?\s*(\d{1,3})\b/i.exec(plain)
-    || /S(\d{1,2})\s*EP(\d{1,3})/i.exec(plain);
+  // Se busca primero en la zona de la ficha (desde <h1>, ~25 KB) para no
+  // confundir el total con el de las series "relacionadas" del final.
+  const fromH1 = s.search(/<h1\b/i);
+  const zone = fromH1 >= 0 ? s.slice(fromH1, fromH1 + 25000) : s;
+  const findDeclared = (html) => {
+    const plain = stripTags(html).replace(/\s+/g, ' ');
+    return /(\d{1,3})\s*(?:Episodios|Episodes|Capítulos)\b/i.exec(plain)
+      || /(?:Episodios|Episodes|Capítulos)\s*[:•·]?\s*(\d{1,3})\b/i.exec(plain)
+      || /S(\d{1,2})\s*EP(\d{1,3})/i.exec(plain);
+  };
+  const declared = findDeclared(zone) || findDeclared(s);
   if (declared && eps.every((x) => x.season === 1)) {
     const total = Math.min(Number(declared[declared.length - 1]) || 0, 300);
     if (total > eps.length) {

@@ -219,3 +219,15 @@ test('fillTemplate: URL de episodio de DoramaExpress', () => {
     '/episodio/vincenzo-1x3/'
   );
 });
+
+test('parseDetail: ignora el "N Episodios" de las relacionadas al final', () => {
+  const filler = '<div>' + 'relleno '.repeat(4000) + '</div>';
+  const html = `
+    <h1>Vincenzo</h1>
+    <span>Episodios 20</span>
+    ${filler}
+    <h3>Relacionadas</h3><p>Otra serie — 16 Episodios</p>`;
+  const d = wp.parseDetail(html, DEX);
+  assert.equal(d.declaredTotal, 20);
+  assert.equal(d.episodes.length, 20);
+});
