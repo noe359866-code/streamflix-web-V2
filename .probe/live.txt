@@ -1,0 +1,41 @@
+fecha: 2026-11-01T19:07:21Z
+--- /health
+{
+  "ok": true,
+  "name": "K-Drama HLS",
+  "version": "3.0.0",
+  "resources": [
+    "stream"
+  ],
+  "catalogs": 0,
+  "sources": [
+    "dyt",
+    "dfx-dfx",
+    "dfx-dfi",
+    "dfx-dsa",
+    "wp-tdr",
+    "wp-dex",
+    "wp-dfb",
+    "dtp",
+    "dr-prs",
+    "dr-lat",
+    "an-lat",
+    "an-aj",
+    "an-ia",
+    "an-yt",
+    "ct-lc",
+    "ct-dm",
+    "pv-vpu",
+    "pv-cv3",
+    "pv-pj",
+    "pv-lm"
+  ],
+  "blocked": [],
+  "rev": "4c19afc8b09e268ae67de30f18258412433315f3",
+  "node": "v22.11.0",
+  "uptime": 63
+}
+--- /manifest.json (recortado)
+{"id":"com.streamflix.kdramahls","version":"3.0.0","name":"K-Drama HLS","description":"Solo streams HLS. Abre cualquier película o serie en Stremio y busca su título en DoramasYT, DoramasFlix (.co/.in), Doramasia, TuDorama, DoramasFlix.beer, DoramasPrincess y DoramasLat (doramas), en DeTodoPelículas (películas y series en español latino), en Latanime, AnimeJara, InfinityAnime y AnimeYT (anime), en LACartoons y Danimados (animación clásica) y en VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie (cine en español). Sin catálogo: únicamente enlaces .m3u8.","logo":"https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png","resources":["stream"],"types":["movie","series"],"idPrefixes":["tt"],"catalogs":[],"behaviorHints":{"configurable":false}}
+--- stream de prueba (tt0137523)
+{"streams":[{"url":"https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/cfNJUixgacbnoNZ_-54XIQ/hjkrhuihghfvu/1793603249/9951422/master.m3u8","name":"K-Drama HLS","title":"Ikhjerbhye3wjkhoduh5xiczuvd · 720p\nLatino · Cuevana 3","description":"El club de la lucha — Ikhjerbhye3wjkhoduh5xiczuvd · 720p · Latino · Cuevana 3","behaviorHints":{"notWebReady":true,"bingeGroup":"kdramahls-cuevana-3-ikhjerbhye3wjkhoduh5xiczuvd","proxyHeaders":{"request":{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36","Referer":"https://ikhjerbhye3wjkhoduh5xiczuvd.lol/v/naug76twc8a0","Origin":"https://ikhjerbhye3wjkhoduh5xiczuvd.lol"}},"filename":"kdramahls-el-club-de-la-lucha.m3u8"}},{"url":"https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/Ab9DeYphPNqdgPowBgh1Ew/hjkrhuihghfvu/1793603249/9951398/master.m3u8","name":"K-Drama HLS","title":"Ikhjerbhye3wjkhoduh5xiczuvd · 720p\nLatino · Cuevana 3","description":"El club de la lucha — Ikhjerbhye3wjkhoduh5xiczuvd · 720p · Latino · Cuevana 3","behaviorHints":{"notWebReady":true,"bingeGroup":"kdramahls-cuevana-3-ikhjerbhye3wjkhoduh5xiczuvd","proxyHeaders":{"request":{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36","Referer":"https://ikhjerbhye3wjkhoduh5xiczuvd.lol/v/ybwj8s2ig3g9","Origin":"https://ikhjerbhye3wjkhoduh5xiczuvd.lol"}},"filename":"kdramahls-el-club-de-la-lucha.m3u8"}},{"url":"https://p3.vimeos.zip/hls2/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?t=My6CvsAd80nrmmUMBVs6XSWEaV3wTZ8dF7VHdt_LJic&s=1793560049&e=43200&v=416999029&srv=s10&i=0.0&sp=0&fr=w9bvt2hrk0b2&r=e","name":"K-Drama HLS","title":"Vimeos · 720p\nLatino · PelisJuanita","description":"El Club de la Pelea — Vimeos · 720p · Latino · PelisJuanita","behaviorHints":{"notWebReady":true,"bingeGroup":"kdramahls-pelisjuanita-vimeos","proxyHeaders":{"request":{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36","Referer":"https://vimeos.net/embed-w9bvt2hrk0b2.html?cf=eyJhbGciOiJIUzI1NiIsImtpZCI6Im1haW4iLCJ0eXAiOiJWSURBUEktQ0YifQ.eyJhZHMiOjAsImFvIjpbImh0dHBzOi8vdmlkZW9hcHAubW92IiwiaHR0cHM6Ly9wZWxpc2p1YW5pdGEub3JnIl0sImFwIjoiZGVmYXVsdCIsImMiOnsiYWNjZW50IjoiI2Y1OWUwYiIsImljb24iOiIjZmZmZmZmIiwic2Vjb25kYXJ5IjoiIzExMTgyNyJ9LCJjayI6Im1vdmllIiwiY3QiOjMwLCJjdiI6MiwiZG0iOjEsImVlIjoiaHR0cHM6Ly92aWRlb2FwcC5tb3YvXy9yIiwiZXIiOnRydWUsImV4cCI6MTc5MzU4M
