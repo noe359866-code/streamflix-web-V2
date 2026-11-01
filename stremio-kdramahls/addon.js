@@ -7,10 +7,11 @@
  * en la interfaz. Stremio lo llama cuando abres cualquier película/serie y le
  * pasa el ID de IMDb (`tt1234567` o `tt1234567:1:3`); entonces:
  *
- *   IMDb -> título (ES/EN) -> búsqueda en DoramasYT / DoramasFlix /
- *   Doramasia / TuDorama / DeTodoPelículas / Latanime / AnimeJara /
- *   InfinityAnime / LACartoons / Danimados / VerPelículasUltra / Cuevana 3 /
- *   PelisJuanita / LaMovie -> episodio equivalente -> HLS (.m3u8)
+ *   IMDb -> título (ES/EN) -> búsqueda en DoramasYT / DoramasFlix / Doramasia /
+ *   TuDorama / DeTodoPelículas / DoramasPrincess / DoramasLat / Latanime /
+ *   AnimeJara / InfinityAnime / AnimeYT / LACartoons / Danimados /
+ *   VerPelículasUltra / Cuevana 3 / PelisJuanita / LaMovie -> episodio
+ *   equivalente -> HLS (.m3u8)
  *
  * Cualquier MP4/MKV se descarta.
  */
@@ -32,14 +33,15 @@ const manifest = {
   name: ADDON_NAME,
   description:
     'Solo streams HLS. Abre cualquier película o serie en Stremio y busca su título ' +
-    'en DoramasYT, DoramasFlix (.co/.in), Doramasia, TuDorama, DoramasFlix.beer y ' +
-    'DeTodoPelículas (series y películas en español latino), anime en Latanime, ' +
-    'AnimeJara e InfinityAnime, animación clásica en LACartoons y Danimados y cine ' +
-    'en español en VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie. ' +
+    'en DoramasYT, DoramasFlix (.co/.in), Doramasia, TuDorama, DoramasFlix.beer, ' +
+    'DoramasPrincess y DoramasLat (doramas), en DeTodoPelículas (películas y series ' +
+    'en español latino), en Latanime, AnimeJara, InfinityAnime y AnimeYT (anime), ' +
+    'en LACartoons y Danimados (animación clásica) y en VerPelículasUltra, Cuevana 3, ' +
+    'PelisJuanita y LaMovie (cine en español). ' +
     'Sin catálogo: únicamente enlaces .m3u8.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],
-  types: ['movie', 'series'], // DeTodoPelículas y AnimeJara aportan películas; el resto, series
+  types: ['movie', 'series'], // películas: DeTodoPelículas, AnimeJara, AnimeYT y las pv-*; series: el resto
   idPrefixes: ['tt'],
   catalogs: [], // addon de solo streams: no aporta catálogo
   behaviorHints: { configurable: false },

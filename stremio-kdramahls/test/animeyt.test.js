@@ -91,11 +91,10 @@ test('animeyt: el contenedor publica los tabs reales', () => {
   assert.equal(tabs[2].url, 'https://ytplay.rpmvid.com/#eaxxiz');
 });
 
-test('animeyt: figura como experimental y no entra por defecto', () => {
+test('animeyt: registrada y activa por defecto', () => {
   const src = pipeline.ALL_SOURCES.find((s) => s.key === 'an-yt');
   assert.ok(src, 'an-yt registrada');
   assert.equal(src.supportsMovies, true);
-  assert.equal(src.experimental, true);
-  const byDefault = pipeline.DEFAULT_SOURCES.map((s) => s.key);
-  assert.ok(!byDefault.includes('an-yt'), 'apagada salvo ADDON_EXPERIMENTAL=1');
+  assert.equal(src.experimental, false);
+  assert.ok(pipeline.DEFAULT_SOURCES.some((s) => s.key === 'an-yt'), 'activa por defecto');
 });

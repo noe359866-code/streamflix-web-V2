@@ -15,7 +15,7 @@
  *   ct-lc/ct-dm      Animación clásica: LACartoons y Danimados
  *   pv-vpu/pv-cv3/pv-pj/pv-lm  Películas y series en español:
  *                    VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie
- *   an-yt            AnimeYT (API propia + Mytsumi; experimental, ver abajo)
+ *   an-yt            AnimeYT (API propia + Mytsumi; pasa por lector público)
  *   dr-prs/dr-lat    DoramasPrincess y DoramasLat
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
@@ -517,9 +517,10 @@ const ANIMEYT = makeLibraryAdapter({
   key: 'an-yt',
   label: animeyt.SOURCE,
   supportsMovies: true,
-  // Cloudflare solo deja pasar el catálogo a ratos y siempre por lector
-  // público: se queda disponible pero apagada salvo que se pida.
-  experimental: true,
+  // Cloudflare solo deja pasar el catálogo a ratos (y siempre por lector
+  // público). Funciona —HLS verificado— pero cuando el reto gana falla rápido;
+  // se puede apagar con ADDON_SOURCES si molesta.
+  experimental: false,
   searchShows: animeyt.searchShows,
   getMeta: animeyt.getMeta,
   getStreams: animeyt.getStreams,

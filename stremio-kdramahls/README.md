@@ -221,7 +221,7 @@ manera.
 |---|---|---|
 | **DoramasPrincess** (`dr-prs`) | `/search/<texto>` → ficha `/serie/<slug>-<id>` → episodios `/serie/<slug>-<id>-<E>-season-<S>-episode` → botones `data-embed` → `POST /ajax/embed id=<id>` → `<iframe src=…>` | ✅ series. *The Double* T1E1 → HLS 720p (vidhide). Solo series: el apartado de películas no tiene URLs estables verificadas |
 | **DoramasLat** (`dr-lat`) | `/?s=` → `/tvshows/<slug>/` · `/movies/<slug>/` → `/episodes/<slug>-<S>x<E>/` → `li.dooplay_player_option` → `POST /wp-admin/admin-ajax.php action=doo_player_ajax` → `embed_url` | ✅ películas y series. *Misión secreta* → HLS 1080p (OK.ru). La opción `streamaly` responde 500 y se descarta sola |
-| **AnimeYT** (`an-yt`) | API `/wp-json/aniyt/v1/catalog/search?q=` → ficha `/tv/<slug>/` → `/<post-id>/anime/<slug>-capitulo-<n>/` → iframe Mytsumi (`options.php`) → `azakuEncodedURL` (Base64) → `contenedor.php` → array `videoTabs` con OK.ru / Byse / rpmvid | ⚠️ **experimental**: el sitio está detrás de un *managed challenge* de Cloudflare y el catálogo solo responde a ratos por lector público, así que **no entra por defecto** (`ADDON_EXPERIMENTAL=1` o `ADDON_SOURCES=an-yt` para probarla). El player sí es HLS cuando la API contesta |
+| **AnimeYT** (`an-yt`) | API `/wp-json/aniyt/v1/catalog/search?q=` → ficha `/tv/<slug>/` → `/<post-id>/anime/<slug>-capitulo-<n>/` → iframe Mytsumi (`options.php`) → `azakuEncodedURL` (Base64) → `contenedor.php` → array `videoTabs` con OK.ru / Byse / rpmvid | ✅ anime. **HLS verificado** (*One Piece* T1E1 → 1080p en OK.ru) pasando por lector público. El sitio está detrás de un *managed challenge* de Cloudflare: cuando el reto gana, la fuente falla rápido y se queda sin resultados. Con `ADDON_SOURCES` se puede quitar |
 
 **uTelevision** (`utelevision.to`) se evaluó y **no se registró**. Su catálogo
 (más de 40 000 películas y 11 000 series en los sitemaps) responde bien y el
@@ -352,7 +352,7 @@ que sí responden desde el hosting:
 ```bash
 ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,ct-lc,ct-dm   # todas
 ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp      # sin DoramasYT
-ADDON_SOURCES=an-lat,an-aj,an-ia,an-yt                            # solo anime (an-yt es experimental)
+ADDON_SOURCES=an-lat,an-aj,an-ia,an-yt                            # solo anime
 ADDON_SOURCES=dtp,pv-vpu,pv-cv3,pv-pj,pv-lm                         # solo cine en español
 PELIS_SITES=pv-vpu,pv-cv3,pv-pj,pv-lm                               # cine en español explícito
 ADDON_SOURCES=dyt,ct-lc,ct-dm                                      # solo caricaturas
@@ -365,7 +365,7 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 |---|---|---|
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
 | `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm` |
-| `ADDON_EXPERIMENTAL` | `0` | `1` enciende también las fuentes marcadas como experimentales (hoy `an-yt`) |
+| `ADDON_EXPERIMENTAL` | `0` | `1` enciende las fuentes marcadas `experimental` (hoy ninguna: `an-yt` ya entra por defecto) |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
 | `DTP_BASE` | `https://detodopeliculas.nu` | dominio de DeTodoPelículas (por si cambia) |
