@@ -1,0 +1,65 @@
+name: probe-all
+
+on:
+  push:
+    branches: [arena/3a4f0c3c-streamflix-web-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-diag:
+    if: contains(github.event.head_commit.message, '[probe]') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      BEAMUP_HOST: ${{ secrets.BEAMUP_HOST }}
+      USERNAME_GITHUB: ${{ secrets.USERNAME_GITHUB }}
+      PROJECT_NAME: ${{ secrets.PROJECT_NAME }}
+    steps:
+      - name: Comprobar qué hay desplegado
+        run: |
+          set -uo pipefail
+          mkdir -p out
+          {
+            echo "BEAMUP_HOST=${BEAMUP_HOST:-<vacío>}"
+            echo "PROJECT_NAME=${PROJECT_NAME:-<vacío>}"
+            if [ -z "${USERNAME_GITHUB:-}" ] || [ -z "${PROJECT_NAME:-}" ]; then
+              echo "faltan secrets USERNAME_GITHUB/PROJECT_NAME"
+            else
+              hash=$(printf '%s\n' "$USERNAME_GITHUB" | tr '[:upper:]' '[:lower:]' | sha256sum | cut -c1-12)
+              url="https://${hash}-${PROJECT_NAME}.baby-beamup.club"
+              echo "APP_URL=$url"
+              echo "--- /health"
+              curl -sS -m 40 -H 'cache-control: no-cache' "$url/health?x=$RANDOM" || echo "health: fallo"
+              echo
+              echo "--- /manifest.json"
+              curl -sS -m 40 "$url/manifest.json?x=$RANDOM" | head -c 3000 || echo "manifest: fallo"
+              echo
+              echo "--- /configure"
+              curl -sS -m 40 -o /dev/null -w "configure %{http_code}\n" "$url/configure" || true
+            fi
+          } | tee out/deploy.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deploy-diag
+          path: out/deploy.txt
+
+  matrix:
+    if: contains(github.event.head_commit.message, '[probe]') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar
+        run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
+      - name: Matriz de fuentes
+        run: node .probe/matrix.js 2>&1 | tee matrix.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: matrix
+          path: matrix.txt
