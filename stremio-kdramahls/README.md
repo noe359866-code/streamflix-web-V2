@@ -477,6 +477,12 @@ El script valida `/manifest.json`, `/health`, el enlace de instalación de la
 landing y que `/stream/movie/tt6751668.json` y
 `/stream/series/tt13433812:1:3.json` devuelvan streams HLS.
 
+Para sondear un proveedor concreto contra su web real:
+
+```bash
+npm run probe:embed69   # Embed69: Parasite y Vincenzo T1E3, con diagnóstico
+```
+
 **Cómo está preparado:** la raíz del repo lleva un `package.json` + `Procfile`
 mínimos que instalan (`heroku-postbuild`) y arrancan el addon de
 `stremio-kdramahls/` con el buildpack Node de Heroku. No hay `Dockerfile` en

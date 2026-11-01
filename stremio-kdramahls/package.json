@@ -8,7 +8,7 @@
     "start": "node server.js",
     "test": "node --test test/*.test.js",
     "check:live": "node scripts/check-beamup.mjs",
-    "probe:embed69": "node scripts/probe-embed69.mjs"
+    "probe:embed69": "node scripts/probe-embed69.js"
   },
   "engines": {
     "node": ">=18"
