@@ -15,6 +15,8 @@
  */
 
 const http = require('http');
+const fs = require('fs');
+const path = require('path');
 const { getRouter } = require('stremio-addon-sdk');
 const { builder, manifest } = require('./addon');
 const { resolveStreams } = require('./lib/pipeline');
@@ -45,6 +47,7 @@ const BUILD_REV = String(
 ).trim();
 
 const addonRouter = getRouter(builder.getInterface());
+const LOGO_FILE = path.join(__dirname, 'logo.png');
 
 /**
  * Cabeceras anti-caché.
@@ -310,6 +313,28 @@ const server = http.createServer((req, res) => {
       'Access-Control-Allow-Methods': 'GET,OPTIONS',
     });
     res.end();
+    return;
+  }
+
+  // Logo servido por el propio addon: el repositorio es privado, así que un
+  // enlace a raw.githubusercontent.com daría 404 en el cliente de Stremio.
+  if (req.method === 'GET' && url.pathname === '/logo.png') {
+    try {
+      const png = fs.readFileSync(LOGO_FILE);
+      applyNoCache(res);
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length });
+      res.end(png);
+    } catch (_) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('logo no disponible');
+    }
+    return;
+  }
+
+  // El manifiesto se sirve aquí (y no por el router del SDK) para calcular la
+  // URL ABSOLUTA del logo con el dominio público real de cada despliegue.
+  if (req.method === 'GET' && url.pathname === '/manifest.json') {
+    sendJson(res, 200, { ...manifest, logo: `${baseUrl(req)}/logo.png` });
     return;
   }
 

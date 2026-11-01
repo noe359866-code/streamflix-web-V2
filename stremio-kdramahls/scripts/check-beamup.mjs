@@ -51,12 +51,31 @@ const checks = [
     validate: ({ status, body: m }) => status === 200
       && m.id === 'com.streamflix.hydra'
       && m.name === 'Hydra'
+      && /\/logo\.png$/.test(m.logo || '')
+      && !String(m.logo || '').includes('raw.githubusercontent.com')
       && leaks(`${m.name} ${m.description}`).length === 0
       && m.resources?.includes('stream')
       && !m.resources.includes('catalog')
       && m.types?.includes('movie') && m.types?.includes('series')
       && m.idPrefixes?.includes('tt'),
     detail: r => `v${r.body.version} · ${r.body.name} · ${r.body.resources?.join(',')} · ${r.body.idPrefixes?.join(',')}`,
+  },
+  {
+    name: 'logo',
+    run: async () => {
+      const started = Date.now();
+      const res = await fetch(`${base}/logo.png`, {
+        signal: AbortSignal.timeout(15000),
+        headers: { 'cache-control': 'no-cache' },
+      });
+      const buf = await res.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      const png = bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50
+        && bytes[2] === 0x4e && bytes[3] === 0x47;
+      return { status: res.status, body: { size: bytes.length, png }, ms: Date.now() - started };
+    },
+    validate: ({ status, body }) => status === 200 && body.png && body.size > 1000,
+    detail: r => `${r.body.size} bytes · ${r.body.png ? 'PNG' : 'no es PNG'}`,
   },
   {
     name: 'health',

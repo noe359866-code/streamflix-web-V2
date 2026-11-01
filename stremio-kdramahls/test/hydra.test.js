@@ -87,7 +87,16 @@ test('Hydra: /health y /manifest.json públicos sin nombres de proveedores', asy
     const publicManifest = await (await fetch(`http://127.0.0.1:${port}/manifest.json`)).json();
     assert.equal(publicManifest.name, 'Hydra');
     assert.equal(publicManifest.id, 'com.streamflix.hydra');
+    assert.equal(publicManifest.logo, `http://127.0.0.1:${port}/logo.png`,
+      'el logo se sirve desde el propio addon, no desde un repo privado');
     assert.deepEqual(leaks(JSON.stringify(publicManifest)), []);
+
+    const logo = await fetch(`http://127.0.0.1:${port}/logo.png`);
+    const bytes = new Uint8Array(await logo.arrayBuffer());
+    assert.equal(logo.status, 200);
+    assert.match(logo.headers.get('content-type') || '', /image\/png/);
+    assert.ok(bytes.length > 1000);
+    assert.deepEqual([...bytes.slice(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'firma PNG');
   } finally {
     if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
