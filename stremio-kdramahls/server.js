@@ -23,6 +23,7 @@ const { resolveStreams } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
 const { blockedHosts } = require('./lib/blocklist');
 const { ALL_SOURCES, DEFAULT_SOURCES } = require('./lib/pipeline');
+const { normalizeId } = require('./lib/stremioIds');
 
 // /debug es un endpoint público: por defecto no expone nombres de fuentes.
 // ?reveal=1 (o HYDRA_DEBUG_REVEAL=1) los muestra para depurar.
@@ -211,6 +212,13 @@ function landingPage(req) {
 
     <a class="url mono" href="${manifestUrl}">${manifestUrl}</a>
 
+    <p style="margin-top:22px"><strong>¿No aparecen streams?</strong> Si instalaste
+       el addon antes con otro nombre u otra URL, <strong>desinstálalo y vuelve
+       a instalarlo</strong> con la de arriba: Stremio guarda la URL en el
+       momento de instalar y el manifiesto antiguo puede quedar en caché.
+       También puedes añadir <code>?v=${manifest.version}</code> al pegar la URL
+       para saltar la caché del borde.</p>
+
     <p style="margin-top:26px"><strong>Diagnóstico</strong></p>
     <p class="muted">Añade un ID de IMDb al final de <code>/debug/</code> para ver qué título se
        resolvió, qué se buscó en cada web y qué streams se encontraron.</p>
@@ -296,7 +304,7 @@ async function handleDebug(req, res, url) {
   }
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   let url;
   try {
     url = new URL(req.url, 'http://localhost');
@@ -335,6 +343,18 @@ const server = http.createServer((req, res) => {
   // URL ABSOLUTA del logo con el dominio público real de cada despliegue.
   if (req.method === 'GET' && url.pathname === '/manifest.json') {
     sendJson(res, 200, { ...manifest, logo: `${baseUrl(req)}/logo.png` });
+    return;
+  }
+
+  // Diagnóstico ligero: muestra a qué ID de IMDb se traduce un ID externo.
+  // Útil para comprobar que Stremio llama al addon desde catálogos de anime
+  // o TMDB (por ejemplo /resolve?id=kitsu:1:5&type=anime).
+  if (req.method === 'GET' && url.pathname === '/resolve') {
+    const rawId = url.searchParams.get('id') || '';
+    const rawType = url.searchParams.get('type') || 'series';
+    let out = null;
+    try { out = await normalizeId(rawId, rawType); } catch (_) {}
+    sendJson(res, 200, { ok: !!out, id: rawId, type: rawType, normalized: out });
     return;
   }
 

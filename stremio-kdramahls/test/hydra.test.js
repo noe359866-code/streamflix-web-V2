@@ -45,6 +45,13 @@ test('Hydra: el manifiesto no nombra proveedores', () => {
   assert.ok(manifest.logo.includes('logo.png'));
 });
 
+test('Hydra: el manifiesto acepta anime y catálogos con IDs externos', () => {
+  assert.ok(manifest.types.includes('anime'), 'sin anime Stremio no llama al addon');
+  for (const prefix of ['tt', 'kitsu', 'mal', 'anilist', 'anidb', 'tmdb', 'tvdb']) {
+    assert.ok(manifest.idPrefixes.includes(prefix), `falta el prefijo ${prefix}`);
+  }
+});
+
 test('Hydra: la landing no nombra proveedores', () => {
   const html = landingPage({
     headers: { host: '7e2a912be9c9-kdrama-hls.baby-beamup.club' },
@@ -90,6 +97,12 @@ test('Hydra: /health y /manifest.json públicos sin nombres de proveedores', asy
     assert.equal(publicManifest.logo, `http://127.0.0.1:${port}/logo.png`,
       'el logo se sirve desde el propio addon, no desde un repo privado');
     assert.deepEqual(leaks(JSON.stringify(publicManifest)), []);
+
+    // /resolve traduce un ID de anime a IMDb (sin red: se inyecta en el test
+    // de stremioIds; aquí solo se comprueba que la ruta existe y responde).
+    const resolve = await (await fetch(`http://127.0.0.1:${port}/resolve?id=tt6751668&type=movie`)).json();
+    assert.equal(resolve.ok, true);
+    assert.equal(resolve.normalized.id, 'tt6751668');
 
     const logo = await fetch(`http://127.0.0.1:${port}/logo.png`);
     const bytes = new Uint8Array(await logo.arrayBuffer());

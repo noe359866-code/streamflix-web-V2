@@ -20,8 +20,9 @@ test('manifiesto: Hydra, solo stream, sin catálogo, IDs de IMDb', () => {
   assert.equal(manifest.name, 'Hydra');
   assert.deepEqual(leaks(`${manifest.name} ${manifest.description}`), []);
   assert.deepEqual(manifest.resources, ['stream']);
-  assert.deepEqual(manifest.types, ['movie', 'series']);
-  assert.deepEqual(manifest.idPrefixes, ['tt']);
+  assert.deepEqual(manifest.types, ['movie', 'series', 'anime']);
+  assert.deepEqual(manifest.idPrefixes,
+    ['tt', 'kitsu', 'mal', 'anilist', 'anidb', 'tmdb', 'tvdb']);
   assert.deepEqual(manifest.catalogs, []);
   assert.equal(manifest.resources.includes('catalog'), false);
   assert.equal(manifest.resources.includes('meta'), false);

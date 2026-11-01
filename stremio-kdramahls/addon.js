@@ -19,6 +19,7 @@ const { addonBuilder } = require('stremio-addon-sdk');
 const { toStremioSubs } = require('./lib/resolvers');
 const { resolveStreams, MAX_STREAMS } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
+const { normalizeId } = require('./lib/stremioIds');
 const { slugify, log } = require('./lib/util');
 
 const PKG = require('./package.json');
@@ -34,13 +35,17 @@ const manifest = {
     'Hydra reúne en un solo addon los enlaces de vídeo de cualquier película o ' +
     'serie de Stremio: HLS (.m3u8), MP4 directos, reproductores embebidos y ' +
     'enlaces externos. Sin catálogo, sin ajustes y sin nombres de proveedores: ' +
-    'muchas cabezas, una sola lista de streams. Abre un título y elige un enlace.',
+    'muchas cabezas, una sola lista de streams. Compatible con catálogos de IMDb, ' +
+    'anime (Kitsu/MAL/AniList) y TMDB. Abre un título y elige un enlace.',
   // Ruta relativa: server.js la convierte en URL pública en /manifest.json.
   // (El repo es privado, así que raw.githubusercontent.com devuelve 404.)
   logo: '/logo.png',
   resources: ['stream'],
-  types: ['movie', 'series'],
-  idPrefixes: ['tt'],
+  // `anime` lo usan los catálogos de Kitsu/MAL; sin él Stremio no llama al
+  // addon para esos títulos. Los prefijos externos se traducen a IMDb en
+  // lib/stremioIds.js antes de entrar al pipeline.
+  types: ['movie', 'series', 'anime'],
+  idPrefixes: ['tt', 'kitsu', 'mal', 'anilist', 'anidb', 'tmdb', 'tvdb'],
   catalogs: [], // addon de solo streams: no aporta catálogo
   behaviorHints: { configurable: false },
 };
@@ -137,24 +142,31 @@ function toStream(r, index = 0) {
 
 builder.defineStreamHandler(async (args) => {
   const { type, id } = args || {};
-  if (type !== 'series' && type !== 'movie') return { streams: [] };
-  if (!parseImdbId(id)) {
-    log('stream', 'ID ignorado:', id);
-    return { streams: [] };
-  }
+  // Stremio puede pedir `type: 'anime'` desde catálogos de Kitsu/MAL.
+  if (!['series', 'movie', 'anime'].includes(type)) return { streams: [] };
 
   const budgetMs = Number(process.env.STREAM_BUDGET_MS) || 40000;
   try {
-    const result = await resolveStreams({ id, type, budgetMs });
+    // Traduce kitsu:/mal:/tmdb:/… a un tt… real. Si el ID ya es de IMDb,
+    // normalizeId lo devuelve tal cual sin hacer red.
+    const target = await normalizeId(id, type);
+    if (!target || !parseImdbId(target.id)) {
+      log('stream', 'ID no resuelto:', id);
+      return { streams: [] };
+    }
+    if (target.id !== id) log('stream', `${id} -> ${target.id} (${target.type})`);
+    const result = await resolveStreams({ id: target.id, type: target.type, budgetMs });
     const streams = (result.streams || []).map((r, i) => toStream(r, i)).slice(0, MAX_STREAMS);
     if (!streams.length) {
       log('stream', id, 'sin streams:', result.reason || 'sin enlaces en las fuentes');
     }
+    // NO cachear respuestas vacías: si durante un despliegue el contenedor
+    // no respondió, Stremio repetía la lista vacía durante horas.
     return {
       streams,
-      cacheMaxAge: streams.length ? 300 : 60, // 5 min si hubo streams, 1 min si no
-      staleRevalidate: 3600,
-      staleError: 86400,
+      cacheMaxAge: streams.length ? 300 : 0,
+      staleRevalidate: streams.length ? 3600 : 0,
+      staleError: streams.length ? 86400 : 0,
     };
   } catch (e) {
     log('stream', id, 'error:', e.message);
