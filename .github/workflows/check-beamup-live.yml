@@ -12,6 +12,7 @@ on:
       - 'stremio-kdramahls/scripts/probe-embed69.js'
       - 'stremio-kdramahls/lib/embed69.js'
       - 'stremio-kdramahls/scripts/probe-cinehax.js'
+      - 'stremio-kdramahls/lib/cinehax.js'
   workflow_dispatch:
     inputs:
       beamup_url:
