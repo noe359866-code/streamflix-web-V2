@@ -7,10 +7,11 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > el ID de IMDb (`tt1234567` o `tt1234567:1:3`) → resuelve el título real
 > (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix**
 > (`.co` y `.in`), **Doramasia**, **TuDorama**, **DoramaExpress** y
-> **DoramasFlix.beer**, y consulta **Embed69** (IMDb) y **CineHax** (TMDB)
-> directamente por ID → devuelve únicamente enlaces **HLS (`.m3u8`)** del
-> episodio que estás viendo.
-> Cualquier MP4/MKV se descarta.
+> **DoramasFlix.beer**, y consulta **Embed69** (IMDb), **CineHax** y
+> **FacilitoPlay** (TMDB) directamente por ID → devuelve enlaces
+> **HLS (`.m3u8`)** del episodio que estás viendo y, como plan B, el
+> reproductor embebido de FacilitoPlay en `externalUrl`.
+> Cualquier MP4/MKV se descarta; FacilitoPlay no publica enlaces directos.
 
 ## Qué hace exactamente
 
@@ -148,6 +149,7 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `pv-lm` | LaMovie | `/wp-api/v1/search?q=` | `/peliculas/<slug>` · `/series/<slug>` | `/wp-api/v1/player?postId=` → Vimeos |
 | `e69` | **Embed69** | *sin búsqueda*: va por ID de IMDb | `/video/<tt…>` · `/f/<tt…>` | `/video/<tt…>-<S>x<EE>` · `/f/<tt…>-<S>x<EE>` |
 | `chx` | **CineHax** | *sin búsqueda*: va por ID de TMDB (plan B `/buscar/?q=`) | `/watch/?type=movie&id=<tmdb>` | `/watch/?type=tv&id=<tmdb>&season=<S>&episode=<E>` |
+| `fpy` | **FacilitoPlay** | *sin búsqueda*: va por ID de TMDB | `/e/pelicula/<tmdb>` (iframe) | `/e/serie/<tmdb>/<T>/<E>` · `/e/anime/<tmdb>/<T>/<E>` (iframe) |
 
 Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
 API GraphQL); las tres siguientes usan el adaptador WordPress genérico
@@ -299,6 +301,42 @@ T1E1 → 3 HLS. La cobertura de episodios es irregular: algunos servidores
 devuelven «no disponible» y se descartan solos. Algunos hosts (unlimplay,
 facilitoplay) bloquean las IP de datacenter con 403.
 
+### FacilitoPlay (`fpy`) · reproductor embebido, sin HLS
+
+Documentación oficial: <https://facilitoplay.com/#endpoints>. Es el **único**
+proveedor que no entrega un archivo: FacilitoPlay dice explícitamente que «no
+tiene enlaces directos» y solo ofrece un iframe por ID de TMDB:
+
+```
+película  /e/pelicula/{tmdb_id}
+serie     /e/serie/{tmdb_id}/{temporada}/{episodio}
+anime     /e/anime/{tmdb_id}/{temporada}/{episodio}
+```
+
+`lib/facilitoplay.js` **no hace ninguna petición de red**: construye la URL con
+el `tmdbId` que aporta Cinemeta y devuelve un resultado `kind: 'iframe'` con
+`externalUrl`. El pipeline lo acepta en `isPlayableResult()`, lo ordena detrás
+de los HLS y le reserva un hueco en el límite de 12 streams; `addon.js` lo emite
+como `externalUrl` (sin `url`, sin `proxyHeaders` y sin `filename`). En Stremio
+se abre en el navegador; en `streamflex_v2.html` se muestra con la insignia
+**EMBED** y, solo cuando el usuario pulsa, se inserta un iframe **visible**
+dentro del reproductor.
+
+Se respetan las condiciones de uso del proveedor: un solo iframe por página, sin
+`sandbox`, sin `referrerpolicy=no-referrer`/`same-origin`, sin ocultarlo, sin
+robots ni precarga de catálogo. La web filtra los `postMessage` por
+`source: 'facilitoplay'` y por origen, y atiende los avisos `ready`,
+`unavailable` y `error` (el resto de eventos documentados se ignoran sin romper
+la página). Opciones documentadas configurables por entorno: `color`, `fondo` e
+`imagen`.
+
+> No hay sonda en vivo para `fpy` porque no hay `.m3u8` que medir: verificar el
+> proveedor sería precargar su catálogo, justo lo que prohíbe su documentación.
+> La cobertura se comprueba con tests unitarios (rutas, ausencia de red, pipeline
+> y `externalUrl`) y con el harness JSDOM de la web.
+
+### Webs evaluadas y descartadas
+
 **CompucaliTV** (`compucalitv.lol`) se evaluó y **no se registró**: es una web de
 **descargas**, no de streaming. Sus fichas solo tienen «Área de descargas»
 (enlaces `link.compucalitv.lol/u/…` que hoy acaban en una página intermedia
@@ -414,6 +452,7 @@ ADDON_SOURCES=dyt,ct-lc,ct-dm                                      # solo carica
 ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres fuentes
 ADDON_SOURCES=e69                                                     # solo Embed69 (útil para probar)
 ADDON_SOURCES=chx                                                     # solo CineHax
+ADDON_SOURCES=fpy                                                     # solo FacilitoPlay (embed)
 ```
 
 ## Variables de entorno
@@ -423,9 +462,12 @@ ADDON_SOURCES=chx                                                     # solo Cin
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
 | `PUBLIC_BASE_URL` | vacío | URL pública completa para la landing (`https://…`). Tiene prioridad sobre las cabeceras del proxy |
 | `BEAMUP_PUBLIC_SUFFIX` | `baby-beamup.club` | sufijo para reconstruir el dominio público cuando BeamUp solo entrega el nombre interno en `x-forwarded-host` |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm,e69,chx` |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm,e69,chx,fpy` |
 | `EMBED69_BASE` | `https://embed69.org` | dominio de Embed69 (por si cambia de espejo) |
 | `CINEHAX_BASE` | `https://cinehax.com` | dominio de CineHax (por si cambia de espejo) |
+| `FACILITOPLAY_BASE` | `https://facilitoplay.com` | dominio del reproductor embebido |
+| `FACILITOPLAY_COLOR` / `FACILITOPLAY_FONDO` | vacío | color de acento y fondo (hex, con o sin `#`) |
+| `FACILITOPLAY_IMAGEN` | vacío | `0`/`1` para ocultar o mostrar la carátula en el player |
 | `ADDON_EXPERIMENTAL` | `0` | `1` enciende las fuentes marcadas `experimental` (hoy ninguna: `an-yt` ya entra por defecto) |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
@@ -573,7 +615,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 95 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS)
+npm test    # 271 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy)
 ```
 
 Estructura:
@@ -588,6 +630,7 @@ stremio-kdramahls/
 │   ├── pipeline.js       # IMDb -> búsqueda -> ficha -> embeds -> HLS
 │   ├── embed69.js        # proveedor directo por IMDb (PoW/AES, JWT, /video/)
 │   ├── cinehax.js        # proveedor directo por TMDB (watch/ + data-url)
+│   ├── facilitoplay.js   # reproductor embebido por TMDB (sin red, sin HLS)
 │   ├── doramasyt.js      # ficha, caplist, players, /reproductor
 │   ├── doramasflix.js    # familia Next.js: .co / .in / Doramasia (espejos)
 │   ├── wordpress.js      # adaptador WP: TuDorama, DoramaExpress y .beer

@@ -34,8 +34,8 @@ Los enlaces se buscan en dos sitios, y **todos** aparecen juntos en el selector:
   `season_number`, `episode_number`) o agrupados por número de temporada.
 
 - **Addon BeamUp en vivo:** `https://7e2a912be9c9-kdrama-hls.baby-beamup.club`
-  (en esta rama incluye los proveedores **Embed69** por ID de IMDb y
-  **CineHax** por ID de TMDB).
+  (en esta rama incluye los proveedores **Embed69** por ID de IMDb,
+  **CineHax** por ID de TMDB y **FacilitoPlay** como reproductor embebido).
   Para películas se pide `/stream/movie/<tt…>.json`; para series,
   `/stream/series/<tt…>:<T>:<E>.json` por cada episodio. Si el catálogo no trae
   `imdb_id`, se resuelve el título/año con Cinemeta (igual que Stremio). Los
@@ -64,6 +64,11 @@ Configuración del addon en la web:
 
 - `hls.js` se usa solo si está disponible; si el CDN falla, se intenta HLS nativo
   o enlace directo, y se muestra un aviso en vez de fallar en silencio.
+- Las fuentes del addon marcadas **EMBED** (FacilitoPlay) no son `.m3u8`:
+  al elegirlas se inserta un iframe visible dentro del reproductor, sin
+  `sandbox` ni `referrerpolicy` restrictivo, tal como exige la documentación
+  del proveedor. No se crea ni se precarga el iframe antes del clic, y al
+  cerrar el reproductor se elimina.
 - Errores de red/media de HLS y del elemento `<video>` se notifican con un toast
   para que el usuario pruebe otro enlace de la lista.
 
@@ -72,7 +77,8 @@ Configuración del addon en la web:
 Añade `?demo=1` a la URL (por ejemplo `/streamflex_v2.html?demo=1`) para cargar
 un catálogo de ejemplo con películas con varios enlaces, una serie con dos
 temporadas y un título sin enlaces. No se hacen llamadas a Supabase ni a
-Cinemeta en ese modo; los streams de BeamUp se simulan para mostrar la interfaz.
+Cinemeta en ese modo; los streams de BeamUp se simulan para mostrar la interfaz
+(incluida una fuente EMBED de FacilitoPlay de ejemplo).
 Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 > Si el problema es que **Stremio** no lista streams, revisa

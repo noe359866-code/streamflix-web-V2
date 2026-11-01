@@ -450,6 +450,7 @@
     .source-detail{display:block;font-size:.72rem;color:var(--text-muted);margin-top:2px;word-break:break-all}
     .source-badge{display:inline-block;font-size:.6rem;font-weight:900;letter-spacing:.04em;padding:1px 6px;border-radius:5px;background:rgba(0,100,255,.2);border:1px solid var(--border-accent);color:#9fd0ff;margin-left:6px;vertical-align:middle}
     .source-badge.addon{background:rgba(224,64,251,.15);border-color:rgba(224,64,251,.45);color:#f4b8ff}
+    .source-badge.embed{background:rgba(255,193,7,.15);border-color:rgba(255,193,7,.45);color:#ffd970}
     .addon-status{font-size:.78rem;color:var(--text-muted);margin:-4px 0 10px;display:none}
     .addon-status.loading{display:block;color:#9fd0ff}
     .addon-status.ok{display:block;color:#7fe0a0}
@@ -489,6 +490,7 @@
     .player-subtitle{font-size:.8rem;color:rgba(255,255,255,.6);font-weight:500}
     #playerWrapper{flex:1;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
     #videoPlayer{width:100%;height:100%;max-height:100vh;object-fit:contain}
+    #fpFrame{width:100%;height:100%;border:0;background:#000;display:block}
 
     /* Center play button */
     .player-center-btn{
@@ -1170,6 +1172,7 @@
         const mock = dedupeSources([
           { url: "https://test-streams.mux.dev/pts_shift/master.m3u8", label: "BeamUp · Servidor 1 · 720p", detail: "BeamUp · datos de ejemplo", addon: true },
           { url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", label: "BeamUp · Respaldo · MP4", detail: "BeamUp · datos de ejemplo", addon: true },
+          { url: "https://facilitoplay.com/e/pelicula/27205", label: "BeamUp · FacilitoPlay · Demo", detail: "BeamUp · reproductor embebido", addon: true, embed: true },
         ]);
         addonCache.set(key, mock);
         return mock;
@@ -1190,6 +1193,18 @@
           const lines = String(st.title || st.description || "").split("\n");
           const label = (lines[0] || "").trim() || `Stream ${i + 1}`;
           const extra = (lines[1] || "").trim();
+          // FacilitoPlay no publica .m3u8: devuelve `externalUrl` con el
+          // reproductor embebido documentado. Se muestra como fuente iframe.
+          if (!st.url && st.externalUrl) {
+            const ext = String(st.externalUrl);
+            return {
+              url: ext,
+              label: `BeamUp · ${label || "FacilitoPlay · Reproductor embebido"}`,
+              detail: extra ? `BeamUp · ${extra}` : `BeamUp · ${hostOf(ext)} · iframe`,
+              addon: true,
+              embed: true,
+            };
+          }
           return {
             url: st.url,
             label: `BeamUp · ${label}`,
@@ -1734,12 +1749,59 @@
       showControls();
     }
 
+    // ===== REPRODUCTOR EMBEBIDO (FacilitoPlay) =====
+    // La documentación de FacilitoPlay exige un iframe VISIBLE, sin `sandbox` ni
+    // `referrerpolicy`, creado solo cuando el visitante elige la fuente. No se
+    // consulta ni se precarga el catálogo del proveedor.
+    let activeEmbed = null;
+    function clearEmbed() {
+      if (activeEmbed) { try { activeEmbed.remove(); } catch {} activeEmbed = null; }
+      videoPlayer.style.display = "";
+    }
+    function playEmbed(url, title="Reproduciendo...", subtitle="") {
+      if (!url) { showToast("URL del reproductor no disponible", "error"); return; }
+      currentPlayUrl = url;
+      playerTitle.textContent = title;
+      playerSubtitle.textContent = subtitle;
+      playerOverlay.classList.add("on");
+      playerOverlay.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+      try { if (activeHls) { activeHls.destroy(); activeHls = null; } } catch {}
+      videoPlayer.pause(); videoPlayer.removeAttribute("src"); videoPlayer.load();
+      clearEmbed();
+      videoPlayer.style.display = "none";
+      playerSpinner.classList.remove("show");
+      playerCenterBtn.style.display = "none";
+      const frame = document.createElement("iframe");
+      frame.id = "fpFrame";
+      frame.src = url;
+      frame.title = `Reproductor de ${title}`;
+      frame.allow = "autoplay; fullscreen; picture-in-picture";
+      frame.allowFullscreen = true;
+      frame.setAttribute("allowfullscreen", "");
+      document.getElementById("playerWrapper").appendChild(frame);
+      activeEmbed = frame;
+      showControls();
+    }
+    // Avisos `postMessage` documentados: ready / unavailable / error.
+    window.addEventListener("message", e => {
+      if (!activeEmbed || !e.data || e.data.source !== "facilitoplay") return;
+      let origin = "";
+      try { origin = new URL(activeEmbed.src).origin; } catch {}
+      if (!origin || e.origin !== origin) return;
+      if (e.data.event === "ready") playerSpinner.classList.remove("show");
+      else if (e.data.event === "unavailable") showToast("FacilitoPlay: este título aún no está disponible", "error");
+      else if (e.data.event === "error") showToast("FacilitoPlay: ningún servidor funcionó en este idioma", "error");
+    });
+
     function closePlayer() {
       if (videoPlayer.currentTime > 0) {
         saveContinue(currentPlayUrl, playerTitle.textContent, videoPlayer.currentTime, videoPlayer.duration);
         renderContinue();
       }
       videoPlayer.pause(); videoPlayer.removeAttribute("src"); videoPlayer.load();
+      clearEmbed();
+      playerCenterBtn.style.display = "";
       playerOverlay.classList.remove("on"); playerOverlay.setAttribute("aria-hidden","true");
       document.body.style.overflow = "";
       try { if (activeHls) { activeHls.destroy(); activeHls = null; } } catch {}
@@ -1830,11 +1892,12 @@
       btn.dataset.url = src.url;
       btn.innerHTML = `
         <span class="source-icon"><i class="ph ph-play-fill"></i></span>
-        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">BEAMUP</span>' : ""}${src.hls ? '<span class="source-badge">HLS</span>' : ""}</span>
+        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">BEAMUP</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.hls && !src.embed ? '<span class="source-badge">HLS</span>' : ""}</span>
         <span class="source-detail">${escapeHtml(src.detail || hostOf(src.url))}</span></span>`;
       btn.addEventListener("click", () => {
         closeModal();
-        playMedia(src.url, ctx.title, ctx.sub || "");
+        if (src.embed) playEmbed(src.url, ctx.title, ctx.sub || "");
+        else playMedia(src.url, ctx.title, ctx.sub || "");
       });
       return btn;
     }
@@ -1925,7 +1988,7 @@
       if (added.length && !container.querySelector(".addon-note")) {
         const note = document.createElement("div");
         note.className = "sources-note addon-note";
-        note.innerHTML = "<strong>Enlaces del addon BeamUp.</strong> Algunos servidores exigen cabeceras Referer/Origin o el proxy de Stremio. Si uno no carga, prueba con otro enlace o pega uno manual.";
+        note.innerHTML = "<strong>Enlaces del addon BeamUp.</strong> Algunos servidores exigen cabeceras Referer/Origin o el proxy de Stremio. Las fuentes marcadas EMBED (FacilitoPlay) abren un reproductor embebido en esta página; si no carga, prueba con otro enlace o pega uno manual.";
         grid.after(note);
       }
       return added;

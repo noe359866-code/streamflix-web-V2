@@ -13,7 +13,8 @@
  *   VerPelículasUltra / Cuevana 3 / PelisJuanita / LaMovie -> episodio
  *   equivalente -> HLS (.m3u8)
  *
- * Cualquier MP4/MKV se descarta.
+ * Excepción documentada: FacilitoPlay solo ofrece un iframe, así que se emite
+ * como `externalUrl`. Cualquier MP4/MKV se descarta.
  */
 
 const { addonBuilder } = require('stremio-addon-sdk');
@@ -38,8 +39,9 @@ const manifest = {
     'en español latino), en Latanime, AnimeJara, InfinityAnime y AnimeYT (anime), ' +
     'en LACartoons y Danimados (animación clásica) y en VerPelículasUltra, Cuevana 3, ' +
     'PelisJuanita y LaMovie (cine en español), y en Embed69 (embeds en español ' +
-    'por ID de IMDb) y CineHax (por ID de TMDB). ' +
-    'Sin catálogo: únicamente enlaces .m3u8.',
+    'por ID de IMDb), CineHax (por ID de TMDB) y FacilitoPlay ' +
+    '(reproductor embebido por ID de TMDB). ' +
+    'Sin catálogo: enlaces .m3u8 y un embed de FacilitoPlay.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],
   types: ['movie', 'series'], // películas: DeTodoPelículas, AnimeJara, AnimeYT y las pv-*; series: el resto
@@ -56,7 +58,9 @@ const builder = new addonBuilder(manifest);
 
 /**
  * Convierte un resultado del pipeline en un stream de Stremio.
- * Todos son HLS, con proxyHeaders para el Referer del servidor de origen.
+ * Los HLS llevan proxyHeaders para el Referer del servidor de origen; la
+ * excepción es FacilitoPlay (`kind: 'iframe'`), que se emite como externalUrl
+ * porque el proveedor no publica enlaces directos.
  */
 function toStream(r) {
   const quality = r.quality || 'Auto';
@@ -77,6 +81,22 @@ function toStream(r) {
 
   const reqHeaders = { ...(r.headers || {}) };
   if (!reqHeaders['User-Agent']) reqHeaders['User-Agent'] = 'Mozilla/5.0';
+
+  // FacilitoPlay no publica enlaces directos: su "stream" es un reproductor
+  // embebido que Stremio abre en el navegador (`externalUrl`). No se le aplica
+  // el proxy de cabeceras porque no hay .m3u8 que descargar.
+  if (r.kind === 'iframe' && r.externalUrl) {
+    return {
+      externalUrl: r.externalUrl,
+      name: ADDON_NAME,
+      title: `FacilitoPlay · Reproductor embebido\n${[audio, 'abre en el navegador', epTag].filter(Boolean).join(' · ')}`,
+      description: `${r.matchTitle || title} — Reproductor FacilitoPlay (iframe). Requiere abrirse desde una página; no es un enlace .m3u8.`,
+      behaviorHints: {
+        notWebReady: true,
+        bingeGroup: `kdramahls-${slugify(source)}-embed`,
+      },
+    };
+  }
 
   const hints = {
     notWebReady: true, // necesario para que el proxy aplique proxyHeaders

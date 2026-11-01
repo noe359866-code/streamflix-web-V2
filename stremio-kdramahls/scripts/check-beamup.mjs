@@ -8,7 +8,8 @@
  *
  * No prueba las webs de origen (eso es /debug): verifica que el despliegue
  * responde con el manifiesto correcto, que /health está vivo y que los
- * endpoints de Stremio devuelven streams HLS reales.
+ * endpoints de Stremio devuelven streams reproducibles (un `.m3u8` o, en el
+ * caso de FacilitoPlay, un `externalUrl` https con el reproductor embebido).
  */
 'use strict';
 
@@ -61,16 +62,16 @@ const checks = [
     run: () => get('/stream/movie/tt6751668.json'),
     validate: ({ status, body: j }) => status === 200
       && Array.isArray(j.streams) && j.streams.length > 0
-      && j.streams.every(s => /m3u8/i.test(s.url || '')),
-    detail: r => `${r.body.streams?.length || 0} HLS`,
+      && j.streams.every(s => /m3u8/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || '')),
+    detail: r => `${r.body.streams?.length || 0} streams`,
   },
   {
     name: 'streams de serie (tt13433812:1:3)',
     run: () => get('/stream/series/tt13433812:1:3.json'),
     validate: ({ status, body: j }) => status === 200
       && Array.isArray(j.streams) && j.streams.length > 0
-      && j.streams.every(s => /m3u8/i.test(s.url || '')),
-    detail: r => `${r.body.streams?.length || 0} HLS`,
+      && j.streams.every(s => /m3u8/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || '')),
+    detail: r => `${r.body.streams?.length || 0} streams`,
   },
 ];
 

@@ -13,6 +13,11 @@ on:
       - 'stremio-kdramahls/lib/embed69.js'
       - 'stremio-kdramahls/scripts/probe-cinehax.js'
       - 'stremio-kdramahls/lib/cinehax.js'
+      - 'stremio-kdramahls/lib/facilitoplay.js'
+      - 'stremio-kdramahls/lib/pipeline.js'
+      - 'stremio-kdramahls/addon.js'
+      - 'stremio-kdramahls/scripts/check-beamup.mjs'
+      - 'streamflex_v2.html'
   workflow_dispatch:
     inputs:
       beamup_url:
@@ -33,6 +38,9 @@ jobs:
           node-version: 22
       - name: Instalar dependencias
         run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
+      - name: Tests unitarios (incluye las rutas del embed FacilitoPlay)
+        run: npm --prefix stremio-kdramahls test
+
       - name: Comprobar endpoints en vivo
         env:
           BEAMUP_URL: ${{ inputs.beamup_url }}

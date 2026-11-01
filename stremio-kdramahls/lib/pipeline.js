@@ -19,6 +19,7 @@
  *   dr-prs/dr-lat    DoramasPrincess y DoramasLat
  *   e69              Embed69 (directo por IMDb, sin búsqueda por título)
  *   chx              CineHax (directo por TMDB, sin búsqueda por título)
+ *   fpy              FacilitoPlay (embed por TMDB; NO devuelve HLS)
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -35,12 +36,22 @@ const princess = require('./princess');
 const doramaslat = require('./doramaslat');
 const embed69 = require('./embed69');
 const cinehax = require('./cinehax');
+const facilitoplay = require('./facilitoplay');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
 const { withTimeout, isHlsUrl, qualityRank, dedupeBy, log } = require('./util');
 
 const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
+
+/**
+ * El addon es "solo HLS" salvo una excepción explícita: los embeds de
+ * FacilitoPlay, que por diseño no publican enlaces directos. Se admiten solo
+ * si vienen marcados desde su módulo (`kind: 'iframe'` + `externalUrl`).
+ */
+function isPlayableResult(r) {
+  return !!r && (isHlsUrl(r.url) || (r.kind === 'iframe' && /^https?:\/\//i.test(r.externalUrl || '')));
+}
 
 const SEARCH_TIMEOUT = 15000;
 const INFO_TIMEOUT = 15000;
@@ -51,7 +62,7 @@ const MAX_PER_SOURCE = 2;
 /** Añade datos del match a cada stream para poder mostrarlos/etiquetarlos. */
 function decorate(list, cand, ep, label) {
   return (Array.isArray(list) ? list : [])
-    .filter((r) => r && isHlsUrl(r.url))
+    .filter(isPlayableResult)
     .map((r) => ({
       ...r,
       source: r.source || label,
@@ -606,6 +617,35 @@ const CINEHAX = {
   },
 };
 
+/**
+ * FacilitoPlay: mismas señas que CineHax (directo por TMDB, también en
+ * películas y siempre recogido), pero devuelve un embed en lugar de HLS.
+ */
+const FACILITOPLAY = {
+  key: facilitoplay.KEY,
+  label: facilitoplay.SOURCE,
+  supportsMovies: true,
+  skipSearch: true,
+  directMovies: true,
+  directAlways: true,
+  async search() { return []; },
+  async resolve() { return []; },
+  async resolveByTmdbId(tmdbId, want, ctx = {}) {
+    const list = facilitoplay.getStreams({
+      tmdbId,
+      movie: !!want.movie,
+      season: want.season,
+      episode: want.episode,
+      anime: !!(ctx && ctx.type === 'anime'),
+    });
+    return decorate(list, { title: ctx.title || '' }, {
+      season: want.season,
+      episode: want.movie ? null : want.episode,
+      exact: true,
+    }, facilitoplay.SOURCE);
+  },
+};
+
 const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
 const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
 const ANIME_SOURCES = anime.ACTIVE_SITES.map(makeAnimeAdapter);
@@ -616,7 +656,7 @@ const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
 const ALL_SOURCES = [
   DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
-  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69, CINEHAX,
+  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69, CINEHAX, FACILITOPLAY,
 ];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
@@ -715,7 +755,7 @@ async function resolveStreams({
   const absolute = info.videos && info.videos.length
     ? imdb.absoluteEpisode(info, want.season, want.episode)
     : null;
-  const ctx = { absolute, deepDiag: !!deepDiag, title: (info.names && info.names[0]) || '' };
+  const ctx = { absolute, deepDiag: !!deepDiag, title: (info.names && info.names[0]) || '', type: info.type || '' };
 
   const infoOut = {
     imdbId: parsed.imdbId,
@@ -841,7 +881,7 @@ async function resolveStreams({
       }
     }));
     settled.push(...resolvedRound);
-    streams = settled.flatMap((s) => s.streams || []).filter((r) => r && isHlsUrl(r.url));
+    streams = settled.flatMap((s) => s.streams || []).filter(isPlayableResult);
     if (streams.length) break;
   }
 
@@ -855,7 +895,7 @@ async function resolveStreams({
     ]).catch(() => []);
     if (Array.isArray(done) && done.length) {
       settled.push(...done);
-      streams = settled.flatMap((x) => x.streams || []).filter((r) => r && isHlsUrl(r.url));
+      streams = settled.flatMap((x) => x.streams || []).filter(isPlayableResult);
     }
   };
 
@@ -902,12 +942,20 @@ async function resolveStreams({
     return out;
   }
 
-  // 4) Solo HLS, sin duplicados, mejor calidad primero
-  const finalStreams = dedupeBy(streams, (r) => String(r.url).split('#')[0])
+  // 4) Streams reproducibles (HLS o iframe), sin duplicados, mejor calidad
+  //    primero. Se reserva un hueco para el embed: si ya hay 12 HLS, el plan B
+  //    de FacilitoPlay no debe desaparecer por el corte de la lista.
+  const ranked = dedupeBy(streams, (r) => String(r.url || r.externalUrl).split('#')[0])
     .sort((a, b) => (qualityRank(b.quality) - qualityRank(a.quality))
+      // Los embeds van al final: son un plan B, no un stream HLS directo.
+      || ((a.kind === 'iframe' ? 1 : 0) - (b.kind === 'iframe' ? 1 : 0))
       || String(a.server || '').localeCompare(String(b.server || ''))
-      || String(a.source || '').localeCompare(String(b.source || '')))
-    .slice(0, 12);
+      || String(a.source || '').localeCompare(String(b.source || '')));
+  const direct = ranked.filter((r) => r.kind !== 'iframe');
+  const embeds = ranked.filter((r) => r.kind === 'iframe');
+  const finalStreams = embeds.length
+    ? [...direct.slice(0, 11), ...embeds].slice(0, 12)
+    : direct.slice(0, 12);
   const out = {
     ok: finalStreams.length > 0,
     id,
@@ -930,7 +978,7 @@ async function resolveStreams({
   };
 
   if (finalStreams.length) resultCache.set(cacheKey, out);
-  log('pipeline', `${id} → ${finalStreams.length} HLS`, `(${infoOut.names[0]} · ${out.ms} ms)`);
+  log('pipeline', `${id} → ${finalStreams.length} streams`, `(${infoOut.names[0]} · ${out.ms} ms)`);
   return out;
 }
 
@@ -946,6 +994,7 @@ module.exports = {
   CARTOON_SOURCES,
   EMBED69,
   CINEHAX,
+  FACILITOPLAY,
   decorate,
   resultCache,
   SEARCH_TIMEOUT,
