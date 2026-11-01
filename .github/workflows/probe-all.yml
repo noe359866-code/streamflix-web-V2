@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   deploy-diag:
@@ -40,10 +40,17 @@ jobs:
               curl -sS -m 40 -o /dev/null -w "configure %{http_code}\n" "$url/configure" || true
             fi
           } | tee out/deploy.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: deploy-diag
-          path: out/deploy.txt
+      - name: Publicar resultado
+        if: always()
+        run: |
+          git config user.name probe-bot
+          git config user.email probe@example.invalid
+          mkdir -p .probe
+          cp -f out/deploy.txt .probe/deploy.txt 2>/dev/null || echo "sin datos" > .probe/deploy.txt
+          git add .probe/deploy.txt
+          git commit -m "chore(probe): deploy diag [skip ci]" || true
+          git pull --rebase origin arena/3a4f0c3c-streamflix-web-v2 || true
+          git push || true
 
   matrix:
     if: contains(github.event.head_commit.message, '[probe]') || github.event_name == 'workflow_dispatch'
@@ -58,8 +65,14 @@ jobs:
         run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
       - name: Matriz de fuentes
         run: node .probe/matrix.js 2>&1 | tee matrix.txt
-      - uses: actions/upload-artifact@v4
+      - name: Publicar resultado
         if: always()
-        with:
-          name: matrix
-          path: matrix.txt
+        run: |
+          git config user.name probe-bot
+          git config user.email probe@example.invalid
+          mkdir -p .probe
+          cp -f matrix.txt .probe/matrix.txt || echo "sin datos" > .probe/matrix.txt
+          git add .probe/matrix.txt
+          git commit -m "chore(probe): matriz [skip ci]" || true
+          git pull --rebase origin arena/3a4f0c3c-streamflix-web-v2 || true
+          git push || true
