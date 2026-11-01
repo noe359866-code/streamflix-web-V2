@@ -68,10 +68,47 @@ function sendJson(res, status, body) {
   res.end(data);
 }
 
+function firstHeader(value) {
+  return String(value || '').split(',')[0].trim();
+}
+
+function isPublicHost(host) {
+  return !!host && host.includes('.')
+    && !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
+}
+
+/**
+ * URL pública del addon.
+ *
+ * BeamUp/Dokku pone en `x-forwarded-host` el nombre INTERNO del contenedor
+ * (`<hash>-<proyecto>`), no el dominio público. Antes la landing generaba
+ * `https://<hash>-<proyecto>/manifest.json`, un enlace que no resuelve y que
+ * Stremio no puede instalar. Ahora se prefiere un host con dominio público,
+ * se reconstruye el sufijo de BeamUp cuando solo llega el nombre interno y
+ * se permite fijar la URL con PUBLIC_BASE_URL.
+ */
 function baseUrl(req) {
-  const host = req.headers['x-forwarded-host'] || req.headers.host || `127.0.0.1:${PORT}`;
-  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim()
-    || (/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host) ? 'http' : 'https');
+  const configured = String(process.env.PUBLIC_BASE_URL || process.env.ADDON_BASE_URL || '')
+    .trim().replace(/\/+$/, '');
+  if (configured) return configured;
+
+  const forwardedHost = firstHeader(req.headers['x-forwarded-host']);
+  const directHost = firstHeader(req.headers.host);
+  const isLocal = (h) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(h);
+
+  let host;
+  if (isPublicHost(forwardedHost)) host = forwardedHost;
+  else if (isPublicHost(directHost)) host = directHost;
+  else if (forwardedHost && !isLocal(forwardedHost)) {
+    const suffix = String(process.env.BEAMUP_PUBLIC_SUFFIX || 'baby-beamup.club')
+      .trim().replace(/^\.+/, '');
+    host = `${forwardedHost}.${suffix}`;
+  } else {
+    host = forwardedHost || directHost || `127.0.0.1:${PORT}`;
+  }
+
+  const proto = firstHeader(req.headers['x-forwarded-proto'])
+    || (isPublicHost(host) ? 'https' : 'http');
   return `${proto}://${host}`;
 }
 
@@ -261,17 +298,19 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log('');
-  console.log('  ╔══════════════════════════════════════════╗');
-  console.log('  ║   K-Drama HLS · Addon Stremio            ║');
-  console.log('  ║   Solo streams HLS · IDs de IMDb (tt…)   ║');
-  console.log('  ╚══════════════════════════════════════════╝');
-  console.log('');
-  console.log(`  Manifiesto: http://127.0.0.1:${PORT}/manifest.json`);
-  console.log(`  Diagnóstico: http://127.0.0.1:${PORT}/debug/tt13433812:1:3`);
-  console.log('  Pégalo en Stremio > Addons > Pegar URL del addon');
-  console.log('');
-});
+if (require.main === module) {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log('');
+    console.log('  ╔══════════════════════════════════════════╗');
+    console.log('  ║   K-Drama HLS · Addon Stremio            ║');
+    console.log('  ║   Solo streams HLS · IDs de IMDb (tt…)   ║');
+    console.log('  ╚══════════════════════════════════════════╝');
+    console.log('');
+    console.log(`  Manifiesto: http://127.0.0.1:${PORT}/manifest.json`);
+    console.log(`  Diagnóstico: http://127.0.0.1:${PORT}/debug/tt13433812:1:3`);
+    console.log('  Pégalo en Stremio > Addons > Pegar URL del addon');
+    console.log('');
+  });
+}
 
-module.exports = { server };
+module.exports = { server, baseUrl, landingPage };

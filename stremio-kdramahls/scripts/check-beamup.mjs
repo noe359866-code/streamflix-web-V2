@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+/**
+ * Comprobación del addon PUBLICADO en BeamUp.
+ *
+ *   npm run check:live
+ *   BEAMUP_URL=https://otro-servidor npm run check:live
+ *   node scripts/check-beamup.mjs --url=http://127.0.0.1:7000
+ *
+ * No prueba las webs de origen (eso es /debug): verifica que el despliegue
+ * responde con el manifiesto correcto, que /health está vivo y que los
+ * endpoints de Stremio devuelven streams HLS reales.
+ */
+'use strict';
+
+const DEFAULT_URL = 'https://7e2a912be9c9-kdrama-hls.baby-beamup.club';
+const arg = process.argv.slice(2).find(a => a.startsWith('--url='));
+const base = String(process.env.BEAMUP_URL || (arg ? arg.slice(6) : DEFAULT_URL))
+  .replace(/\/+$/, '');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function get(path, { timeout = 50000, text = false } = {}) {
+  const url = `${base}${path}`;
+  const started = Date.now();
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(timeout),
+    headers: { 'cache-control': 'no-cache' },
+  });
+  const body = text ? await res.text() : await res.json();
+  return { url, status: res.status, body, ms: Date.now() - started };
+}
+
+const checks = [
+  {
+    name: 'manifiesto',
+    run: () => get('/manifest.json', { timeout: 15000 }),
+    validate: ({ status, body: m }) => status === 200
+      && m.id === 'com.streamflix.kdramahls'
+      && m.resources?.includes('stream')
+      && !m.resources.includes('catalog')
+      && m.types?.includes('movie') && m.types?.includes('series')
+      && m.idPrefixes?.includes('tt'),
+    detail: r => `v${r.body.version} · ${r.body.resources?.join(',')} · ${r.body.idPrefixes?.join(',')}`,
+  },
+  {
+    name: 'health',
+    run: () => get(`/health?v=${Date.now()}`, { timeout: 15000 }),
+    validate: ({ status, body: h }) => status === 200 && h.ok === true,
+    detail: r => `v${r.body.version} · uptime ${r.body.uptime}s · ${r.body.sources?.length || 0} fuentes`,
+  },
+  {
+    name: 'landing / enlace de instalación',
+    run: () => get('/', { timeout: 15000, text: true }),
+    validate: ({ status, body: html }) => status === 200
+      && html.includes(`${base}/manifest.json`)
+      && !html.includes('https://7e2a912be9c9-kdrama-hls/manifest.json'),
+    detail: r => `HTML ${r.body.length} bytes`,
+  },
+  {
+    name: 'streams de película (tt6751668)',
+    run: () => get('/stream/movie/tt6751668.json'),
+    validate: ({ status, body: j }) => status === 200
+      && Array.isArray(j.streams) && j.streams.length > 0
+      && j.streams.every(s => /m3u8/i.test(s.url || '')),
+    detail: r => `${r.body.streams?.length || 0} HLS`,
+  },
+  {
+    name: 'streams de serie (tt13433812:1:3)',
+    run: () => get('/stream/series/tt13433812:1:3.json'),
+    validate: ({ status, body: j }) => status === 200
+      && Array.isArray(j.streams) && j.streams.length > 0
+      && j.streams.every(s => /m3u8/i.test(s.url || '')),
+    detail: r => `${r.body.streams?.length || 0} HLS`,
+  },
+];
+
+(async () => {
+  console.log(`Comprobando ${base}\n`);
+  let failed = 0;
+  for (const check of checks) {
+    const mark = '·';
+    try {
+      const result = await check.run();
+      const ok = check.validate(result);
+      console.log(`${ok ? '✅' : '❌'} ${check.name} ${mark} ${result.status} (${result.ms} ms) ${mark} ${ok ? check.detail(result) : JSON.stringify(result.body).slice(0, 160)}`);
+      if (!ok) failed++;
+    } catch (e) {
+      console.log(`❌ ${check.name} ${mark} ${e.message}`);
+      failed++;
+    }
+    // Pequeña pausa para no saturar el addon entre peticiones.
+    await sleep(200);
+  }
+  console.log(`\n${checks.length - failed}/${checks.length} comprobaciones correctas`);
+  process.exit(failed ? 1 : 0);
+})();

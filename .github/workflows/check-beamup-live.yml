@@ -1,0 +1,33 @@
+name: Comprobar addon publicado (BeamUp)
+
+# Verificación bajo demanda del despliegue REAL. No despliega nada:
+# consulta /manifest.json, /health, la landing y dos endpoints de streams.
+on:
+  workflow_dispatch:
+    inputs:
+      beamup_url:
+        description: 'URL pública del addon (vacío = la de producción)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependencias
+        run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
+      - name: Comprobar endpoints en vivo
+        env:
+          BEAMUP_URL: ${{ inputs.beamup_url }}
+        # La landing sigue mostrando el enlace roto hasta que se despliegue el
+        # arreglo de baseUrl(); por eso el fallo se reporta como warning y no
+        # bloquea el resto de comprobaciones.
+        continue-on-error: true
+        run: npm --prefix stremio-kdramahls run check:live

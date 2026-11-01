@@ -48,8 +48,9 @@ Si el título no existe en las webs, devuelve una lista vacía.
 
 ## Instalación en Stremio
 
-1. Despliega el addon (ver abajo) y copia la URL del manifiesto:
-   `https://TU-SERVIDOR/manifest.json`
+1. Despliega el addon (ver abajo) y copia la URL del manifiesto.
+   El despliegue actual, comprobado el 2026-11-01, es:
+   `https://7e2a912be9c9-kdrama-hls.baby-beamup.club/manifest.json`
 2. En Stremio: **Addons → Pegar URL del addon** (icono de pegar arriba a la derecha).
 3. Abre una serie y elige un stream de **K-Drama HLS**.
 
@@ -364,6 +365,8 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
+| `PUBLIC_BASE_URL` | vacío | URL pública completa para la landing (`https://…`). Tiene prioridad sobre las cabeceras del proxy |
+| `BEAMUP_PUBLIC_SUFFIX` | `baby-beamup.club` | sufijo para reconstruir el dominio público cuando BeamUp solo entrega el nombre interno en `x-forwarded-host` |
 | `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm` |
 | `ADDON_EXPERIMENTAL` | `0` | `1` enciende las fuentes marcadas `experimental` (hoy ninguna: `an-yt` ya entra por defecto) |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
@@ -429,6 +432,25 @@ beamup               # despliega; imprime la URL pública
 - Actualizar: `beamup deploy` (o `git push beamup HEAD:master --force`).
 - Logs: `beamup logs` · Variables: `beamup secrets VERIFY_HLS 0` · Borrar: `beamup delete`.
 - Manifiesto para Stremio: `https://<id>-kdrama-hls.baby-beamup.club/manifest.json`.
+
+**Enlaces de la landing:** BeamUp pone en `x-forwarded-host` el nombre interno
+del contenedor (`<hash>-<proyecto>`), así que antes la página generaba un
+`stremio://<hash>-<proyecto>/manifest.json` que no resuelve. `server.js` ahora
+prefiere un host público, reconstruye el sufijo de BeamUp y permite fijar la URL
+con `PUBLIC_BASE_URL`. La corrección entra en producción al desplegar (push a
+`main` → workflow de BeamUp).
+
+**Comprobar el despliegue en vivo:**
+
+```bash
+cd stremio-kdramahls
+npm run check:live                         # usa la URL pública por defecto
+BEAMUP_URL=https://otro-servidor npm run check:live
+```
+
+El script valida `/manifest.json`, `/health`, el enlace de instalación de la
+landing y que `/stream/movie/tt6751668.json` y
+`/stream/series/tt13433812:1:3.json` devuelvan streams HLS.
 
 **Cómo está preparado:** la raíz del repo lleva un `package.json` + `Procfile`
 mínimos que instalan (`heroku-postbuild`) y arrancan el addon de

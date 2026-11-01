@@ -1,0 +1,78 @@
+# StreamFlex Web V2
+
+Interfaz web (`streamflex_v2.html`) + addon de Stremio de solo streams
+(`stremio-kdramahls/`). La web lee su catálogo de Supabase **y consulta el addon
+en vivo en BeamUp** para ofrecer enlaces reproducibles; el addon también sirve a
+Stremio directamente.
+
+## Selección y reproducción de videos
+
+Antes, al abrir una ficha solo aparecía **Reproducir** si el registro del
+catálogo tenía exactamente una columna `url`, y las series exigían un esquema
+fijo (`seasons.show_id` → `episodes.season_id` → `episodes.url`). Si los enlaces
+estaban en otra columna/tabla, o el tipo venía como `película` / `serie`, la
+ficha se quedaba sin ninguna opción para elegir y reproducir videos.
+
+Ahora, al abrir cualquier título se muestra siempre un panel **Videos
+disponibles** con un botón por cada enlace (nombre del servidor/calidad, etiqueta
+HLS, dominio). En series hay selector de temporadas y, al pulsar un episodio, se
+despliegan sus enlaces. Si no hay enlaces, se explica el motivo y se puede pegar
+un `.m3u8`/`.mp4` manualmente.
+
+### De dónde se leen los enlaces
+
+Los enlaces se buscan en dos sitios, y **todos** aparecen juntos en el selector:
+
+- Columnas del registro: `url`, `video_url`, `stream_url`, `m3u8`, `url_hd`,
+  `link`, `file`… (cualquier columna cuyo nombre sugiera un enlace).
+- Arrays u objetos, también como texto JSON: `sources`, `links`, `videos`,
+  `streams`, `temporadas`, `episodes`… con `name`/`server`/`quality` como etiqueta.
+- Tablas relacionadas descubiertas automáticamente vía OpenAPI de PostgREST:
+  `videos`, `video_sources`, `streams`, `sources`, `links`, `enlaces`, etc.,
+  unidas por `content_id`, `show_id`, `episode_id`, `serie_id`…
+- Temporadas/episodios con claves alternativas (`serie_id`, `temporada_id`,
+  `season_number`, `episode_number`) o agrupados por número de temporada.
+
+- **Addon BeamUp en vivo:** `https://7e2a912be9c9-kdrama-hls.baby-beamup.club`.
+  Para películas se pide `/stream/movie/<tt…>.json`; para series,
+  `/stream/series/<tt…>:<T>:<E>.json` por cada episodio. Si el catálogo no trae
+  `imdb_id`, se resuelve el título/año con Cinemeta (igual que Stremio). Los
+  streams llegan **después** de pintar los enlaces locales, con una línea de
+  estado, porque la búsqueda en las webs puede tardar hasta ~40 s.
+
+Si no aparece nada, casi siempre es porque **no hay enlaces en la base**, porque
+las políticas **RLS** no permiten leerlos, o porque el título no tiene un ID de
+IMDb resoluble. El aviso del panel incluye el diagnóstico cuando Supabase
+devuelve un error de permisos.
+
+> Los streams del addon llevan `proxyHeaders` (`Referer`/`Origin`) y, en algunos
+> servidores, van atados a la IP de BeamUp. En un navegador no se pueden enviar
+> esas cabeceras: algunos enlaces reproducirán y otros no. Por eso se listan
+> **todos** para probar alternativas y se conserva el campo de enlace manual.
+
+Configuración del addon en la web:
+
+| Parámetro | Efecto |
+|---|---|
+| (por defecto) | usa el BeamUp público indicado arriba |
+| `?addon=https://otro-servidor` | cambia la URL y la guarda en `localStorage` |
+| `?addon=off` | desactiva la consulta al addon (solo Supabase) |
+
+### Reproductor
+
+- `hls.js` se usa solo si está disponible; si el CDN falla, se intenta HLS nativo
+  o enlace directo, y se muestra un aviso en vez de fallar en silencio.
+- Errores de red/media de HLS y del elemento `<video>` se notifican con un toast
+  para que el usuario pruebe otro enlace de la lista.
+
+### Probar sin base de datos
+
+Añade `?demo=1` a la URL (por ejemplo `/streamflex_v2.html?demo=1`) para cargar
+un catálogo de ejemplo con películas con varios enlaces, una serie con dos
+temporadas y un título sin enlaces. No se hacen llamadas a Supabase ni a
+Cinemeta en ese modo; los streams de BeamUp se simulan para mostrar la interfaz.
+Usa `?demo=1&addon=off` para ver solo los enlaces locales.
+
+> Si el problema es que **Stremio** no lista streams, revisa
+> `stremio-kdramahls/README.md` (manifiesto viejo en caché, `/debug/<imdb_id>`
+> y `/health`).
