@@ -9,21 +9,27 @@ permissions:
   contents: write
 
 jobs:
-  deploy-diag:
+  probe:
     if: contains(github.event.head_commit.message, '[probe]') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 70
     env:
       BEAMUP_HOST: ${{ secrets.BEAMUP_HOST }}
       USERNAME_GITHUB: ${{ secrets.USERNAME_GITHUB }}
       PROJECT_NAME: ${{ secrets.PROJECT_NAME }}
     steps:
-      - name: Comprobar qué hay desplegado
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar
+        run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
+      - name: Despliegue actual
         run: |
           set -uo pipefail
-          mkdir -p out
+          mkdir -p .probe
           {
-            echo "BEAMUP_HOST=${BEAMUP_HOST:-<vacío>}"
-            echo "PROJECT_NAME=${PROJECT_NAME:-<vacío>}"
+            echo "fecha: $(date -u +%FT%TZ)"
             if [ -z "${USERNAME_GITHUB:-}" ] || [ -z "${PROJECT_NAME:-}" ]; then
               echo "faltan secrets USERNAME_GITHUB/PROJECT_NAME"
             else
@@ -36,43 +42,20 @@ jobs:
               echo "--- /manifest.json"
               curl -sS -m 40 "$url/manifest.json?x=$RANDOM" | head -c 3000 || echo "manifest: fallo"
               echo
-              echo "--- /configure"
-              curl -sS -m 40 -o /dev/null -w "configure %{http_code}\n" "$url/configure" || true
             fi
-          } | tee out/deploy.txt
-      - name: Publicar resultado
+          } > .probe/deploy.txt 2>&1
+          cat .probe/deploy.txt
+      - name: Matriz por fuente
+        run: node .probe/matrix2.js 2>&1 | tee .probe/matrix2.txt
+      - name: Publicar resultados
         if: always()
         run: |
           git config user.name probe-bot
           git config user.email probe@example.invalid
-          mkdir -p .probe
-          cp -f out/deploy.txt .probe/deploy.txt 2>/dev/null || echo "sin datos" > .probe/deploy.txt
-          git add .probe/deploy.txt
-          git commit -m "chore(probe): deploy diag [skip ci]" || true
-          git pull --rebase origin arena/3a4f0c3c-streamflix-web-v2 || true
-          git push || true
-
-  matrix:
-    if: contains(github.event.head_commit.message, '[probe]') || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Instalar
-        run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
-      - name: Matriz de fuentes
-        run: node .probe/matrix.js 2>&1 | tee matrix.txt
-      - name: Publicar resultado
-        if: always()
-        run: |
-          git config user.name probe-bot
-          git config user.email probe@example.invalid
-          mkdir -p .probe
-          cp -f matrix.txt .probe/matrix.txt || echo "sin datos" > .probe/matrix.txt
-          git add .probe/matrix.txt
-          git commit -m "chore(probe): matriz [skip ci]" || true
-          git pull --rebase origin arena/3a4f0c3c-streamflix-web-v2 || true
-          git push || true
+          for i in 1 2 3 4 5; do
+            git add .probe/deploy.txt .probe/matrix2.txt 2>/dev/null || true
+            git commit -m "chore(probe): matriz individual [skip ci]" || true
+            git pull --rebase --autostash origin arena/3a4f0c3c-streamflix-web-v2 >/dev/null 2>&1 || true
+            if git push origin HEAD:arena/3a4f0c3c-streamflix-web-v2; then break; fi
+            sleep 5
+          done
