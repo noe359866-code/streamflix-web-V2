@@ -463,6 +463,8 @@ const LULU_HOSTS = /(lulu| lulustream|luluvdo)/i;
 const VOE_HOSTS = /voe/i;
 const OKRU_HOSTS = /(^|\.)ok\.ru$/i;
 const BYSE_HOSTS = /(^|\.)byse|myvidplay/i;
+// Vidara: entrega el HLS por POST /api/stream.
+const VIDARA_HOSTS = /(^|\.)vidara\.(?:so|to|com|net)$/i;
 
 function headersFor(embedUrl, referer) {
   const origin = originOf(embedUrl);
@@ -852,6 +854,7 @@ function classify(host) {
   if (!h) return 'generic';
   if (SKIP_MP4_HOSTS.test(h)) return 'skip';
   if (FILEMOON_HOSTS.test(h)) return 'filemoon';
+  if (VIDARA_HOSTS.test(h)) return 'vidara';
   if (VIDHIDE_HOSTS.test(h)) return 'vidhide';
   if (STREAMWISH_HOSTS.test(h)) return 'streamwish';
   if (PACKED_HOSTS.test(h)) return 'packed';
@@ -862,7 +865,7 @@ function classify(host) {
   return 'generic';
 }
 
-const SERVER_RANK = { filemoon: 0, vidhide: 1, streamwish: 2, packed: 3, lulu: 4, byse: 5, voe: 6, okru: 7, generic: 8 };
+const SERVER_RANK = { filemoon: 0, vidhide: 1, streamwish: 2, packed: 3, vidara: 4, lulu: 5, byse: 6, voe: 7, okru: 8, generic: 9 };
 
 /**
  * Resuelve UN embed a HLS. Devuelve { url, quality, headers, subtitles, server }
@@ -904,6 +907,7 @@ async function resolveEmbed(embedUrl, opts = {}) {
     else if (kind === 'lulu') r = await resolveLulu(url, referer);
     else if (kind === 'voe') r = await resolveVoeScan(url, referer);
     else if (kind === 'okru') r = await resolveOkruScan(url, referer);
+    else if (kind === 'vidara') r = await resolveVidara(url, referer);
     else if (kind === 'byse') r = await resolveByse(url, referer);
     else r = await resolveGeneric(url, referer, depth);
 
@@ -917,6 +921,74 @@ async function resolveEmbed(embedUrl, opts = {}) {
     if (trace) trace.error = e.message;
     return null;
   }
+}
+
+/**
+ * Vidara (`vidara.so/e/<code>`). El reproductor pide el vídeo con
+ * `POST /api/stream {filecode, device, codecs}` y responde
+ * `{ streaming_url: ".../master.m3u8?token=…", subtitles }`.
+ * La página deja además un espejo en `var MIRROR = "https://…"`.
+ */
+function vidaraCode(embedUrl) {
+  const u = String(embedUrl || '');
+  const m = /\/e\/([A-Za-z0-9_-]{4,64})(?:[/?#]|$)/.exec(u) || /[?&]filecode=([A-Za-z0-9_-]{4,64})/.exec(u);
+  return m ? m[1] : null;
+}
+
+async function resolveVidara(embedUrl, referer) {
+  const code = vidaraCode(embedUrl);
+  const origin = originOf(embedUrl);
+  if (!code || !origin) return null;
+
+  let mirror = '';
+  try {
+    const page = await getPage(embedUrl, { referer, timeoutMs: 12000 });
+    const m = /MIRROR\s*=\s*['"](https?:\/\/[^'"]+)['"]/i.exec(page.body || '');
+    if (m) mirror = String(m[1]).replace(/\/+$/, '');
+  } catch (_) {}
+
+  for (const base of [...new Set([origin, mirror].filter(Boolean))]) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 12000);
+    try {
+      const res = await fetch(`${base}/api/stream`, {
+        method: 'POST',
+        headers: {
+          'User-Agent': DESKTOP_UA,
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Origin: base,
+          Referer: embedUrl,
+        },
+        body: JSON.stringify({ filecode: code, device: 'desktop', codecs: {} }),
+        signal: ctrl.signal,
+      });
+      const text = await res.text();
+      let json = null;
+      try { json = JSON.parse(text); } catch (_) {}
+      if (!json) continue;
+      const raw = json.streaming_url || json.streamingUrl || json.url || json.src || '';
+      const url = absoluteUrl(raw, `${base}/`);
+      if (!url || !isHlsUrl(url)) continue;
+      const subs = (Array.isArray(json.subtitles) ? json.subtitles : [])
+        .map((t) => ({
+          lang: String((t && (t.lang || t.language || t.label)) || 'spa').slice(0, 8),
+          url: absoluteUrl(t && (t.url || t.file), `${base}/`),
+        }))
+        .filter((t) => t.url);
+      return {
+        url,
+        quality: qualityFromUrl(url),
+        headers: headersFor(embedUrl, `${base}/`),
+        subtitles: toStremioSubs(subs, 'Vidara'),
+      };
+    } catch (_) {
+      // prueba el siguiente origen
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
 }
 
 const VERIFY_DEFAULT = process.env.VERIFY_HLS !== '0';
@@ -1074,5 +1146,7 @@ module.exports = {
   resolveOkruScan,
   resolveGeneric,
   resolveByse,
+  resolveVidara,
+  vidaraCode,
   SKIP_MP4_HOSTS,
 };

@@ -10,6 +10,13 @@
  *   dyt              DoramasYT
  *   dfx-dfx/dfi/dsa  DoramasFlix (.co), DoramasFlix.in, Doramasia
  *   wp-tdr/wp-dex/wp-dfb  TuDorama, DoramaExpress, DoramasFlix.beer
+ *   dtp              DeTodoPelículas (Dooplay: series Y películas)
+ *   an-lat/an-aj/an-ia  Anime: Latanime, AnimeJara (series y películas), InfinityAnime
+ *   ct-lc/ct-dm      Animación clásica: LACartoons y Danimados
+ *   pv-vpu/pv-cv3/pv-pj/pv-lm  Películas y series en español:
+ *                    VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie
+ *   an-yt            AnimeYT (API propia + Mytsumi; pasa por lector público)
+ *   dr-prs/dr-lat    DoramasPrincess y DoramasLat
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -17,6 +24,13 @@
 const dyt = require('./doramasyt');
 const dfx = require('./doramasflix');
 const wp = require('./wordpress');
+const dtp = require('./detodopeliculas');
+const anime = require('./anime');
+const cartoons = require('./cartoons');
+const pelis = require('./pelis');
+const animeyt = require('./animeyt');
+const princess = require('./princess');
+const doramaslat = require('./doramaslat');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
@@ -150,17 +164,406 @@ function makeSeriesAdapter(def) {
   };
 }
 
+/**
+ * DeTodoPelículas (WordPress + Dooplay).
+ *
+ * Es la única fuente que sirve también películas, así que su adaptador no usa
+ * makeSeriesAdapter: elige entre ficha de película y ficha de serie según el
+ * `kind` que devolvió el buscador.
+ */
+const DTP = {
+  key: 'dtp',
+  label: dtp.SOURCE,
+  supportsMovies: true,
+  async search(query) {
+    const hits = await dtp.searchShows(query);
+    return (hits || []).map((h) => ({
+      title: h.title,
+      year: h.year,
+      ref: h.ref || dtp.makeRef(h.kind, h.slug),
+      poster: h.poster,
+      kind: h.kind,
+    }));
+  },
+  async resolve(candidates, want, ctx = {}) {
+    const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+    for (const cand of candidates) {
+      const kind = cand.kind === 'movie' ? 'movie' : (cand.kind === 'series' ? 'series' : null);
+      const ref = cand.ref || (kind ? dtp.makeRef(kind, cand.title) : '');
+      const step = { ref, title: cand.title, kind: kind || '?' };
+      if (!ref) {
+        step.error = 'sin slug';
+        diag.push(step);
+        continue;
+      }
+      if (want.movie && kind === 'series') {
+        step.skipped = 'la ficha es una serie, no una película';
+        diag.push(step);
+        continue;
+      }
+      if (!want.movie && kind === 'movie') {
+        step.skipped = 'la ficha es una película, no una serie';
+        diag.push(step);
+        continue;
+      }
+      try {
+        let ep;
+        if (want.movie) {
+          // episode: null para que Stremio no etiquete "E0" en una película.
+          ep = { season: 1, episode: null, exact: true };
+        } else {
+          // eslint-disable-next-line no-await-in-loop
+          const meta = await dtp.getMeta(ref);
+          step.meta = { ok: true, episodes: (meta.videos || []).length };
+          ep = mapEpisode(meta, want, ctx);
+          if (!ep) {
+            step.episode = { found: false, want: `T${want.season}E${want.episode}` };
+            diag.push(step);
+            continue;
+          }
+          step.episode = { season: ep.season, episode: ep.episode, exact: ep.exact !== false };
+        }
+        // eslint-disable-next-line no-await-in-loop
+        const list = await dtp.getStreams(ref, {
+          movie: !!want.movie,
+          season: ep.season,
+          episode: want.movie ? 0 : ep.episode,
+        }, { probe: !!ctx.deepDiag });
+        step.detail = list && list.diag ? list.diag : null;
+        const out = decorate(list, cand, ep, DTP.label);
+        step.hls = out.length;
+        diag.push(step);
+        if (out.length) return out;
+      } catch (e) {
+        step.error = e.message;
+        if (e.challenge) step.challenge = true;
+        diag.push(step);
+        log('pipeline', `dtp ${ref}:`, e.message);
+      }
+    }
+    return [];
+  },
+};
+
+/**
+ * Anime (Latanime, AnimeJara, InfinityAnime).
+ *
+ * Cada ficha del sitio es una temporada; el mapeo de episodio lo hace
+ * `match.mapEpisode`. AnimeJara además tiene películas en `/movie/<slug>`,
+ * así que su adaptador acepta el tipo `movie`.
+ */
+function makeAnimeAdapter(site) {
+  const def = anime.createSource(site);
+  const supportsMovies = !!site.movies;
+  return {
+    key: def.key,
+    label: def.label,
+    supportsMovies,
+    async search(query) {
+      const hits = await def.searchShows(query);
+      return (hits || []).map((h) => ({
+        title: h.title || h.name,
+        year: h.year,
+        ref: h.slug,
+        poster: h.poster,
+        kind: h.kind === 'movie' ? 'movie' : 'series',
+      }));
+    },
+    async resolve(candidates, want, ctx = {}) {
+      const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+      for (const cand of candidates) {
+        const kind = cand.kind === 'movie' ? 'movie' : 'series';
+        const step = { ref: cand.ref, title: cand.title, kind };
+        if (want.movie && !supportsMovies) {
+          step.skipped = 'la fuente solo tiene series';
+          diag.push(step);
+          continue;
+        }
+        if (want.movie && kind === 'series') {
+          step.skipped = 'la ficha es una serie, no una película';
+          diag.push(step);
+          continue;
+        }
+        if (!want.movie && kind === 'movie') {
+          step.skipped = 'la ficha es una película, no una serie';
+          diag.push(step);
+          continue;
+        }
+        try {
+          if (want.movie) {
+            // eslint-disable-next-line no-await-in-loop
+            const list = await def.getMovieStreams(cand.ref, { probe: !!ctx.deepDiag });
+            step.detail = list && list.diag ? list.diag : null;
+            const out = decorate(list, cand, { season: 1, episode: null, exact: true }, def.label);
+            step.hls = out.length;
+            diag.push(step);
+            if (out.length) return out;
+            continue;
+          }
+          // eslint-disable-next-line no-await-in-loop
+          const meta = await def.getMeta(cand.ref, kind);
+          step.meta = { ok: true, episodes: (meta.videos || []).length };
+          const ep = mapEpisode(meta, want, ctx);
+          if (!ep) {
+            step.episode = { found: false, want: `T${want.season}E${want.episode}` };
+            diag.push(step);
+            continue;
+          }
+          step.episode = { season: ep.season, episode: ep.episode, exact: ep.exact !== false };
+          // eslint-disable-next-line no-await-in-loop
+          const list = await def.getStreams(cand.ref, ep.season, ep.episode, { probe: !!ctx.deepDiag });
+          step.detail = list && list.diag ? list.diag : null;
+          const out = decorate(list, cand, ep, def.label);
+          step.hls = out.length;
+          diag.push(step);
+          if (out.length) return out;
+        } catch (e) {
+          step.error = e.message;
+          if (e.challenge) step.challenge = true;
+          diag.push(step);
+          log('pipeline', `${def.key} ${cand.ref}:`, e.message);
+        }
+      }
+      return [];
+    },
+  };
+}
+
+/**
+ * Películas y series en español (VerPelículasUltra, Cuevana 3, PelisJuanita
+ * y LaMovie).
+ *
+ * Sirven películas y series, así que el adaptador filtra por `kind` (como
+ * DeTodoPelículas). Cuevana 3, PelisJuanita y LaMovie publican la lista de
+ * episodios (el episodio forma parte de la URL en Cuevana 3 y de la API en
+ * las otras dos); VerPelículasUltra es solo de películas.
+ */
+function makePelisAdapter(site) {
+  const def = pelis.createSource(site);
+  return {
+    key: def.key,
+    label: def.label,
+    supportsMovies: true,
+    async search(query) {
+      const hits = await pelis.searchShows(site, query);
+      return (hits || []).map((h) => ({
+        title: h.title,
+        year: h.year,
+        ref: h.ref || h.slug,
+        poster: h.poster,
+        kind: h.kind === 'movie' ? 'movie' : 'series',
+      }));
+    },
+    async resolve(candidates, want, ctx = {}) {
+      const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+      for (const cand of candidates) {
+        const kind = cand.kind === 'movie' ? 'movie' : (cand.kind === 'series' ? 'series' : null);
+        const step = { ref: cand.ref, title: cand.title, kind: kind || '?' };
+        if (!cand.ref) {
+          step.error = 'sin referencia';
+          diag.push(step);
+          continue;
+        }
+        if (want.movie && kind === 'series') {
+          step.skipped = 'la ficha es una serie, no una película';
+          diag.push(step);
+          continue;
+        }
+        if (!want.movie && kind === 'movie') {
+          step.skipped = 'la ficha es una película, no una serie';
+          diag.push(step);
+          continue;
+        }
+        try {
+          let ep;
+          if (want.movie) {
+            // episode: null para que Stremio no etiquete "E0" en una película.
+            ep = { season: 1, episode: null, exact: true };
+          } else if (site.episodes) {
+            // eslint-disable-next-line no-await-in-loop
+            const eps = await pelis.getEpisodes(site, cand.ref, want.season);
+            step.meta = { ok: true, episodes: eps.length };
+            const hit = eps.find((e) => Number(e.season) === Number(want.season)
+              && Number(e.episode) === Number(want.episode))
+              || eps.find((e) => Number(e.episode) === Number(want.episode));
+            if (eps.length && !hit) {
+              step.episode = { found: false, want: `T${want.season}E${want.episode}` };
+              diag.push(step);
+              continue;
+            }
+            ep = { season: want.season, episode: want.episode, exact: !!hit };
+          } else {
+            ep = { season: want.season, episode: want.episode, exact: true };
+          }
+          // eslint-disable-next-line no-await-in-loop
+          const list = await pelis.getStreams(site, cand.ref, {
+            movie: !!want.movie,
+            season: ep.season,
+            episode: want.movie ? 0 : ep.episode,
+          }, { probe: !!ctx.deepDiag });
+          step.detail = list && list.diag ? list.diag : null;
+          const out = decorate(list, cand, ep, def.label);
+          step.hls = out.length;
+          diag.push(step);
+          if (out.length) return out;
+        } catch (e) {
+          step.error = e.message;
+          if (e.challenge) step.challenge = true;
+          diag.push(step);
+          log('pipeline', `${def.key} ${cand.ref}:`, e.message);
+        }
+      }
+      return [];
+    },
+  };
+}
+
+/** Adaptador común para fuentes con buscador propio que sirven series y/o películas. */
+function makeLibraryAdapter(def) {
+  return {
+    key: def.key,
+    label: def.label,
+    supportsMovies: !!def.supportsMovies,
+    experimental: !!def.experimental,
+    async search(query) {
+      const hits = await def.searchShows(query);
+      return (hits || []).map((h) => ({
+        title: h.title,
+        ref: h.ref,
+        poster: h.poster,
+        kind: h.kind === 'movie' ? 'movie' : 'series',
+        year: h.year,
+      }));
+    },
+    async resolve(candidates, want, ctx = {}) {
+      const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+      for (const cand of candidates) {
+        const kind = cand.kind === 'movie' ? 'movie' : 'series';
+        const step = { ref: cand.ref, title: cand.title, kind };
+        if (!cand.ref) {
+          step.error = 'sin referencia';
+          diag.push(step);
+          continue;
+        }
+        if (want.movie && !def.supportsMovies) {
+          step.skipped = 'la fuente solo sirve series';
+          diag.push(step);
+          continue;
+        }
+        if (want.movie && kind !== 'movie') {
+          step.skipped = 'la ficha es una serie';
+          diag.push(step);
+          continue;
+        }
+        if (!want.movie && kind !== 'series') {
+          step.skipped = 'la ficha es una película';
+          diag.push(step);
+          continue;
+        }
+        try {
+          let ep;
+          if (want.movie) {
+            ep = { season: 1, episode: null, exact: true };
+          } else {
+            let meta = null;
+            try {
+              // eslint-disable-next-line no-await-in-loop
+              meta = await def.getMeta(cand.ref);
+            } catch (e) {
+              step.meta = { ok: false, error: e.message };
+            }
+            const eps = (meta && meta.episodes) || [];
+            if (eps.length) {
+              const hit = eps.find((e) => Number(e.season) === Number(want.season)
+                && Number(e.episode) === Number(want.episode))
+                || eps.find((e) => Number(e.episode) === Number(want.episode));
+              step.meta = { ok: true, episodes: eps.length };
+              if (!hit && !def.tryMissingEpisode) {
+                step.episode = { found: false, want: `T${want.season}E${want.episode}` };
+                diag.push(step);
+                continue;
+              }
+              // Algunas webs listan solo parte de los episodios pero su URL es
+              // determinista: en ese caso se intenta igualmente.
+              ep = { season: want.season, episode: want.episode, exact: !!hit };
+            } else {
+              ep = { season: want.season, episode: want.episode, exact: false };
+            }
+          }
+          // eslint-disable-next-line no-await-in-loop
+          const list = await def.getStreams(cand.ref, {
+            movie: !!want.movie,
+            season: ep.season,
+            episode: want.movie ? 0 : ep.episode,
+          }, { probe: !!ctx.deepDiag });
+          step.detail = list && list.diag ? list.diag : null;
+          const out = decorate(list, cand, ep, def.label);
+          step.hls = out.length;
+          diag.push(step);
+          if (out.length) return out;
+        } catch (e) {
+          step.error = e.message;
+          if (e.challenge) step.challenge = true;
+          diag.push(step);
+          log('pipeline', `${def.key} ${cand.ref}:`, e.message);
+        }
+      }
+      return [];
+    },
+  };
+}
+
+const ANIMEYT = makeLibraryAdapter({
+  key: 'an-yt',
+  label: animeyt.SOURCE,
+  supportsMovies: true,
+  // Cloudflare solo deja pasar el catálogo a ratos (y siempre por lector
+  // público). Funciona —HLS verificado— pero cuando el reto gana falla rápido;
+  // se puede apagar con ADDON_SOURCES si molesta.
+  experimental: false,
+  searchShows: animeyt.searchShows,
+  getMeta: animeyt.getMeta,
+  getStreams: animeyt.getStreams,
+});
+const PRINCESS = makeLibraryAdapter({
+  key: 'dr-prs',
+  label: princess.SOURCE,
+  supportsMovies: false,
+  tryMissingEpisode: true,
+  searchShows: princess.searchShows,
+  getMeta: princess.getMeta,
+  getStreams: princess.getStreams,
+});
+const DORAMASLAT = makeLibraryAdapter({
+  key: 'dr-lat',
+  label: doramaslat.SOURCE,
+  supportsMovies: true,
+  searchShows: doramaslat.searchShows,
+  getMeta: doramaslat.getMeta,
+  getStreams: doramaslat.getStreams,
+});
+
 const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
 const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
+const ANIME_SOURCES = anime.ACTIVE_SITES.map(makeAnimeAdapter);
+// Caricaturas: series con temporadas, el mismo adaptador genérico sirve.
+const CARTOON_SOURCES = cartoons.ACTIVE_SITES.map((s) => makeSeriesAdapter(cartoons.createSource(s)));
+const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
 
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
-const ALL_SOURCES = [DYT, ...DFX_SOURCES, ...WP_SOURCES];
+const ALL_SOURCES = [
+  DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
+  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES,
+];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
+const WITH_EXPERIMENTAL = /^(1|true|si|sí)$/i.test(String(process.env.ADDON_EXPERIMENTAL || ''));
+// Las fuentes marcadas `experimental` (hoy solo animeyt) no entran por defecto:
+// dependen de un lector público para saltar Cloudflare y fallan a menudo.
 const DEFAULT_SOURCES = ONLY
   ? ALL_SOURCES.filter((s) => ONLY.includes(s.key) || ONLY.includes(s.label))
-  : ALL_SOURCES;
+  : ALL_SOURCES.filter((s) => !s.experimental || WITH_EXPERIMENTAL);
 
 
 
@@ -372,11 +775,20 @@ async function resolveStreams({
   }
 
   if (!settled.length) {
+    // Si NINGUNA fuente llegó a responder (403 de Cloudflare, DNS, timeouts…),
+    // decir "sin coincidencias" sería engañoso: se muestra el primer error.
+    const failed = searchLog.filter((x) => x.error);
+    const allFailed = searchLog.length > 0 && failed.length === searchLog.length;
+    const reason = anyPick
+      ? 'las webs no devolvieron HLS'
+      : (allFailed
+        ? `no se pudo consultar ninguna web (${failed[0].source}: ${failed[0].error})`
+        : 'sin coincidencias en las webs');
     const out = {
       ok: false,
       id,
       want,
-      reason: anyPick ? 'las webs no devolvieron HLS' : 'sin coincidencias en las webs',
+      reason,
       info: infoOut,
       queries,
       search: searchLog,
@@ -424,7 +836,11 @@ module.exports = {
   DEFAULT_SOURCES,
   ALL_SOURCES,
   makeSeriesAdapter,
+  makeAnimeAdapter,
   DYT,
+  DTP,
+  ANIME_SOURCES,
+  CARTOON_SOURCES,
   decorate,
   resultCache,
   SEARCH_TIMEOUT,

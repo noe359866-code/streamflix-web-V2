@@ -131,11 +131,125 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `wp-tdr` | TuDorama | `/?s=` | `/serie/<slug>/` | `/ver/<slug>-s<S>x<E>/` |
 | `wp-dex` | DoramaExpress | `/?s=` | `/serie/<slug>/` | `/episodio/<slug>-<S>x<E>/` |
 | `wp-dfb` | DoramasFlix.beer | `/?s=` | `/series/<slug>/` | `/episodios/<slug>-<S>x<EE>/` |
+| `dtp` | DeTodoPelículas | `/?s=` | `/pelicula/<slug>/` · `/serie/<slug>/` | `/episodio/<slug>/` (SxE en la ficha) |
+| `an-lat` | Latanime | `/buscar?q=` (plan B: `/animes?letra=X`) | `/anime/<slug>` | `/ver/<slug>-episodio-<n>` (`data-player` Base64) |
+| `an-aj` | AnimeJara | `/catalogo/?q=` | `/anime/<slug>/` · `/movie/<slug>/` | `/episode/<slug>-<S>x<E>` (`const enlaces`) |
+| `an-ia` | InfinityAnime | `/directorio/?s_keyword=` | `/<slug>/` | `/<slug>/episodio-<n>/` (`data-embed`) |
+| `ct-lc` | LACartoons | `/?Titulo=` | `/serie/<id>` | `/serie/capitulo/<n>?t=<temporada>` (iframe ok.ru) |
+| `ct-dm` | Danimados | `/?s=` | `/series/<slug>/` | `/episodios/<slug>-<S>x<E>/` (Dooplay `doo_player_ajax`) |
+| `dr-prs` | DoramasPrincess | `/search/<texto>` | `/serie/<slug>-<id>` | `/serie/<slug>-<id>-<E>-season-<S>-episode` → `POST /ajax/embed` |
+| `dr-lat` | DoramasLat | `/?s=` | `/tvshows/<slug>/` · `/movies/<slug>/` | `/episodes/<slug>-<S>x<E>/` (Dooplay `doo_player_ajax`) |
+| `an-yt` | AnimeYT | `/wp-json/aniyt/v1/catalog/search?q=` | `/tv/<slug>/` · `/pelicula/<slug>/` | `/<post-id>/anime/<slug>-capitulo-<n>/` → Mytsumi → `videoTabs` |
+| `pv-vpu` | VerPelículasUltra | `/index.php?do=search&subaction=search&story=` | `/<categoria>/<id>-<slug>.html` | `data-src` / `data-u` (base64) → iplayerhls, waaw1, vpge, streamwish |
+| `pv-cv3` | Cuevana 3 | `/explorar?s=` | `/pelicula/<slug>` · `/serie/<slug>` | `li[data-server]` → `/?token=` → XOR(atob) → filemoon/dood/player propio |
+| `pv-pj` | PelisJuanita | `/api/rest/v1/search?q=` | `/api/rest/v1/content/<kind>/<slug>` | `/api/rest/v1/episodes?item_id=` → `videoapp.mov` → Vimeos |
+| `pv-lm` | LaMovie | `/wp-api/v1/search?q=` | `/peliculas/<slug>` · `/series/<slug>` | `/wp-api/v1/player?postId=` → Vimeos |
 
 Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
-API GraphQL); las tres últimas usan el adaptador WordPress genérico
-(`lib/wordpress.js`). El `label` que aparece en cada stream es el de la web de
-la que sale, así que en Stremio se distingue el origen.
+API GraphQL); las tres siguientes usan el adaptador WordPress genérico
+(`lib/wordpress.js`) y **DeTodoPelículas** tiene módulo propio
+(`lib/detodopeliculas.js`) porque es la única que sirve **películas además de
+series**. Las tres de **anime** comparten módulo (`lib/anime.js`): cada ficha de
+esos sitios es una temporada (“Black Clover 2nd Season” y “Black Clover Latino”
+son fichas distintas), y **AnimeJara** también tiene películas propias en
+`/movie/<slug>/`. Las dos de **animación clásica** también comparten módulo
+(`lib/cartoons.js`) y reutilizan el adaptador genérico porque solo tienen
+series. Las cuatro de **cine en español** comparten módulo (`lib/pelis.js`), con
+un adaptador propio en el pipeline porque sirven películas y series. El `label`
+que aparece en cada stream es el de la web de la que sale, así que en Stremio se
+distingue el origen.
+
+### Anime: Latanime, AnimeJara e InfinityAnime
+
+- **Latanime** ✅ buscador `/buscar?q=` (con reto de Cloudflare a IPs de
+  datacenter), ficha `/anime/<slug>` con todos los episodios
+  (`/ver/<slug>-episodio-N`) y reproductores en `data-player` (Base64:
+  filemoon, lulustream, ok.ru, doodstream, mp4upload, embedv). Los que devuelven
+  `.m3u8` pasan el resolvedor común. La búsqueda va por el listado alfabético
+  `/animes?letra=X` (responde sin reto, ~30 fichas por página, se filtra en
+  memoria); `/buscar?q=` funciona mejor pero un 403 suyo aparca el host entero
+  20 min y dejaría sin ficha ni episodios a un sitio que sí responde, así que
+  queda detrás de `LATANIME_BUSCAR=1`. El reproductor propio `/reproductor?url=`
+  es un plan B opcional (`LATANIME_PROXY=1`). Probado: ok.ru → `.m3u8` 720p/1080p.
+- **AnimeJara** ⚠️ WordPress con catálogo `/catalogo/?q=` (series **y**
+  películas), ficha `/anime/<slug>/` o `/movie/<slug>/` y episodios
+  `/episode/<slug>-<S>x<E>`. El HTML trae `const enlaces = [...]` con un
+  **player intermedio** (`multiplayer.streamhj.top/…`) que a su vez lista los
+  hosts reales con `playVideo("…")` (bysekoze, uqload, mega, ok.ru, streamtape…);
+  el addon abre ese intermedio y resuelve los hosts. Es el sitio más agresivo
+  con Cloudflare: sin IP residencial (o `ANIME_COOKIE` de un navegador ya
+  validado) la mayoría de peticiones vuelven 403 y `/debug` lo marca con
+  `challenge: true`.
+- **InfinityAnime** ✅ WordPress con el tema FlexStream: buscador
+  `/directorio/?s_keyword=`, ficha `/<slug>/` con un `fs-eprow` por episodio y
+  episodios `/<slug>/episodio-N/` con botones `data-embed` agrupados en
+  **Sub**/**Dub** (byseraguci —filemoon clonado—, abyss, vidara, mp4upload,
+  streamtape). El idioma del grupo viaja como `audio` del stream.
+
+### Animación clásica: LACartoons y Danimados
+
+- **LACartoons** ✅ Rails. Buscador `/?Titulo=<texto>` (y categorías
+  `/?Categoria_id=<n>`), ficha `/serie/<id>` con **varias temporadas**
+  (`Temporada 1…N`) y capítulos `/serie/capitulo/<n>?t=<temporada>`. Cada
+  capítulo monta su reproductor en un `<iframe>` (se descartan los de
+  publicidad). Los capítulos antiguos siguen en **ok.ru** y van por el
+  resolvedor común; los nuevos usan **CubeEmbed** (`cubeembed.rpmvid.com`),
+  cuyo reproductor pide `GET /api/v1/video?id=<código>` y responde
+  **hexadecimal cifrado con AES-128-CBC** (clave/IV fijos del player). El
+  addon lo descifra con `crypto` nativo, lee la ruta `hlsVideo*` y pide el
+  maestro para emitir una variante por calidad (1080p/720p/…) con sus
+  subtítulos. El listado es clásico (Nickelodeon, Cartoon Network, Fox Kids,
+  Hanna Barbera, Disney, Warner, Marvel…).
+- **Danimados** ✅ WordPress con el tema **Dooplay**. Buscador `/?s=`, ficha
+  `/series/<slug>/` (con `Temporada N` y enlaces
+  `/episodios/<slug>-<S>x<E>/`) y episodios con la lista de opciones
+  `li.dooplay_player_option` (`data-post` = id real del post, no el slug).
+  El embed se pide con `POST /wp-admin/admin-ajax.php action=doo_player_ajax`
+  (la ruta `dooplayer/v2` del tema responde vacía en este sitio) y devuelve
+  `{"embed_url": "https://ok.ru/videoembed/…"}`; se reutilizan
+  `parsePlayerOptions`/`embedFromJson` de `lib/detodopeliculas.js`.
+
+Las dos son **solo series** (`supportsMovies: false`); no se anuncian para
+películas de IMDb.
+
+### Series y películas: DoramasPrincess, DoramasLat y AnimeYT
+
+Tres módulos pequeños, uno por web, porque cada una resuelve el player a su
+manera.
+
+| Web | Cadena | Estado |
+|---|---|---|
+| **DoramasPrincess** (`dr-prs`) | `/search/<texto>` → ficha `/serie/<slug>-<id>` → episodios `/serie/<slug>-<id>-<E>-season-<S>-episode` → botones `data-embed` → `POST /ajax/embed id=<id>` → `<iframe src=…>` | ✅ series. *The Double* T1E1 → HLS 720p (vidhide). Solo series: el apartado de películas no tiene URLs estables verificadas |
+| **DoramasLat** (`dr-lat`) | `/?s=` → `/tvshows/<slug>/` · `/movies/<slug>/` → `/episodes/<slug>-<S>x<E>/` → `li.dooplay_player_option` → `POST /wp-admin/admin-ajax.php action=doo_player_ajax` → `embed_url` | ✅ películas y series. *Misión secreta* → HLS 1080p (OK.ru). La opción `streamaly` responde 500 y se descarta sola |
+| **AnimeYT** (`an-yt`) | API `/wp-json/aniyt/v1/catalog/search?q=` → ficha `/tv/<slug>/` → `/<post-id>/anime/<slug>-capitulo-<n>/` → iframe Mytsumi (`options.php`) → `azakuEncodedURL` (Base64) → `contenedor.php` → array `videoTabs` con OK.ru / Byse / rpmvid | ✅ anime. **HLS verificado** (*One Piece* T1E1 → 1080p en OK.ru) pasando por lector público. El sitio está detrás de un *managed challenge* de Cloudflare: cuando el reto gana, la fuente falla rápido y se queda sin resultados. Con `ADDON_SOURCES` se puede quitar |
+
+**uTelevision** (`utelevision.to`) se evaluó y **no se registró**. Su catálogo
+(más de 40 000 películas y 11 000 series en los sitemaps) responde bien y el
+reproductor se resuelve con `GET /gStream?id=<server>|movie|imdb:<tt>&movie=…`,
+pero devuelve siempre *wrappers* de terceros —`2embed.cc`, `smashystream.com`,
+`databasegdriveplayer.xyz`, `vidsrc.me`, `player.vidplus.to`— que montan el
+vídeo por JavaScript. Probados los cinco desde servidor: 404, página sin
+`.m3u8` o reto de Cloudflare. Sin HLS verificable no entra.
+
+### Películas y series en español: VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie
+
+Módulo propio (`lib/pelis.js`) porque estas webs no comparten motor con las
+anteriores. Sirven **películas y series** (`supportsMovies: true`), así que el
+adaptador del pipeline filtra por `kind` igual que DeTodoPelículas.
+
+| Web | Cadena | Estado |
+|---|---|---|
+| **VerPelículasUltra** | `index.php?do=search&subaction=search&story=` → ficha `/<categoria>/<id>-<slug>.html` → botones `data-src` (o `data-u` en Base64) que el JS del sitio convierte en `<iframe>` | ✅ películas. HLS verificado: *Venom: El Último Baile* → 4 streams 720p (iplayerhls) + CDN de waaw |
+| **Cuevana 3** | `/explorar?s=` → `/pelicula/<slug>` · `/serie/<slug>` → `/serie/<slug>/temporada-N` → `episodio-SxE` → `li[data-server="…/?token="]` | ✅ películas y series. El player va **cifrado**: la página del token trae `servers` y `key`; el embed es `servers[token[0]] + XOR(atob(token.slice(1)), key)`. Verificado: *Venom: El último baile* → 5 HLS 720p y *La casa del dragón* T3E1 → 4 HLS 720p |
+| **PelisJuanita** | `/api/rest/v1/search?q=` → `/content/<movie\|series>/<slug>` → `/episodes?item_id=` → `videoapp.mov/e/…` → iframe `vimeos.net` con el master en el HTML | ✅ película y serie (*WandaVision* T1E1 → Vimeos 720p) |
+| **LaMovie** | `/wp-api/v1/search?q=` → `/wp-api/v1/player?postId=<_id>` → embed Vimeos (el parámetro es **`postId`**, no `_id`) | ✅ película (*Animales*, 2026 → Vimeos 720p). Su buscador no devuelve series |
+
+**CompucaliTV** (`compucalitv.lol`) se evaluó y **no se registró**: es una web de
+**descargas**, no de streaming. Sus fichas solo tienen «Área de descargas»
+(enlaces `link.compucalitv.lol/u/…` que hoy acaban en una página intermedia
+vacía) y sus modales `ps_player` se rellenan por JavaScript sin ninguna URL de
+reproductor en el HTML. Sin player no hay `.m3u8` que emitir, y el addon no
+sirve MP4/MKV.
 
 ### Estado y notas
 
@@ -171,6 +285,27 @@ la que sale, así que en Stremio se distingue el origen.
   más centrado en estrenos 2026 (`tigers-sniff-the-rose-2026`); el slug del
   episodio no lleva el año. Búsqueda `/?s=` operativa, pero su índice no
   devuelve los títulos clásicos.
+- **DeTodoPelículas** ⚠️ WordPress + tema **Dooplay** con una app propia
+  (`wp-json/dtp/app/v1`, firmada con HMAC; el addon no la usa). Rutas:
+  búsqueda `/?s=`, ficha `/pelicula/<slug>/` o `/serie/<slug>/` (temporadas con
+  `?ep_season=N`) y episodios `/episodio/<slug>/`, **cuyo slug no lleva SxE**:
+  se saca del “numerando” (`1×3`) del listado de la ficha. Los reproductores
+  vienen del tema (`li.dooplay_player_option` con `data-post`/`data-nume`/
+  `data-type`) y el embed se pide a
+  `GET /wp-json/dooplayer/v2/<post>/<type>/<nume>` (con caída a
+  `POST /wp-admin/admin-ajax.php` + `doo_player_ajax`), así que **no hace falta
+  firma**. ⚠️ El sitio está detrás de **Cloudflare con *managed challenge***:
+  comprobado desde GitHub Actions, **todas** las rutas (incluido `/wp-json/`)
+  devuelven `403 Just a moment…` a IPs de datacenter. Desde IP residencial (o
+  con un reader/proxy que resuelva el reto) funciona; desde el hosting el
+  addon devuelve 0 streams y `/debug` lo explica (`challenge: true`) en vez de
+  decir “sin coincidencias”. Como los lectores públicos tampoco pasan el reto,
+  la fuente falla rápido (no insiste con `r.jina.ai`) y un cortacircuitos de
+  10 min (`DTP_BREAKER_MS`) evita repetir timeouts ya conocidos; con
+  `DTP_READERS=1` se fuerza el camino con lectores. Si `GET /pelicula/…` sí
+  responde pero el episodio acaba **redirigido a la ficha de la serie**, se
+  anota en `/debug` y, cuando la redirección cae en **otra temporada**, se
+  devuelve vacío a propósito para no entregar el episodio equivocado.
 - **DoramasYT**: ver abajo.
 - Los `.m3u8` de ok.ru llevan `srcIp=<ip del servidor>`: si la reproducción
   falla en tu red, es por eso (no es un fallo del addon).
@@ -215,8 +350,13 @@ La vía real es el proxy o self-hosting en una IP doméstica.
 que sí responden desde el hosting:
 
 ```bash
-ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb   # por defecto: todas
-ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb      # sin DoramasYT
+ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,ct-lc,ct-dm   # todas
+ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp      # sin DoramasYT
+ADDON_SOURCES=an-lat,an-aj,an-ia,an-yt                            # solo anime
+ADDON_SOURCES=dtp,pv-vpu,pv-cv3,pv-pj,pv-lm                         # solo cine en español
+PELIS_SITES=pv-vpu,pv-cv3,pv-pj,pv-lm                               # cine en español explícito
+ADDON_SOURCES=dyt,ct-lc,ct-dm                                      # solo caricaturas
+ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres fuentes
 ```
 
 ## Variables de entorno
@@ -224,9 +364,43 @@ ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb      # sin DoramasYT
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb` |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm` |
+| `ADDON_EXPERIMENTAL` | `0` | `1` enciende las fuentes marcadas `experimental` (hoy ninguna: `an-yt` ya entra por defecto) |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
+| `DTP_BASE` | `https://detodopeliculas.nu` | dominio de DeTodoPelículas (por si cambia) |
+| `DTP_COOKIE` | vacío | cookie `cf_clearance` (residencial) para pasar el reto de Cloudflare |
+| `DTP_UA` | vacío | User-Agent que acompaña a esa cookie (debe ser el mismo del navegador) |
+| `DTP_BREAKER_MS` | `600000` | cuánto se deja de intentar DeTodoPelículas tras un bloqueo |
+| `DTP_READERS` | `0` | `1` fuerza el camino con lectores públicos (solo sirve con uno que resuelva Cloudflare) |
+| `ANIME_SITES` | `lat,aj,ia` | webs de anime activas (Latanime, AnimeJara, InfinityAnime) |
+| `LATANIME_BASE` | `https://latanime.org` | dominio de Latanime (por si cambia) |
+| `ANIMEJARA_BASE` | `https://animejara.com` | dominio de AnimeJara |
+| `INFINITYANIME_BASE` | `https://infinityanime.net` | dominio de InfinityAnime |
+| `ANIME_UA` / `ANIME_COOKIE` | vacío | UA y cookie (`cf_clearance`) de un navegador ya validado en esos sitios |
+| `ANIME_READERS` | `0` | `1` fuerza el camino con lectores públicos (no pasan el reto de Cloudflare) |
+| `ANIME_BREAKER_MS` | `600000` | cuánto se deja en pausa un sitio de anime tras un 403 |
+| `CARTOONS_SITES` | `lc,dm` | webs de animación activas (LACartoons, Danimados) |
+| `LACARTOONS_BASE` | `https://www.lacartoons.com` | dominio de LACartoons (por si cambia) |
+| `DANIMADOS_BASE` | `https://danimados.cc` | dominio de Danimados |
+| `CARTOONS_UA` / `CARTOONS_COOKIE` | vacío | UA y cookie de un navegador ya validado en esos sitios |
+| `CARTOONS_READERS` | `0` | `1` fuerza el camino con lectores públicos |
+| `CARTOONS_BREAKER_MS` | `600000` | cuánto se deja en pausa un sitio tras un 403 |
+| `CUBEEMBED_BASE` | `https://cubeembed.rpmvid.com` | player de LACartoons (por si cambia de dominio) |
+| `CUBEEMBED_KEY` / `CUBEEMBED_IV` | clave/IV del player | solo hace falta si el sitio rota el cifrado |
+| `PRINCESS_BASE` | `https://www.doramasprincess.com` | dominio de DoramasPrincess |
+| `DORAMASLAT_BASE` | `https://doramaslat.com` | dominio de DoramasLat |
+| `ANIMEYT_BASE` | `https://animeyt.cc` | dominio de AnimeYT |
+| `PELIS_SITES` | `vpu,cv3,pj,lm` | webs en español activas (`vpu,cv3,pj,lm`, o `all`) |
+| `VPU_BASE` | `https://verpeliculasultra.com` | dominio de VerPelículasUltra |
+| `CUEVANA3_BASE` | `https://cuevana3c.pro` | dominio de Cuevana 3 |
+| `PELISJUANITA_BASE` | `https://pelisjuanita.org` | dominio de PelisJuanita |
+| `LAMOVIE_BASE` | `https://lamovie.org` | dominio de LaMovie |
+| `PELIS_UA` / `PELIS_COOKIE` | vacío | UA y cookie (`cf_clearance`) de un navegador ya validado en esos sitios |
+| `PELIS_READERS` | `0` | `1` fuerza el camino con lectores públicos en las cuatro webs |
+| `PELIS_BREAKER_MS` | `600000` | cuánto se deja en pausa una web tras un fallo |
+| `LATANIME_BUSCAR` | `0` | `1` usa `/buscar?q=` en Latanime (mejor búsqueda, pero su 403 aparca el host 20 min si Cloudflare te reta) |
+| `LATANIME_PROXY` | `0` | `1` reintenta los embeds por el reproductor propio `/reproductor?url=` (una tanda extra de peticiones) |
 | `PROXY_TEMPLATE` | vacío | proxy/scraper para las peticiones (`{url}`) |
 | `PROXY_TEMPLATE_RAW` | `0` | no codificar la URL al pasarla al proxy |
 | `WP_READER_FALLBACK` | `1` | si un sitio WP rechaza la IP del hosting, reintentar por un lector público |
@@ -328,6 +502,9 @@ stremio-kdramahls/
 │   ├── doramasyt.js      # ficha, caplist, players, /reproductor
 │   ├── doramasflix.js    # familia Next.js: .co / .in / Doramasia (espejos)
 │   ├── wordpress.js      # adaptador WP: TuDorama, DoramaExpress y .beer
+│   ├── detodopeliculas.js # Dooplay: series Y películas
+│   ├── anime.js          # Latanime, AnimeJara e InfinityAnime
+│   ├── cartoons.js       # LACartoons (+CubeEmbed) y Danimados
 │   ├── blocklist.js      # hosts bloqueados (Cloudflare) con caducidad
 │   ├── resolvers.js      # Filemoon, Vidhide, StreamWish, Lulu, Byse, genérico
 │   ├── http.js           # fetch con cookies, redirects manuales, proxy, límites
