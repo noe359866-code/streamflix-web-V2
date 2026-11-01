@@ -19,7 +19,7 @@
 const fpl = require('../lib/freepelis');
 
 const CASES = [
-  { label: 'Parasite (película)', query: 'parasite', movie: true },
+  { label: 'Colisión (película)', query: 'colision', movie: true },
   { label: 'Breaking Bad T1E1 (serie)', query: 'breaking bad', season: 1, episode: 1 },
 ];
 
