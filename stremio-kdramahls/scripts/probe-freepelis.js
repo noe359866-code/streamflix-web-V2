@@ -42,21 +42,18 @@ const CASES = [
       let hits = [];
       let hit = null;
       for (const q of c.queries) {
-        hits = await fpl.searchShows(q);
-        hit = hits.find((h) => h.kind === wanted);
-        if (hit) {
-          console.log(`  búsqueda: "${q}" → ${hits.length} fichas · ${hits.slice(0, 5).map((h) => `${h.kind}:${h.title}`).join(' | ')}`);
-          break;
+        const found = await fpl.searchShows(q);
+        const exact = found.find((h) => h.kind === wanted);
+        if (exact || found.length > hits.length) {
+          hits = found;
+          hit = exact || found[0];
+          console.log(`  búsqueda: "${q}" → ${found.length} fichas · ${found.slice(0, 5).map((h) => `${h.kind}:${h.title}`).join(' | ')}`);
         }
+        if (exact) break;
       }
-      // Si el sitio solo devuelve el tipo contrario, se prueba igualmente.
-      if (!hit) hit = hits[0];
       if (!hit) {
         console.log(`${c.label}: sin resultados en el buscador`);
         continue;
-      }
-      if (!hits.some((h) => h.kind === wanted)) {
-        console.log(`  búsqueda: ${hits.length} fichas · ${hits.slice(0, 5).map((h) => `${h.kind}:${h.title}`).join(' | ')}`);
       }
       if (hit.kind !== wanted) {
         console.log(`  aviso: sin fichas de ${wanted}; se prueba igualmente la primera (${hit.kind})`);
