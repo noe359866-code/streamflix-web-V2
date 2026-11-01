@@ -34,7 +34,7 @@ Los enlaces se buscan en dos sitios, y **todos** aparecen juntos en el selector:
   `season_number`, `episode_number`) o agrupados por número de temporada.
 
 - **Addon BeamUp en vivo:** `https://7e2a912be9c9-kdrama-hls.baby-beamup.club`
-  (incluye el proveedor **Embed69**, consultado por ID de IMDb).
+  (en esta rama incluye el proveedor **Embed69**, consultado por ID de IMDb).
   Para películas se pide `/stream/movie/<tt…>.json`; para series,
   `/stream/series/<tt…>:<T>:<E>.json` por cada episodio. Si el catálogo no trae
   `imdb_id`, se resuelve el título/año con Cinemeta (igual que Stremio). Los
