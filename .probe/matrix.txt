@@ -1,0 +1,282 @@
+fuentes registradas: 20 · por defecto: 20
+dyt dfx-dfx dfx-dfi dfx-dsa wp-tdr wp-dex wp-dfb dtp dr-prs dr-lat an-lat an-aj an-ia an-yt* ct-lc ct-dm pv-vpu pv-cv3 pv-pj pv-lm
+
+==============================================================================
+## tt0111161 · Sueño de fuga
+[IMDb] TMDB títulos falló: HTTP 403 en https://www.themoviedb.org/movie/278-the-shawshank-redemption/titles?language=es-MX
+[IMDb] TMDB falló: HTTP 403 en https://www.themoviedb.org/movie/278-the-shawshank-redemption?language=es-MX
+[AnimeJara] en pausa 600s: HTTP 403 en https://animejara.com/catalogo/?q=The%20Shawshank%20Redemption
+  ok=false streams=0 reason=sin coincidencias en las webs (15833ms)
+   ✖ dyt       found=0 picked=0 hls=0 err=HTTP 403 en https://www.doramasyt.com/buscar?q=The%20Shawshank%20Redemption
+   ✖ dtp       found=0 picked=0 hls=0 err=Cloudflare bloquea las peticiones de esta IP (managed challenge). DeTodoPelículas solo res
+   · dr-lat    found=0 picked=0 hls=0 
+   ✖ an-aj     found=0 picked=0 hls=0 err=AnimeJara está detrás de un reto de Cloudflare desde esta IP (403). Hace falta una IP resi
+   ✖ an-yt     found=0 picked=0 hls=0 err=search an-yt
+   · pv-vpu    found=1 picked=0 hls=0 
+   · pv-cv3    found=1 picked=0 hls=0 
+   · pv-pj     found=1 picked=0 hls=0 
+   · pv-lm     found=0 picked=0 hls=0 
+
+==============================================================================
+## tt0137523 · Fight Club
+[IMDb] TMDB títulos falló: HTTP 403 en https://www.themoviedb.org/movie/550-fight-club/titles?language=es-MX
+[IMDb] TMDB falló: HTTP 403 en https://www.themoviedb.org/movie/550-fight-club?language=es-MX
+[pipeline] tt0137523 → 3 HLS (Fight Club · 9234 ms)
+  ok=true streams=3 reason= (9234ms)
+   · [Cuevana 3] 720p https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/-hu7OM0u4q0gwcjpWmJ79A/hjkrhuihghfvu/1793538051/99513
+   · [Cuevana 3] 720p https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/GHPICMG6PE0CF22fBFpOGg/hjkrhuihghfvu/1793538051/99514
+   · [PelisJuanita] Auto https://p3.vimeos.zip/hls2/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?t=Vl3ibl-INP2hjTtkjfG7H3og
+   ✖ dyt       found=0 picked=0 hls=0 err=Host bloqueado temporalmente: www.doramasyt.com
+   ✖ dtp       found=0 picked=0 hls=0 err=Cloudflare bloquea las peticiones de esta IP (managed challenge). DeTodoPelículas solo res
+   · dr-lat    found=0 picked=0 hls=0 
+   ✖ an-aj     found=0 picked=0 hls=0 err=AnimeJara: en pausa tras un bloqueo de Cloudflare
+   ✖ an-yt     found=0 picked=0 hls=0 err=Host bloqueado temporalmente: animeyt.cc · readers sin respuesta (?)
+   · pv-vpu    found=1 picked=0 hls=0 
+   ✅ pv-cv3    found=2 picked=1 hls=2 
+   ✅ pv-pj     found=1 picked=1 hls=1 
+   · pv-lm     found=0 picked=0 hls=0 
+
+==============================================================================
+## tt0903747:1:1 · Breaking Bad T1E1
+[IMDb] TMDB falló: HTTP 403 en https://www.themoviedb.org/tv/1396-breaking-bad?language=es-MX
+[IMDb] TMDB títulos falló: HTTP 403 en https://www.themoviedb.org/tv/1396-breaking-bad/titles?language=es-MX
+[DoramasFlix] base caída: https://doramasflix.co - HTTP 403 en https://doramasflix.co/
+[pipeline] tt0903747:1:1 → 3 HLS (Breaking Bad · 6294 ms)
+  ok=true streams=3 reason= (6294ms)
+   · [Cuevana 3] 720p https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/1Ab9F-rLA-DjXihUOqxa8Q/hjkrhuihghfvu/1793538066/95860
+   · [Cuevana 3] 720p https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/WjOwyN2Cka3keb7sL-V5XA/hjkrhuihghfvu/1793538066/95860
+   · [PelisJuanita] 720p https://s9.vimeos.net/hls2/02/00005/ccjygcfxujhd_,n,h,.urlset/master.m3u8?t=t_1VrA5luinvX44jPGoPQ3lz
+   ✖ dyt       found=0 picked=0 hls=0 err=Host bloqueado temporalmente: www.doramasyt.com
+   · dfx-dfx   found=0 picked=0 hls=0 
+   · dfx-dfi   found=4 picked=0 hls=0 
+   · dfx-dsa   found=4 picked=0 hls=0 
+   · wp-tdr    found=0 picked=0 hls=0 
+   ✖ wp-dex    found=0 picked=0 hls=0 err=HTTP 503 en https://doramaexpress.com/?s=Breaking%20Bad · readers sin respuesta (?) · <!DO
+   · wp-dfb    found=12 picked=0 hls=0 
+   ✖ dtp       found=0 picked=0 hls=0 err=Cloudflare bloquea las peticiones de esta IP (managed challenge). DeTodoPelículas solo res
+   · dr-prs    found=0 picked=0 hls=0 
+   · dr-lat    found=0 picked=0 hls=0 
+   · an-lat    found=0 picked=0 hls=0 
+   ✖ an-aj     found=0 picked=0 hls=0 err=AnimeJara: en pausa tras un bloqueo de Cloudflare
+   · an-ia     found=0 picked=0 hls=0 
+   ✖ an-yt     found=0 picked=0 hls=0 err=Host bloqueado temporalmente: animeyt.cc · readers sin respuesta (?)
+   · ct-lc     found=0 picked=0 hls=0 
+   · ct-dm     found=0 picked=0 hls=0 
+   · pv-vpu    found=2 picked=1 hls=0 
+       diag: [{"ref":"movie:accion/2226-el-camino-una-pelicula-de-breaking-bad-2019.html","title":"El Camino: Una Película De Breaking Bad","kind":"movie","skipped":"la ficha es una película, no una serie"}]
+   ✅ pv-cv3    found=3 picked=2 hls=2 
+   ✅ pv-pj     found=3 picked=2 hls=1 
+   · pv-lm     found=1 picked=1 hls=0 
+       diag: [{"ref":"movie:19259:el-camino-una-pelicula-de-breaking-bad-2019","title":"El Camino: Una película de Breaking Bad","kind":"movie","skipped":"la ficha es una película, no una serie"}]
+
+==============================================================================
+## tt11198330:3:1 · La casa del dragón T3E1
+[IMDb] TMDB títulos falló: HTTP 403 en https://www.themoviedb.org/tv/94997-house-of-the-dragon/titles?language=es-MX
+[IMDb] TMDB falló: HTTP 403 en https://www.themoviedb.org/tv/94997-house-of-the-dragon?language=es-MX
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[Latanime] https://latanime.org/ver/himote-house-latino-episodio-1: los embeds no devolvieron .m3u8
+[pipeline] tt11198330:3:1 → 1 HLS (House of the Dragon · 4645 ms)
+  ok=true streams=1 reason= (4646ms)
+   · [PelisJuanita] 720p https://vimeos.zip/hls2/02/00010/bpjjt29qufyk_,n,h,.urlset/master.m3u8?t=GISLnl7JRBc6oYp-8zr27ojXhS3
+   ✖ dyt       found=0 picked=0 hls=0 err=Host bloqueado temporalmente: www.doramasyt.com
+   · dfx-dfx   found=0 picked=0 hls=0 
+   · dfx-dfi   found=6 picked=0 hls=0 
+   · dfx-dsa   found=6 picked=0 hls=0 
+   · wp-tdr    found=0 picked=0 hls=0 
+   ✖ wp-dex    found=0 picked=0 hls=0 err=HTTP 503 en https://doramaexpress.com/?s=House%20of%20the%20Dragon · readers sin respuesta
+   · wp-dfb    found=10 picked=0 hls=0 
+   ✖ dtp       found=0 picked=0 hls=0 err=Cloudflare bloquea las peticiones de esta IP (managed challenge). DeTodoPelículas solo res
+   · dr-prs    found=0 picked=0 hls=0 
+   · dr-lat    found=0 picked=0 hls=0 
+   · an-lat    found=1 picked=1 hls=0 
+       diag: [{"ref":"himote-house-latino","title":"Himote House Latino","kind":"series","meta":{"ok":true,"episodes":12},"episode":{"season":1,"episode":1,"exact":false},"detail":{"site":"lat","page":"https://latanime.org/ver/himote
+   ✖ an-aj     found=0 picked=0 hls=0 err=AnimeJara: en pausa tras un bloqueo de Cloudflare
+   · an-ia     found=0 picked=0 hls=0 
+   ✖ an-yt     found=0 picked=0 hls=0 err=Host bloqueado temporalmente: animeyt.cc · readers sin respuesta (?)
+   · ct-lc     found=0 picked=0 hls=0 
+   · ct-dm     found=0 picked=0 hls=0 
+   · pv-vpu    found=1 picked=0 hls=0 
+   · pv-cv3    found=0 picked=0 hls=0 
+   ✅ pv-pj     found=1 picked=1 hls=1 
+   · pv-lm     found=0 picked=0 hls=0 
+
+==============================================================================
+## tt10850932:1:1 · Crash Landing on You T1E1
+[IMDb] TMDB falló: HTTP 403 en https://www.themoviedb.org/tv/94796?language=es-MX
+[IMDb] TMDB títulos falló: HTTP 403 en https://www.themoviedb.org/tv/94796/titles?language=es-MX
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[pipeline] tt10850932:1:1 → 0 HLS (Crash Landing on You · 3011 ms)
+  ok=false streams=0 reason= (3011ms)
+   ✖ dyt       found=0 picked=0 hls=0 err=Host bloqueado temporalmente: www.doramasyt.com
+   · dfx-dfx   found=0 picked=0 hls=0 
+   · dfx-dfi   found=4 picked=1 hls=0 
+       diag: [{"ref":"crash-landing-on-you","title":"Crash Landing on You ⚜️ Dorama Completo Online Sub Español y Latino ✔️ Doramasflix","meta":{"ok":true,"episodes":16},"episode":{"season":1,"episode":1,"exact":true},"detail":{"page
+   · dfx-dsa   found=4 picked=1 hls=0 
+       diag: [{"ref":"crash-landing-on-you","title":"Crash Landing on You","meta":{"ok":true,"episodes":16},"episode":{"season":1,"episode":1,"exact":true},"detail":{"page":"https://doramasia.com/capitulos/crash-landing-on-you-1x1","
+   · wp-tdr    found=0 picked=0 hls=0 
+   ✖ wp-dex    found=0 picked=0 hls=0 err=HTTP 503 en https://doramaexpress.com/?s=Crash%20Landing%20on%20You · readers sin respuest
+   · wp-dfb    found=10 picked=0 hls=0 
+   ✖ dtp       found=0 picked=0 hls=0 err=Cloudflare bloquea las peticiones de esta IP (managed challenge). DeTodoPelículas solo res
+   · dr-prs    found=0 picked=0 hls=0 
+   · dr-lat    found=0 picked=0 hls=0 
+   · an-lat    found=0 picked=0 hls=0 
+   ✖ an-aj     found=0 picked=0 hls=0 err=AnimeJara: en pausa tras un bloqueo de Cloudflare
+   · an-ia     found=0 picked=0 hls=0 
+   ✖ an-yt     found=0 picked=0 hls=0 err=Host bloqueado temporalmente: animeyt.cc · readers sin respuesta (?)
+   · ct-lc     found=0 picked=0 hls=0 
+   · ct-dm     found=0 picked=0 hls=0 
+   · pv-vpu    found=1 picked=0 hls=0 
+   · pv-cv3    found=0 picked=0 hls=0 
+   · pv-pj     found=0 picked=0 hls=0 
+   · pv-lm     found=0 picked=0 hls=0 
+
+==============================================================================
+## tt0388629:1:1 · One Piece T1E1 (anime)
+[IMDb] TMDB títulos falló: HTTP 403 en https://www.themoviedb.org/tv/37854/titles?language=es-MX
+[IMDb] TMDB falló: HTTP 403 en https://www.themoviedb.org/tv/37854?language=es-MX
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[StreamWish] sin HLS en sfastwish.com
+[Latanime] https://latanime.org/ver/one-piece-castellano-episodio-1: los embeds no devolvieron .m3u8
+[Latanime] https://latanime.org/ver/one-piece-latino-episodio-1: los embeds no devolvieron .m3u8
+[pipeline] tt0388629:1:1 → 4 HLS (One Piece · 23892 ms)
+  ok=true streams=4 reason= (23893ms)
+   · [Cuevana 3] 1080p https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/DI14KYl6ckk6WsyNgAqHnA/hjkrhuihghfvu/1793538087/90303
+   · [Cuevana 3] 720p https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/gBGxvBs7gClZTQOSv4v_9g/hjkrhuihghfvu/1793538087/90302
+   · [PelisJuanita] 720p https://p3.vimeos.zip/hls2/03/00006/hvrw1oki1rfk_,n,h,.urlset/master.m3u8?t=sBZNO1ge6MAwNt-WPmfM_oBK
+   · [InfinityAnime] 480p https://pfabiwmfmeza.dramiyos-cdn.com/hls2/01/01688/1gxq391c84xd_l/master.m3u8?t=JLwDGGFtBJkhfYBISfp
+   ✖ dyt       found=0 picked=0 hls=0 err=Host bloqueado temporalmente: www.doramasyt.com
+   · dfx-dfx   found=0 picked=0 hls=0 
+   · dfx-dfi   found=3 picked=0 hls=0 
+   · dfx-dsa   found=3 picked=0 hls=0 
+   · wp-tdr    found=0 picked=0 hls=0 
+   ✖ wp-dex    found=0 picked=0 hls=0 err=HTTP 503 en https://doramaexpress.com/?s=One%20Piece · readers sin respuesta (?) · <!DOCTY
+   · wp-dfb    found=10 picked=0 hls=0 
+   ✖ dtp       found=0 picked=0 hls=0 err=Cloudflare bloquea las peticiones de esta IP (managed challenge). DeTodoPelículas solo res
+   · dr-prs    found=0 picked=0 hls=0 
+   · dr-lat    found=1 picked=1 hls=0 
+       diag: [{"ref":"series:one-piece-doramas-latino","title":"ONE PIECE","kind":"series","meta":{"ok":true,"episodes":8},"detail":{"site":"doramaslat","ref":"series:one-piece-doramas-latino","pageUrl":"https://doramaslat.com/episod
+   · an-lat    found=18 picked=2 hls=0 
+       diag: [{"ref":"one-piece-castellano","title":"One piece Castellano","kind":"series","meta":{"ok":true,"episodes":130},"episode":{"season":1,"episode":1,"exact":true},"detail":{"site":"lat","page":"https://latanime.org/ver/one-
+   ✖ an-aj     found=0 picked=0 hls=0 err=AnimeJara: en pausa tras un bloqueo de Cloudflare
+   ✅ an-ia     found=12 picked=2 hls=1 
+   ✖ an-yt     found=0 picked=0 hls=0 err=Host bloqueado temporalmente: animeyt.cc · readers sin respuesta (?)
+   · ct-lc     found=0 picked=0 hls=0 
+   · ct-dm     found=0 picked=0 hls=0 
+   · pv-vpu    found=5 picked=2 hls=0 
+       diag: [{"ref":"movie:accion/4753-one-piece-fan-letter.html","title":"One Piece Fan Letter","kind":"movie","skipped":"la ficha es una película, no una serie"},{"ref":"movie:accion/2838-one-piece-estampida.html","title":"One Pie
+   ✅ pv-cv3    found=14 picked=2 hls=2 
+   ✅ pv-pj     found=9 picked=2 hls=1 
+   · pv-lm     found=1 picked=1 hls=0 
+       diag: [{"ref":"movie:20709:one-piece-film-red-2022","title":"One Piece Film: Red","kind":"movie","skipped":"la ficha es una película, no una serie"}]
+
+==============================================================================
+## tt0409591:1:1 · Naruto T1E1 (anime)
+[IMDb] TMDB falló: HTTP 403 en https://www.themoviedb.org/tv/46260?language=es-MX
+[IMDb] TMDB títulos falló: HTTP 403 en https://www.themoviedb.org/tv/46260/titles?language=es-MX
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[StreamWish] sin HLS en sfastwish.com
+[pipeline] tt0409591:1:1 → 3 HLS (Naruto · 4751 ms)
+  ok=true streams=3 reason= (4751ms)
+   · [Cuevana 3] 480p https://m5QqjwpATPzb.acek-cdn.com/hls2/01/01989/082yukd737o7_l/master.m3u8?t=LNGgfuVh9tT2PsSTY7hjY-Z
+   · [Latanime] 480p https://vd534.okcdn.ru/video.m3u8?cmd=videoPlayerCdn&expires=1793581315834&srcIp=13.71.229.98&pr=10&
+   · [InfinityAnime] 360p https://callistanise.com/stream/5HPSEeKC43y151MemX1qlQ/hjkrhuihghfvu/1793538114/8444978/master.m3u8
+   ✖ dyt       found=0 picked=0 hls=0 err=Host bloqueado temporalmente: www.doramasyt.com
+   · dfx-dfx   found=0 picked=0 hls=0 
+   · dfx-dfi   found=4 picked=0 hls=0 
+   · dfx-dsa   found=4 picked=0 hls=0 
+   · wp-tdr    found=0 picked=0 hls=0 
+   ✖ wp-dex    found=0 picked=0 hls=0 err=HTTP 503 en https://doramaexpress.com/?s=Naruto · readers sin respuesta (?) · <!DOCTYPE ht
+   · wp-dfb    found=10 picked=0 hls=0 
+   ✖ dtp       found=0 picked=0 hls=0 err=Cloudflare bloquea las peticiones de esta IP (managed challenge). DeTodoPelículas solo res
+   · dr-prs    found=0 picked=0 hls=0 
+   · dr-lat    found=2 picked=2 hls=0 
+       diag: [{"ref":"movie:boruto-naruto-la-pelicula-pelicula-en-espanol-latino","title":"Boruto: Naruto la Película","kind":"movie","skipped":"la ficha es una película"},{"ref":"movie:naruto-la-pelicula-el-rescate-de-la-princesa-de
+   ✅ an-lat    found=4 picked=2 hls=1 
+   ✖ an-aj     found=0 picked=0 hls=0 err=AnimeJara: en pausa tras un bloqueo de Cloudflare
+   ✅ an-ia     found=12 picked=2 hls=1 
+   ✖ an-yt     found=0 picked=0 hls=0 err=Host bloqueado temporalmente: animeyt.cc · readers sin respuesta (?)
+   · ct-lc     found=0 picked=0 hls=0 
+   · ct-dm     found=0 picked=0 hls=0 
+   · pv-vpu    found=1 picked=0 hls=0 
+   ✅ pv-cv3    found=14 picked=2 hls=1 
+   · pv-pj     found=3 picked=2 hls=0 
+       diag: [{"ref":"movie:naruto-2002","title":"Naruto","kind":"movie","skipped":"la ficha es una película, no una serie"},{"ref":"movie:boruto-naruto-next-generations-2017","title":"Boruto: Naruto Next Generations","kind":"movie",
+   · pv-lm     found=0 picked=0 hls=0 
+
+==============================================================================
+## tt0214341:1:1 · Dragon Ball Z T1E1 (animación)
+[IMDb] TMDB falló: HTTP 403 en https://www.themoviedb.org/tv/223990-dragon-ball-z?language=es-MX
+[IMDb] TMDB títulos falló: HTTP 403 en https://www.themoviedb.org/tv/223990-dragon-ball-z/titles?language=es-MX
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[DoramasFlix] API GraphQL falló, usando sitio: Host bloqueado temporalmente: doramasflix-api.dracot16.workers.dev
+[StreamWish] sin HLS en sfastwish.com
+[Latanime] https://latanime.org/ver/dragon-ball-super-beerus-episodio-1: los embeds no devolvieron .m3u8
+[LACartoons] https://www.lacartoons.com/serie/capitulo/2864?t=1: la página no trae reproductores
+[Latanime] https://latanime.org/ver/dragon-ball-daima-castellano-episodio-1: los embeds no devolvieron .m3u8
+[pipeline] tt0214341:1:1 → 5 HLS (Dragon Ball Z · 13927 ms)
+  ok=true streams=5 reason= (13928ms)
+   · [LACartoons] 1080p https://cubeembed.rpmvid.com/hls/0vk7unmkIoe2Luc35tptng/cvo/cvam3f5i/x6nczh/tt/index-f2-v1.m3u8?v=
+   · [Danimados] 1080p https://callistanise.com/stream/_VdiLj5fPN3traEIgrqMaw/hjkrhuihghfvu/1793538124/40825657/master.m3u8
+   · [LACartoons] 720p https://cubeembed.rpmvid.com/hls/0vk7unmkIoe2Luc35tptng/cvo/cvam3f5i/x6nczh/tt/index-f1-v1.m3u8?v=
+   · [Cuevana 3] 720p https://ikhjerbhye3wjkhoduh5xiczuvd.lol/stream/7optT0KnFvTu8I5Tq6mYEw/hjkrhuihghfvu/1793538122/95601
+   · [InfinityAnime] 480p https://pfabiwmfmeza.dramiyos-cdn.com/hls2/01/01687/ja75jxviemst_l/master.m3u8?t=z_k_FpqQdJsuqHcbo96
+   ✖ dyt       found=0 picked=0 hls=0 err=Host bloqueado temporalmente: www.doramasyt.com
+   · dfx-dfx   found=0 picked=0 hls=0 
+   · dfx-dfi   found=1 picked=1 hls=0 
+       diag: [{"ref":"ballboy-tactics","title":"Ball Boy Tactics ⚜️ Dorama Completo Online Sub Español y Latino ✔️ Doramasflix","meta":{"ok":true,"episodes":8},"episode":{"season":1,"episode":1,"exact":true},"detail":{"page":"https:/
+   · dfx-dsa   found=1 picked=1 hls=0 
+       diag: [{"ref":"ballboy-tactics","title":"Ball Boy Tactics","meta":{"ok":true,"episodes":8},"episode":{"season":1,"episode":1,"exact":true},"detail":{"page":"https://doramasia.com/capitulos/ballboy-tactics-1x1","mirror":"dsa","
+   · wp-tdr    found=0 picked=0 hls=0 
+   ✖ wp-dex    found=0 picked=0 hls=0 err=HTTP 503 en https://doramaexpress.com/?s=Dragon%20Ball%20Z · readers sin respuesta (?) · <
+   · wp-dfb    found=10 picked=0 hls=0 
+   ✖ dtp       found=0 picked=0 hls=0 err=Cloudflare bloquea las peticiones de esta IP (managed challenge). DeTodoPelículas solo res
+   · dr-prs    found=0 picked=0 hls=0 
+   · dr-lat    found=0 picked=0 hls=0 
+   · an-lat    found=14 picked=2 hls=0 
+       diag: [{"ref":"dragon-ball-super-beerus","title":"Dragon Ball Super: Beerus","kind":"series","meta":{"ok":true,"episodes":3},"episode":{"season":1,"episode":1,"exact":true},"detail":{"site":"lat","page":"https://latanime.org/v
+   ✖ an-aj     found=0 picked=0 hls=0 err=AnimeJara: en pausa tras un bloqueo de Cloudflare
+   ✅ an-ia     found=12 picked=2 hls=1 
+   ✖ an-yt     found=0 picked=0 hls=0 err=Host bloqueado temporalmente: animeyt.cc · readers sin respuesta (?)
+   ✅ ct-lc     found=1 picked=1 hls=2 
+   ✅ ct-dm     found=8 picked=2 hls=1 
+   · pv-vpu    found=2 picked=1 hls=0 
+       diag: [{"ref":"movie:accion/3442-dragon-ball-super-broly.html","title":"Dragon Ball Super: Broly","kind":"movie","skipped":"la ficha es una película, no una serie"}]
+   ✅ pv-cv3    found=8 picked=2 hls=1 
+   · pv-pj     found=2 picked=2 hls=0 
+       diag: [{"ref":"movie:dragon-ball-super-2015","title":"Dragon Ball Super","kind":"movie","skipped":"la ficha es una película, no una serie"},{"ref":"movie:dragon-ball-z-la-batalla-de-los-dioses-2013","title":"Dragon Ball Z: La 
+   · pv-lm     found=1 picked=1 hls=0 
+       diag: [{"ref":"movie:44085:dragon-ball-z-la-batalla-de-los-dioses-2013","title":"Dragon Ball Z: La Batalla de los Dioses","kind":"movie","skipped":"la ficha es una película, no una serie"}]
+
+==============================================================================
+## Resumen por fuente
+✅ pv-cv3    Cuevana 3        5/8 casos con HLS 
+✅ pv-pj     PelisJuanita     4/8 casos con HLS 
+✅ an-ia     InfinityAnime    3/6 casos con HLS 
+✅ an-lat    Latanime         1/6 casos con HLS 
+✅ ct-dm     Danimados        1/6 casos con HLS 
+✅ ct-lc     LACartoons       1/6 casos con HLS 
+✖ an-aj     AnimeJara        0/8 casos con HLS · AnimeJara está detrás de un reto de Cloudflare desde esta IP (403). Hace falta una IP resi
+✖ an-yt     AnimeYT          0/8 casos con HLS · search an-yt
+✖ dfx-dfi   DoramasFlix.in   0/6 casos con HLS 
+✖ dfx-dfx   DoramasFlix      0/6 casos con HLS 
+✖ dfx-dsa   Doramasia        0/6 casos con HLS 
+✖ dr-lat    DoramasLat       0/8 casos con HLS 
+✖ dr-prs    DoramasPrincess  0/6 casos con HLS 
+✖ dtp       DeTodoPelículas  0/8 casos con HLS · Cloudflare bloquea las peticiones de esta IP (managed challenge). DeTodoPelículas solo res
+✖ dyt       DoramasYT        0/8 casos con HLS · HTTP 403 en https://www.doramasyt.com/buscar?q=The%20Shawshank%20Redemption
+✖ pv-lm     LaMovie          0/8 casos con HLS 
+✖ pv-vpu    VerPelículasUltra 0/8 casos con HLS 
+✖ wp-dex    DoramaExpress    0/6 casos con HLS · HTTP 503 en https://doramaexpress.com/?s=Breaking%20Bad · readers sin respuesta (?) · <!DO
+✖ wp-dfb    DoramasFlix.beer 0/6 casos con HLS 
+✖ wp-tdr    TuDorama         0/6 casos con HLS 
+
+DONE
