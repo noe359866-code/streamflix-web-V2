@@ -57,8 +57,9 @@ const checks = [
       && m.resources?.includes('stream')
       && !m.resources.includes('catalog')
       && m.types?.includes('movie') && m.types?.includes('series')
-      && m.idPrefixes?.includes('tt'),
-    detail: r => `v${r.body.version} · ${r.body.name} · ${r.body.resources?.join(',')} · ${r.body.idPrefixes?.join(',')}`,
+      && m.types?.includes('anime')
+      && ['tt', 'kitsu', 'mal', 'tmdb'].every(p => m.idPrefixes?.includes(p)),
+    detail: r => `v${r.body.version} · ${r.body.name} · ${r.body.types?.join(',')} · ${r.body.idPrefixes?.length || 0} prefijos`,
   },
   {
     name: 'logo',
@@ -83,6 +84,13 @@ const checks = [
     validate: ({ status, body: h }) => status === 200 && h.ok === true,
     detail: r => `v${r.body.version} · uptime ${r.body.uptime}s · ${
       Array.isArray(r.body.sources) ? r.body.sources.length : (r.body.sources || 0)} fuentes (${r.body.activeSources ?? '?'} activas) · base ${r.body.publicBase || '?'}`,
+  },
+  {
+    name: 'normalización de IDs externos',
+    run: () => get('/resolve?id=tt6751668&type=movie'),
+    validate: ({ status, body }) => status === 200 && body.ok === true
+      && body.normalized?.id === 'tt6751668',
+    detail: r => `${r.body.normalized?.id || 'sin ID'} (${r.body.normalized?.type || '?'})`,
   },
   {
     name: 'landing / enlace de instalación',

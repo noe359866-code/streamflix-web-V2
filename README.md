@@ -94,7 +94,7 @@ Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 ---
 
-## Hydra (v3.6.3)
+## Hydra (v3.7.0)
 
 El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 24
 fuentes activas por defecto**, sin exclusiones experimentales ni filtros
@@ -115,6 +115,39 @@ la ausencia de nombres de proveedores en manifiesto/landing/streams y el número
 de fuentes activas.
 
 ```
-npm --prefix stremio-kdramahls test        # 295 tests
+npm --prefix stremio-kdramahls test        # 306 tests
 npm --prefix stremio-kdramahls run check:live
 ```
+
+---
+
+## ¿Por qué Stremio no mostraba streams? (v3.7.0)
+
+El servidor sí devuelve streams para IDs de IMDb (`tt…`), pero **Stremio
+filtra los addons por `types` e `idPrefixes` antes de llamarlos**. Hydra solo
+declaraba `types: [movie, series]` e `idPrefixes: [tt]`, así que:
+
+- Los catálogos de **anime** (Kitsu, MyAnimeList, AniList, AniDB) usan
+  `kitsu:…`, `mal:…`, `anilist:…` y `type: anime` → Stremio nunca llamaba al
+  addon. Verificado: `/stream/series/kitsu:113538:1:1.json` devolvía
+  `{"streams":[]}`.
+- Los catálogos del addon de **TMDB/TVDB** usan `tmdb:…` / `tvdb:…` → mismo
+  problema.
+
+Ahora el manifiesto declara `types: [movie, series, anime]` y los siete
+prefijos. `lib/stremioIds.js` traduce cada ID externo a su `tt…[:T:E]`
+equivalente consultando el addon de metadatos correspondiente (Kitsu para
+anime, TMDB para `tmdb:`/`tvdb:`), con búsqueda por título en Cinemeta como
+plan B y caché de 24 h. Después entra al pipeline normal con las 24 fuentes.
+`/resolve?id=kitsu:1:5&type=anime` permite ver la traducción en vivo.
+
+Además: **las respuestas vacías ya no se cachean** en Stremio (`cacheMaxAge: 0`,
+`staleError: 0`), para que un reinicio del contenedor durante un despliegue no
+deje una lista vacía pegada.
+
+> Si aun así no ves streams, el problema suele estar en la **instalación**:
+> Stremio guarda la URL al instalar. Desinstala el addon y pega de nuevo
+> `https://7e2a912be9c9-kdrama-hls.baby-beamup.club/manifest.json`
+> (la landing muestra la correcta). En Stremio Web algunos HLS con cabeceras
+> `Referer`/`Origin` no reproducen por limitaciones del navegador; usa la app
+> de escritorio/Android o prueba un enlace MP4.
