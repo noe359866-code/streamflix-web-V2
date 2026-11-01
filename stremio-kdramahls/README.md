@@ -7,8 +7,9 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > el ID de IMDb (`tt1234567` o `tt1234567:1:3`) → resuelve el título real
 > (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix**
 > (`.co` y `.in`), **Doramasia**, **TuDorama**, **DoramaExpress** y
-> **DoramasFlix.beer**, y consulta **Embed69** directamente por el ID de IMDb →
-> devuelve únicamente enlaces **HLS (`.m3u8`)** del episodio que estás viendo.
+> **DoramasFlix.beer**, y consulta **Embed69** (IMDb) y **CineHax** (TMDB)
+> directamente por ID → devuelve únicamente enlaces **HLS (`.m3u8`)** del
+> episodio que estás viendo.
 > Cualquier MP4/MKV se descarta.
 
 ## Qué hace exactamente
@@ -146,6 +147,7 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `pv-pj` | PelisJuanita | `/api/rest/v1/search?q=` | `/api/rest/v1/content/<kind>/<slug>` | `/api/rest/v1/episodes?item_id=` → `videoapp.mov` → Vimeos |
 | `pv-lm` | LaMovie | `/wp-api/v1/search?q=` | `/peliculas/<slug>` · `/series/<slug>` | `/wp-api/v1/player?postId=` → Vimeos |
 | `e69` | **Embed69** | *sin búsqueda*: va por ID de IMDb | `/video/<tt…>` · `/f/<tt…>` | `/video/<tt…>-<S>x<EE>` · `/f/<tt…>-<S>x<EE>` |
+| `chx` | **CineHax** | *sin búsqueda*: va por ID de TMDB (plan B `/buscar/?q=`) | `/watch/?type=movie&id=<tmdb>` | `/watch/?type=tv&id=<tmdb>&season=<S>&episode=<E>` |
 
 Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
 API GraphQL); las tres siguientes usan el adaptador WordPress genérico
@@ -268,6 +270,35 @@ Se descartan las opciones de descarga, los embeds se agrupan por idioma
 que el resto de fuentes. El proveedor se puede apagar con `ADDON_SOURCES` y su
 dominio se cambia con `EMBED69_BASE`. No se ejecuta JavaScript del sitio.
 
+### CineHax (`chx`) · proveedor directo por ID de TMDB
+
+El catálogo está indexado por TMDB, así que `lib/cinehax.js` no busca por
+título cuando Cinemeta aporta `tmdbId`:
+
+```
+película  /watch/?type=movie&id=496243              -> /pelicula/496243-parasitos/
+episodio  /watch/?type=tv&id=117376&season=1&episode=3
+                                                    -> /serie/117376-vincenzo/temporada-1/episodio-3/
+```
+
+La ficha trae seis botones `data-url` (UNLIMPLAY, MOVIEMASTER, VIDEOAPI,
+TUKIPLAY, FACILITOPLAY y el enlace a la propia ficha, que se descarta). Como
+respaldo se construyen también `videoapp.mov`, `videoapi.la` y
+`api.moviemaster.lat` a partir del mismo ID, por si el markup cambia. Todos los
+embeds pasan por `resolveEmbedList`; los que llegan a `vimeos.net` /
+`vimeos.zip` terminan en un master `.m3u8`. En `/debug` aparece como
+`direct: true` con `query: "tmdb:<id>"`.
+
+Si Cinemeta no da `tmdbId`, se usa `/buscar/?q=` y se elige la ficha por
+título. El buscador AJAX `tmdb_live_search` de versiones anteriores ya no
+responde (404). Dominio configurable con `CINEHAX_BASE`.
+
+Verificado en vivo (2026-11-01): *Parásitos* → 2 HLS 720p, *Vincenzo* T1E3 →
+1 HLS, *Lupin* T1E1 → 3 HLS, *Breaking Bad* T1E1 → 2 HLS e *IT: Derry*
+T1E1 → 3 HLS. La cobertura de episodios es irregular: algunos servidores
+devuelven «no disponible» y se descartan solos. Algunos hosts (unlimplay,
+facilitoplay) bloquean las IP de datacenter con 403.
+
 **CompucaliTV** (`compucalitv.lol`) se evaluó y **no se registró**: es una web de
 **descargas**, no de streaming. Sus fichas solo tienen «Área de descargas»
 (enlaces `link.compucalitv.lol/u/…` que hoy acaban en una página intermedia
@@ -382,6 +413,7 @@ PELIS_SITES=pv-vpu,pv-cv3,pv-pj,pv-lm                               # cine en es
 ADDON_SOURCES=dyt,ct-lc,ct-dm                                      # solo caricaturas
 ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres fuentes
 ADDON_SOURCES=e69                                                     # solo Embed69 (útil para probar)
+ADDON_SOURCES=chx                                                     # solo CineHax
 ```
 
 ## Variables de entorno
@@ -391,8 +423,9 @@ ADDON_SOURCES=e69                                                     # solo Emb
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
 | `PUBLIC_BASE_URL` | vacío | URL pública completa para la landing (`https://…`). Tiene prioridad sobre las cabeceras del proxy |
 | `BEAMUP_PUBLIC_SUFFIX` | `baby-beamup.club` | sufijo para reconstruir el dominio público cuando BeamUp solo entrega el nombre interno en `x-forwarded-host` |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm,e69` |
-| `EMBED69_BASE` | `https://embed69.org` | dominio del proveedor (por si cambia de espejo) |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm,e69,chx` |
+| `EMBED69_BASE` | `https://embed69.org` | dominio de Embed69 (por si cambia de espejo) |
+| `CINEHAX_BASE` | `https://cinehax.com` | dominio de CineHax (por si cambia de espejo) |
 | `ADDON_EXPERIMENTAL` | `0` | `1` enciende las fuentes marcadas `experimental` (hoy ninguna: `an-yt` ya entra por defecto) |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
@@ -481,6 +514,7 @@ Para sondear un proveedor concreto contra su web real:
 
 ```bash
 npm run probe:embed69   # Embed69: Parasite y Vincenzo T1E3, con diagnóstico
+npm run probe:cinehax   # CineHax: película + 4 series, con diagnóstico
 ```
 
 **Cómo está preparado:** la raíz del repo lleva un `package.json` + `Procfile`
@@ -553,6 +587,7 @@ stremio-kdramahls/
 │   ├── match.js          # similitud de títulos + mapeo de temporada/episodio
 │   ├── pipeline.js       # IMDb -> búsqueda -> ficha -> embeds -> HLS
 │   ├── embed69.js        # proveedor directo por IMDb (PoW/AES, JWT, /video/)
+│   ├── cinehax.js        # proveedor directo por TMDB (watch/ + data-url)
 │   ├── doramasyt.js      # ficha, caplist, players, /reproductor
 │   ├── doramasflix.js    # familia Next.js: .co / .in / Doramasia (espejos)
 │   ├── wordpress.js      # adaptador WP: TuDorama, DoramaExpress y .beer

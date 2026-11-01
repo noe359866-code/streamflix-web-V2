@@ -38,7 +38,7 @@ const manifest = {
     'en español latino), en Latanime, AnimeJara, InfinityAnime y AnimeYT (anime), ' +
     'en LACartoons y Danimados (animación clásica) y en VerPelículasUltra, Cuevana 3, ' +
     'PelisJuanita y LaMovie (cine en español), y en Embed69 (embeds en español ' +
-    'por ID de IMDb). ' +
+    'por ID de IMDb) y CineHax (por ID de TMDB). ' +
     'Sin catálogo: únicamente enlaces .m3u8.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],
