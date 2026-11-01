@@ -18,6 +18,7 @@
  *   an-yt            AnimeYT (API propia + Mytsumi; pasa por lector público)
  *   dr-prs/dr-lat    DoramasPrincess y DoramasLat
  *   e69              Embed69 (directo por IMDb, sin búsqueda por título)
+ *   chx              CineHax (directo por TMDB, sin búsqueda por título)
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -33,6 +34,7 @@ const animeyt = require('./animeyt');
 const princess = require('./princess');
 const doramaslat = require('./doramaslat');
 const embed69 = require('./embed69');
+const cinehax = require('./cinehax');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
@@ -573,6 +575,37 @@ const EMBED69 = {
   },
 };
 
+/**
+ * CineHax también va por ID (TMDB en este caso). `directMovies` permite que el
+ * atajo por TMDB se use en películas (el hook original era solo de series) y
+ * `directAlways` hace que sus streams se recojan siempre, no solo como plan B.
+ */
+const CINEHAX = {
+  key: cinehax.KEY,
+  label: cinehax.SOURCE,
+  supportsMovies: true,
+  skipSearch: true,
+  directMovies: true,
+  directAlways: true,
+  async search() { return []; },
+  async resolve() { return []; },
+  async resolveByTmdbId(tmdbId, want, ctx = {}) {
+    const list = await cinehax.getStreams({
+      tmdbId,
+      movie: !!want.movie,
+      season: want.season,
+      episode: want.episode,
+      title: ctx.title || '',
+      probe: !!ctx.deepDiag,
+    });
+    return decorate(list, { title: ctx.title || '' }, {
+      season: want.season,
+      episode: want.movie ? null : want.episode,
+      exact: true,
+    }, cinehax.SOURCE);
+  },
+};
+
 const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
 const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
 const ANIME_SOURCES = anime.ACTIVE_SITES.map(makeAnimeAdapter);
@@ -583,7 +616,7 @@ const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
 const ALL_SOURCES = [
   DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
-  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69,
+  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69, CINEHAX,
 ];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
@@ -711,11 +744,16 @@ async function resolveStreams({
   // se lanzan aquí, en paralelo, y sus streams se recogen al final.
   const tmdbId = String((info && info.tmdbId) || '').replace(/\D/g, '');
   const byImdbId = activeSources.filter((s) => typeof s.resolveById === 'function');
-  // El atajo por TMDB sigue siendo un PLAN B (solo si las búsquedas fallan):
-  // así se conserva el comportamiento original y no añade latencia.
-  const byTmdbId = (!want.movie && tmdbId)
-    ? activeSources.filter((s) => typeof s.resolveByTmdbId === 'function' && !byImdbId.includes(s))
+  // El atajo por TMDB era originalmente un PLAN B de series: se conserva así
+  // salvo para fuentes que piden explícitamente correr también en películas
+  // (`directMovies`) y siempre (`directAlways`), como CineHax.
+  const byTmdbId = tmdbId
+    ? activeSources.filter((s) => typeof s.resolveByTmdbId === 'function'
+      && !byImdbId.includes(s)
+      && (!want.movie || s.directMovies === true))
     : [];
+  const directTmdb = byTmdbId.filter((s) => s.directAlways === true);
+  const fallbackTmdb = byTmdbId.filter((s) => s.directAlways !== true);
   const runDirect = async (source, byId) => {
     const started = Date.now();
     const diag = [];
@@ -743,8 +781,11 @@ async function resolveStreams({
   const idPromise = byImdbId.length
     ? Promise.all(byImdbId.map((s) => runDirect(s, true))).catch(() => [])
     : null;
-  const tmdbPromise = byTmdbId.length
-    ? Promise.all(byTmdbId.map((s) => runDirect(s, false))).catch(() => [])
+  const tmdbAlwaysPromise = directTmdb.length
+    ? Promise.all(directTmdb.map((s) => runDirect(s, false))).catch(() => [])
+    : null;
+  const tmdbPromise = fallbackTmdb.length
+    ? Promise.all(fallbackTmdb.map((s) => runDirect(s, false))).catch(() => [])
     : null;
 
   for (let qi = 0; qi < Math.min(queries.length, MAX_QUERIES); qi++) {
@@ -824,7 +865,13 @@ async function resolveStreams({
     const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
     await collectDirect(idPromise, streams.length ? Math.min(room, 1500) : room);
   }
-  // Plan B histórico: solo cuando las búsquedas y el directo por IMDb fallaron.
+  // CineHax se recoge siempre, igual que Embed69: son proveedores por ID que
+  // aportan servidores alternativos aunque las búsquedas ya hayan dado HLS.
+  if (tmdbAlwaysPromise) {
+    const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    await collectDirect(tmdbAlwaysPromise, streams.length ? Math.min(room, 1500) : room);
+  }
+  // Plan B histórico: solo cuando las búsquedas y los directos fallaron.
   if (!streams.length && tmdbPromise) {
     const waitMs = Math.max(8000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
     await collectDirect(tmdbPromise, waitMs);
@@ -898,6 +945,7 @@ module.exports = {
   ANIME_SOURCES,
   CARTOON_SOURCES,
   EMBED69,
+  CINEHAX,
   decorate,
   resultCache,
   SEARCH_TIMEOUT,
