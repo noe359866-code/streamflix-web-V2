@@ -96,9 +96,33 @@ function isPublicHost(host) {
  * se reconstruye el sufijo de BeamUp cuando solo llega el nombre interno y
  * se permite fijar la URL con PUBLIC_BASE_URL.
  */
-function baseUrl(req) {
-  const configured = String(process.env.PUBLIC_BASE_URL || process.env.ADDON_BASE_URL || '')
+/**
+ * Normaliza la URL configurada. Algunos despliegues de BeamUp exportan
+ * PUBLIC_BASE_URL/ADDON_BASE_URL con el nombre INTERNO del contenedor
+ * (`<hash>-<proyecto>`, sin dominio): ese enlace no resuelve y Stremio no
+ * puede instalar el addon. Si no hay punto en el host, se le añade el sufijo
+ * público, igual que cuando solo llega `x-forwarded-host`.
+ */
+function configuredBase() {
+  const raw = String(process.env.PUBLIC_BASE_URL || process.env.ADDON_BASE_URL || '')
     .trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(u.hostname);
+    if (!isLocal && !u.hostname.includes('.')) {
+      const suffix = String(process.env.BEAMUP_PUBLIC_SUFFIX || 'baby-beamup.club')
+        .trim().replace(/^\.+/, '');
+      u.hostname = `${u.hostname}.${suffix}`;
+    }
+    return u.toString().replace(/\/$/, '');
+  } catch (_) {
+    return raw;
+  }
+}
+
+function baseUrl(req) {
+  const configured = configuredBase();
   if (configured) return configured;
 
   const forwardedHost = firstHeader(req.headers['x-forwarded-host']);
@@ -301,6 +325,7 @@ const server = http.createServer((req, res) => {
       sources: ALL_SOURCES.length,
       activeSources: DEFAULT_SOURCES.length,
       blocked: blockedHosts().length,
+      publicBase: baseUrl(req),
       rev: BUILD_REV || null,
       node: process.version,
       uptime: Math.round(process.uptime()),
@@ -309,6 +334,9 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+    // El HTML también puede quedar cacheado en el borde: sin esto, un
+    // despliegue nuevo seguiría sirviendo la landing vieja.
+    applyNoCache(res);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(landingPage(req));
     return;

@@ -66,6 +66,24 @@ test('baseUrl: el sufijo de BeamUp es configurable', () => {
   });
 });
 
+test('baseUrl: un PUBLIC_BASE_URL con host interno de BeamUp se normaliza', () => {
+  withEnv({
+    PUBLIC_BASE_URL: 'https://7e2a912be9c9-kdrama-hls',
+    ADDON_BASE_URL: undefined, BEAMUP_PUBLIC_SUFFIX: undefined,
+  }, () => {
+    assert.equal(baseUrl({ headers: beamupHeaders }), PUBLIC);
+  });
+});
+
+test('baseUrl: ADDON_BASE_URL interno también se normaliza', () => {
+  withEnv({
+    PUBLIC_BASE_URL: undefined, ADDON_BASE_URL: 'https://7e2a912be9c9-kdrama-hls/',
+    BEAMUP_PUBLIC_SUFFIX: undefined,
+  }, () => {
+    assert.equal(baseUrl({ headers: beamupHeaders }), PUBLIC);
+  });
+});
+
 test('landingPage: el enlace de instalación apunta al dominio público', () => {
   withEnv({ PUBLIC_BASE_URL: undefined, ADDON_BASE_URL: undefined }, () => {
     const html = landingPage({ headers: beamupHeaders });
