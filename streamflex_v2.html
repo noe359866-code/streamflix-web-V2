@@ -430,6 +430,47 @@
     .episode-play{width:36px;height:36px;border-radius:50%;background:rgba(0,100,255,.2);border:1px solid var(--border-accent);display:flex;align-items:center;justify-content:center;transition:all var(--transition)}
     .episode-item:hover .episode-play{background:var(--accent);border-color:transparent}
     .episode-watched{color:var(--accent);font-size:.8rem;font-weight:700}
+    .episode-item.selected{background:rgba(0,100,255,.12)}
+    .episode-count{margin-left:auto;font-size:.72rem;font-weight:800;color:var(--text-muted);white-space:nowrap}
+    .episode-sources{margin:0 0 14px 52px;padding:14px;background:rgba(0,0,0,.28);border:1px solid var(--border-light);border-radius:14px}
+    .episode-sources .sources-head{font-size:.95rem}
+
+    @keyframes sfSpin{to{transform:rotate(360deg)}}
+    /* ===== SELECTOR DE VIDEOS ===== */
+    .sources-section{border-top:1px solid var(--border-light);padding-top:16px;margin-top:6px;display:none}
+    .sources-section.has-content{display:block}
+    .sources-head{display:flex;align-items:center;gap:8px;font-size:1.05rem;font-weight:900;margin-bottom:4px}
+    .sources-head i{color:var(--accent-hover)}
+    .sources-sub{font-size:.8rem;color:var(--text-muted);margin-bottom:14px}
+    .source-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:14px}
+    .source-btn{display:flex;align-items:center;gap:12px;text-align:left;background:var(--bg-card);border:1px solid var(--border-light);color:#fff;padding:12px 14px;border-radius:12px;cursor:pointer;font-family:inherit;transition:all var(--transition)}
+    .source-btn:hover,.source-btn:focus-visible{border-color:var(--accent);background:rgba(0,100,255,.12);transform:translateY(-1px);outline:none;box-shadow:0 0 0 3px rgba(0,100,255,.2)}
+    .source-icon{width:36px;height:36px;flex:0 0 36px;border-radius:50%;background:rgba(0,100,255,.18);display:flex;align-items:center;justify-content:center;color:var(--accent-hover)}
+    .source-name{display:block;font-weight:800;font-size:.9rem}
+    .source-detail{display:block;font-size:.72rem;color:var(--text-muted);margin-top:2px;word-break:break-all}
+    .source-badge{display:inline-block;font-size:.6rem;font-weight:900;letter-spacing:.04em;padding:1px 6px;border-radius:5px;background:rgba(0,100,255,.2);border:1px solid var(--border-accent);color:#9fd0ff;margin-left:6px;vertical-align:middle}
+    .source-badge.addon{background:rgba(224,64,251,.15);border-color:rgba(224,64,251,.45);color:#f4b8ff}
+    .source-badge.embed{background:rgba(255,193,7,.15);border-color:rgba(255,193,7,.45);color:#ffd970}
+    .source-badge.external{background:rgba(46,204,113,.15);border-color:rgba(46,204,113,.45);color:#9ff5c4}
+    .source-badge.mp4{background:rgba(255,107,107,.15);border-color:rgba(255,107,107,.45);color:#ffc0c0}
+    .addon-status{font-size:.78rem;color:var(--text-muted);margin:-4px 0 10px;display:none}
+    .addon-status.loading{display:block;color:#9fd0ff}
+    .addon-status.ok{display:block;color:#7fe0a0}
+    .addon-status.warn{display:block;color:#ffc07a}
+    .addon-note{margin-top:0;padding:10px 12px;font-size:.76rem}
+    .sources-note{font-size:.82rem;color:var(--text-secondary);background:rgba(255,255,255,.03);border:1px dashed var(--border-light);border-radius:12px;padding:14px;margin-bottom:12px;line-height:1.6}
+    .sources-note strong{color:#fff}
+    .source-manual-wrap{margin-top:14px;font-size:.82rem;color:var(--text-muted)}
+    .source-manual-wrap summary{cursor:pointer;font-weight:700;color:var(--text-secondary);margin-bottom:10px}
+    .source-manual{display:flex;gap:8px;flex-wrap:wrap}
+    .source-manual input{flex:1;min-width:190px;background:var(--bg-card);border:1px solid var(--border-light);color:#fff;border-radius:10px;padding:10px 12px;font-family:inherit;font-size:.85rem}
+    .source-manual input:focus{outline:none;border-color:var(--accent)}
+    .source-manual .btn-secondary{padding:10px 16px}
+    .sources-loading{display:flex;align-items:center;gap:10px;color:var(--text-muted);font-size:.9rem;padding:12px 0}
+    @media(max-width:600px){
+      .episode-sources{margin-left:0}
+      .source-list{grid-template-columns:1fr}
+    }
 
     /* ===== CUSTOM PLAYER ===== */
     #player-overlay{
@@ -451,6 +492,7 @@
     .player-subtitle{font-size:.8rem;color:rgba(255,255,255,.6);font-weight:500}
     #playerWrapper{flex:1;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
     #videoPlayer{width:100%;height:100%;max-height:100vh;object-fit:contain}
+    #fpFrame{width:100%;height:100%;border:0;background:#000;display:block}
 
     /* Center play button */
     .player-center-btn{
@@ -809,6 +851,7 @@
         <div class="modal-meta" id="modalMeta"></div>
         <p class="modal-desc" id="modalDesc"></p>
         <div class="modal-actions" id="modalActions"></div>
+        <div class="sources-section" id="modalSources"></div>
         <div class="episodes-section" id="modalEpisodes"></div>
       </div>
     </div>
@@ -816,15 +859,47 @@
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <script type="module">
-    import { createClient } from "https://esm.run/@supabase/supabase-js@2";
-
     // ===== Config =====
     const SUPABASE_URL = "https://vduluqzxctduatjxoihg.supabase.co";
     const SUPABASE_KEY = "sb_publishable_4tdeTl83HjLTM033spkP5Q_A_4G9aLP";
-    const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+    const URL_PARAMS = new URLSearchParams(location.search);
+    // Addon Hydra desplegado en BeamUp (probado: /manifest.json, /health y /stream/...).
+    // Se puede cambiar con ?addon=https://otro-servidor o desactivar con ?addon=off.
+    const DEFAULT_ADDON_URL = "https://7e2a912be9c9-kdrama-hls.baby-beamup.club";
+    const CINEMETA_URL = "https://v3-cinemeta.strem.io";
+    // ?demo=1 => datos de ejemplo locales, sin depender de Supabase (solo pruebas).
+    const DEMO_MODE = URL_PARAMS.get("demo") === "1";
+    const addonParam = URL_PARAMS.get("addon");
+    if (addonParam && addonParam !== "off") localStorage.setItem("sf_addon_url", addonParam.replace(/\/+$/, ""));
+    const ADDON_BASE = String(
+      (addonParam && addonParam !== "off")
+        ? addonParam
+        : (localStorage.getItem("sf_addon_url") || DEFAULT_ADDON_URL)
+    ).replace(/\/+$/, "");
+    const ADDON_ENABLED = addonParam !== "off" && !!ADDON_BASE;
+    let sbClient = null;
+    // Import dinámico: si el CDN falla, la página sigue funcionando (y muestra
+    // el error) en vez de quedarse en blanco con el módulo entero sin ejecutar.
+    async function getSb() {
+      if (sbClient) return sbClient;
+      if (DEMO_MODE) return null;
+      try {
+        const { createClient } = await import("https://esm.run/@supabase/supabase-js@2");
+        sbClient = createClient(SUPABASE_URL, SUPABASE_KEY);
+      } catch (e) { console.error("No se pudo cargar el cliente de Supabase", e); }
+      return sbClient;
+    }
     const VIEW_CATALOG = "catalog_recent";
     const TBL_SEASONS = "seasons";
     const TBL_EPISODES = "episodes";
+
+    // Nombres de columna que pueden contener un enlace reproducible.
+    const URL_KEY_RE = /(url|link|m3u8|hls|stream|video|src|file|enlace)/i;
+    const SKIP_KEY_RE = /(poster|backdrop|image|img|thumb|logo|cover|banner|trailer|website|homepage|imdb|tmdb|avatar)/i;
+    const LABEL_KEYS = ["name","label","server","servidor","quality","calidad","source","provider","audio","idioma","language","title","titulo"];
+    const FK_KEYS = ["show_id","series_id","serie_id","content_id","catalog_id","media_id","title_id","item_id","movie_id","pelicula_id","season_id","episode_id"];
+    const VIDEO_TABLE_RE = /(video|stream|source|link|enlace|reproduc|servidor)/i;
+    const DEFAULT_VIDEO_TABLES = ["videos","video_sources","streams","sources","links","enlaces","movie_videos","episode_videos"];
     const POSTER_FALLBACK = "https://via.placeholder.com/300x450/0b122e/ffffff?text=Sin+Poster";
     const BACKDROP_FALLBACK = "https://via.placeholder.com/1200x700/02051a/ffffff?text=StreamFlex";
 
@@ -837,6 +912,8 @@
     let currentPlayUrl = "";
     let controlsHideTimer = null;
     let searchTimeout = null;
+    let schemaCache = null, detailsToken = 0, currentSources = [];
+    const sourceCache = new Map();
 
     // ===== DOM =====
     const header = document.getElementById("header");
@@ -872,6 +949,7 @@
     const modalMeta = document.getElementById("modalMeta");
     const modalDesc = document.getElementById("modalDesc");
     const modalActions = document.getElementById("modalActions");
+    const modalSources = document.getElementById("modalSources");
     const modalEpisodes = document.getElementById("modalEpisodes");
     const closeModalBtn = document.getElementById("modalCloseBtn");
 
@@ -919,7 +997,7 @@
       const t = document.createElement("div");
       t.className = `toast ${type}`;
       const icons = {info:"ph-info",fav:"ph-heart-fill",error:"ph-warning-circle",success:"ph-check-circle"};
-      t.innerHTML = `<i class="ph ${icons[type]||icons.info}"></i>${msg}`;
+      t.innerHTML = `<i class="ph ${icons[type]||icons.info}"></i>${escapeHtml(msg)}`;
       c.appendChild(t);
       setTimeout(() => t.remove(), 3200);
     }
@@ -928,11 +1006,21 @@
     function escapeHtml(str) {
       return String(str ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
     }
+    function foldText(v) {
+      return String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    }
     function normalizeItem(item) {
-      const t = String(item.type ?? "").toLowerCase().trim();
+      // Acepta los tipos en español (con/sin acento) que suelen venir de Supabase.
+      // Un "serie"/"película" mal normalizado hacia "movie" dejaba la ficha sin
+      // botón de reproducción ni listado de episodios.
+      const t = foldText(item.type ?? "");
       let type = t;
-      if (type === "pelicula") type = "movie";
-      if (!["series","live","movie"].includes(type)) type = "movie";
+      if (["pelicula","peliculas","movie","movies","film","films","cine"].includes(t)) type = "movie";
+      else if (["serie","series","seriado","tv","show","shows","temporadas"].includes(t)) type = "series";
+      else if (["live","envivo","directo","endirecto","tv en vivo","en vivo"].includes(t)) type = "live";
+      else if (!["series","live","movie"].includes(type)) {
+        type = (item.seasons || item.temporadas || item.episodes) ? "series" : "movie";
+      }
       return { ...item, type, title: item.title ?? "Sin título", desc: item.desc ?? "", poster: item.poster || POSTER_FALLBACK, backdrop: item.backdrop || "" };
     }
     function typeLabel(type) {
@@ -949,6 +1037,416 @@
       if (isNaN(s)) return "0:00";
       const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = Math.floor(s % 60);
       return h > 0 ? `${h}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}` : `${m}:${String(sec).padStart(2,"0")}`;
+    }
+
+    // ===== FUENTES DE VIDEO =====
+    // El enlace puede estar en `url`, `video_url`, `stream_url`, en un array o
+    // JSON (`sources`, `links`, `videos`), o en una tabla relacionada. Estas
+    // funciones reúnen TODOS los enlaces para que el usuario pueda elegir.
+    function isPlayable(value) {
+      if (typeof value !== "string") return false;
+      const v = value.trim();
+      return /^(https?:\/\/|\/\/|blob:)/i.test(v)
+        && !/\.(jpe?g|png|webp|gif|svg|ico|bmp|css|js)(\?|#|$)/i.test(v);
+    }
+    function prettyKey(key) {
+      let k = String(key);
+      for (let i = 0; i < 3; i++) k = k.replace(/^(url|link|stream|video|enlace|src|file|source)[_\-. ]+/i, "");
+      k = k.replace(/[_\-.]+/g, " ").trim();
+      return k ? k.replace(/\b\w/g, c => c.toUpperCase()) : "Video";
+    }
+    function rowLabel(row, fallback) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return fallback;
+      const parts = [];
+      for (const k of LABEL_KEYS) {
+        const v = row[k];
+        if (typeof v === "string" && v.trim() && !isPlayable(v) && parts.length < 3 && !parts.includes(v.trim())) parts.push(v.trim());
+      }
+      return parts.length ? parts.join(" · ") : fallback;
+    }
+    function collectSources(input, fallback = "Video") {
+      const out = [];
+      const walk = (val, label, depth = 0) => {
+        if (val == null || depth > 4) return;
+        if (typeof val === "string") {
+          const text = val.trim();
+          if (isPlayable(text)) { out.push({ url: text, label: label || fallback }); return; }
+          if (/^[\[{]/.test(text) && /(url|m3u8|link|stream)/i.test(text)) {
+            try { walk(JSON.parse(text), label, depth + 1); } catch {}
+          }
+          return;
+        }
+        if (Array.isArray(val)) { val.forEach(v => walk(v, label, depth + 1)); return; }
+        if (typeof val !== "object") return;
+        const objLabel = rowLabel(val, label || fallback);
+        for (const [k, v] of Object.entries(val)) {
+          if (k === "__table" || SKIP_KEY_RE.test(k)) continue;
+          if (typeof v === "string" && isPlayable(v) && (URL_KEY_RE.test(k) || depth > 0)) {
+            out.push({
+              url: v.trim(),
+              label: /^(url|link|enlace)$/i.test(k) ? objLabel : `${objLabel} · ${prettyKey(k)}`,
+            });
+          } else if (v && (typeof v === "object" || (typeof v === "string" && /^[\[{]/.test(v.trim())))) {
+            walk(v, prettyKey(k), depth + 1);
+          }
+        }
+      };
+      walk(input, fallback);
+      return dedupeSources(out);
+    }
+    function dedupeSources(list) {
+      const seen = new Set(), clean = [];
+      for (const s of list) {
+        if (!s || typeof s.url !== "string") continue;
+        const url = s.url.trim();
+        if (!isPlayable(url) || seen.has(url)) continue;
+        seen.add(url);
+        clean.push({ ...s, url, label: s.label || "Video", detail: s.detail || "", hls: /m3u8/i.test(url) });
+      }
+      return clean;
+    }
+    function hostOf(url) {
+      try { return new URL(url, location.href).hostname.replace(/^www\./, ""); }
+      catch { return "Enlace directo"; }
+    }
+    // ===== ADDON EN VIVO (HYDRA) =====
+    const addonCache = new Map(), imdbCache = new Map();
+    async function fetchWithTimeout(url, ms = 15000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try { return await fetch(url, { signal: ctrl.signal, cache: "no-store" }); }
+      finally { clearTimeout(timer); }
+    }
+    function imdbIdFor(row) {
+      if (!row || typeof row !== "object") return "";
+      const preferred = ["imdb_id","imdbId","imdb","stremio_id","meta_id","external_id","id"];
+      for (const k of [...preferred, ...Object.keys(row)]) {
+        const v = row[k];
+        if (typeof v === "string") {
+          const m = v.match(/tt\d{5,}/);
+          if (m) return m[0];
+        }
+      }
+      return "";
+    }
+    // Si el catálogo no trae IMDb, se resuelve el título con Cinemeta (el mismo
+    // servicio que usa Stremio) para poder pedir streams al addon.
+    async function resolveImdbId(item) {
+      const direct = imdbIdFor(item);
+      if (direct) return direct;
+      if (!ADDON_ENABLED || !item?.title) return "";
+      const key = `${item.type}|${item.title}|${item.year || ""}`;
+      if (imdbCache.has(key)) return imdbCache.get(key);
+      const type = item.type === "series" ? "series" : "movie";
+      const q = encodeURIComponent(String(item.title).trim().slice(0, 70));
+      if (!q) return "";
+      try {
+        const res = await fetchWithTimeout(`${CINEMETA_URL}/catalog/${type}/top/search=${q}.json`, 9000);
+        if (!res.ok) throw new Error(`Cinemeta HTTP ${res.status}`);
+        const json = await res.json();
+        const clean = v => foldText(v).replace(/[^a-z0-9]/g, "");
+        const wanted = clean(item.title);
+        const metas = Array.isArray(json.metas) ? json.metas : [];
+        const matches = metas.map(m => {
+          const name = clean(m.name || m.title || "");
+          let score = name === wanted ? 3
+            : (name && (name.includes(wanted) || wanted.includes(name)) ? 2 : 0);
+          const yr = String(m.releaseInfo || m.year || "").slice(0, 4);
+          if (item.year && yr === String(item.year)) score += 2;
+          return { id: imdbIdFor(m), score };
+        }).filter(x => x.id && x.score >= 2).sort((a, b) => b.score - a.score);
+        const best = matches[0]?.id || "";
+        imdbCache.set(key, best);
+        return best;
+      } catch (e) {
+        console.warn("No se pudo resolver el ID de IMDb:", e);
+        imdbCache.set(key, "");
+        return "";
+      }
+    }
+    // Devuelve los streams del addon como fuentes seleccionables. Se llama DESPUÉS
+    // de pintar los enlaces locales: la búsqueda en las webs puede tardar ~40 s.
+    async function fetchAddonStreams(item, season, episode) {
+      if (!ADDON_ENABLED) return [];
+      const key = `${item.id}|${season ?? ""}|${episode ?? ""}`;
+      if (addonCache.has(key)) return addonCache.get(key);
+      if (DEMO_MODE) {
+        const mock = dedupeSources([
+          { url: "https://test-streams.mux.dev/pts_shift/master.m3u8", label: "Hydra · 720p · HLS", detail: "Hydra · datos de ejemplo", addon: true },
+          { url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", label: "Hydra · MP4", detail: "Hydra · datos de ejemplo", addon: true },
+          { url: "https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite", label: "Hydra · 1080p · MP4", detail: "Hydra · MP4 directo", addon: true, mp4: true },
+          { url: "https://freepelis.com/pelicula/parasite_E434497/?vod=1080p", label: "Hydra · Abrir en el navegador", detail: "Hydra · enlace externo (puede pedir cuenta)", addon: true, external: true },
+          { url: "https://facilitoplay.com/e/pelicula/27205", label: "Hydra · Reproductor embebido", detail: "Hydra · datos de ejemplo", addon: true, embed: true },
+        ]);
+        addonCache.set(key, mock);
+        return mock;
+      }
+      const imdb = await resolveImdbId(item);
+      if (!imdb) { addonCache.set(key, []); return []; }
+      const type = item.type === "series" ? "series" : "movie";
+      const id = type === "series" && Number.isFinite(season) && Number.isFinite(episode)
+        ? `${imdb}:${season}:${episode}` : imdb;
+      // Ojo: encodeURIComponent() convertiría ":" en %3A y el addon no
+      // reconocería el ID de episodio. `id` solo contiene tt\d+ y números.
+      const url = `${ADDON_BASE}/stream/${type}/${id}.json`;
+      try {
+        const res = await fetchWithTimeout(url, 45000);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const list = (Array.isArray(json.streams) ? json.streams : []).map((st, i) => {
+          const lines = String(st.title || st.description || "").split("\n");
+          const label = (lines[0] || "").trim() || `Stream ${i + 1}`;
+          const extra = (lines[1] || "").trim();
+          // Hydra también entrega `externalUrl` (iframe embebido o enlace
+          // externo marcado con `external: true`). El externo se abre en
+          // pestaña nueva: es una web completa, no un reproductor embebible.
+          if (!st.url && st.externalUrl) {
+            const ext = String(st.externalUrl);
+            const isExternal = st.external === true;
+            return {
+              url: ext,
+              label: label || (isExternal ? "Hydra · Abrir en el navegador" : "Hydra · Reproductor embebido"),
+              detail: extra ? `Hydra · ${extra}` : `Hydra · ${isExternal ? "enlace externo" : "reproductor embebido"}`,
+              addon: true,
+              ...(isExternal ? { external: true } : { embed: true }),
+            };
+          }
+          return {
+            url: st.url,
+            label,
+            detail: extra ? `Hydra · ${extra}` : "Hydra · enlace directo",
+            addon: true,
+            // Los MP4 se reproducen en Stremio y en <video> sin hls.js.
+            // Se etiquetan para que no parezcan HLS.
+            ...(/\.mp4/i.test(String(st.url)) ? { mp4: true } : {}),
+          };
+        });
+        const sources = dedupeSources(list);
+        addonCache.set(key, sources);
+        return sources;
+      } catch (e) {
+        console.warn("Addon Hydra no disponible:", e.message);
+        addonCache.set(key, []);
+        return [];
+      }
+    }
+
+    function pgVal(v) {
+      const text = String(v);
+      return /^[A-Za-z0-9_\-.:]+$/.test(text) ? text : `"${text.replace(/"/g, '\\"')}"`;
+    }
+    function itemIds(item) {
+      return [item?.id, item?.show_id, item?.series_id, item?.content_id,
+        item?.imdb_id, item?.tmdb_id, item?.media_id]
+        .filter(v => v !== null && v !== undefined && v !== "").map(String);
+    }
+
+    // ===== DESCOBRIR ESQUEMA Y CONSULTAR SUPABASE =====
+    // Se lee el OpenAPI de PostgREST para saber qué tablas/columnas existen
+    // realmente; así el front no depende de un único nombre de columna.
+    async function getSchema() {
+      if (schemaCache) return schemaCache;
+      schemaCache = {};
+      if (DEMO_MODE) return schemaCache;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/`, {
+          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+        });
+        if (res.ok) {
+          const spec = await res.json();
+          const defs = spec.definitions || spec.components?.schemas || {};
+          for (const [name, def] of Object.entries(defs)) {
+            schemaCache[name] = Object.keys(def.properties || {});
+          }
+        }
+      } catch (e) { console.warn("Esquema de Supabase no disponible:", e); }
+      return schemaCache;
+    }
+    function colsOf(schema, table) { return schema[table] || []; }
+    async function queryRows(table, filters = [], orderCol = "", diag = []) {
+      try {
+        const client = await getSb();
+        if (!client) return [];
+        let q = client.from(table).select("*");
+        if (filters.length) q = q.or(filters.map(f => `${f.col}.eq.${f.value}`).join(","));
+        if (orderCol) q = q.order(orderCol);
+        const { data, error } = await q.limit(1000);
+        if (error) { if (diag.length < 12) diag.push(`${table}: ${error.message}`); return []; }
+        return data || [];
+      } catch (e) { if (diag.length < 12) diag.push(`${table}: ${e.message}`); return []; }
+    }
+    // Un OR con columnas de tipos distintos (uuid vs texto) puede fallar entero;
+    // se reintenta columna por columna para no perder los enlaces válidos.
+    async function queryRowsAny(table, fks, ids, orderCol = "", diag = []) {
+      for (const id of ids.slice(0, 3)) {
+        let rows = await queryRows(table, fks.map(col => ({ col, value: pgVal(id) })), orderCol, diag);
+        if (rows.length) return rows;
+        for (const col of fks) {
+          rows = await queryRows(table, [{ col, value: pgVal(id) }], "", diag);
+          if (rows.length) return rows;
+        }
+      }
+      return [];
+    }
+    async function fetchVideoRows(ids, diag = []) {
+      const unique = [...new Set(ids.filter(v => v !== null && v !== undefined && v !== "").map(String))];
+      if (!unique.length || DEMO_MODE) return [];
+      const schema = await getSchema();
+      let tables = Object.keys(schema).filter(t =>
+        VIDEO_TABLE_RE.test(t) && ![VIEW_CATALOG, TBL_SEASONS, TBL_EPISODES].includes(t));
+      if (!tables.length) tables = DEFAULT_VIDEO_TABLES.slice();
+      const rows = [];
+      for (const table of tables.slice(0, 10)) {
+        const cols = colsOf(schema, table);
+        const fks = cols.length ? cols.filter(c => /_id$/i.test(c)).slice(0, 8) : [];
+        let found = [];
+        if (fks.length) {
+          found = await queryRowsAny(table, fks, unique, "", diag);
+        } else {
+          for (const fk of FK_KEYS.slice(0, 6)) {
+            found = await queryRows(table, [{ col: fk, value: pgVal(unique[0]) }], "", diag);
+            if (found.length) break;
+          }
+        }
+        found.forEach(r => rows.push({ ...r, __table: table }));
+      }
+      return rows;
+    }
+    async function fetchRelatedSources(ids, diag = []) {
+      const rows = await fetchVideoRows(ids, diag);
+      return dedupeSources(rows.flatMap(r => collectSources(r, prettyKey(r.__table || "Video"))));
+    }
+    let lastSourceDiag = [];
+    async function sourcesFor(target, ids, label = "Video", namespace = "") {
+      const key = `${namespace}|${label}|${ids.filter(Boolean).map(String).join("|")}`;
+      if (sourceCache.has(key)) return sourceCache.get(key);
+      const direct = collectSources(target, label);
+      let related = [], diag = [];
+      try { related = await fetchRelatedSources(ids, diag); } catch (e) { console.warn(e); }
+      lastSourceDiag = diag.filter(d => /permission|denied|jwt|rls|policy|403|401/i.test(d));
+      const all = dedupeSources([...direct, ...related]);
+      sourceCache.set(key, all);
+      return all;
+    }
+
+    // ===== ESTRUCTURA DE SERIES (tolerante a cualquier esquema) =====
+    function numField(row, keys) {
+      for (const k of keys) {
+        const v = row?.[k];
+        if (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))) return Number(v);
+      }
+      return null;
+    }
+    function seasonNumber(row, idx) {
+      return numField(row, ["season_number","season_num","season","temporada","seasonNumber"]) ?? idx + 1;
+    }
+    function episodeNumber(row) {
+      return numField(row, ["episode_number","episode_num","episode","episodio","number","num","episodeNumber"]);
+    }
+    function seasonName(row, n) {
+      return String(row?.name ?? row?.title ?? row?.season_name ?? row?.nombre ?? `Temporada ${n}`);
+    }
+    function embeddedEpisodes(item) {
+      const raw = item.episodes ?? item.temporadas ?? item.seasons ?? item.videos ?? item.links;
+      let val = raw;
+      if (typeof val === "string") { try { val = JSON.parse(val); } catch { return []; } }
+      if (Array.isArray(val)) return val.filter(v => v && typeof v === "object");
+      if (val && typeof val === "object") {
+        const list = [];
+        for (const [k, v] of Object.entries(val)) {
+          const arr = Array.isArray(v) ? v : (v?.episodes || v?.videos || []);
+          arr.forEach(ep => {
+            if (!ep || typeof ep !== "object") return;
+            const n = Number(k);
+            list.push({ ...ep, season_number: ep.season_number ?? (Number.isFinite(n) ? n : undefined) });
+          });
+        }
+        return list;
+      }
+      return [];
+    }
+    async function loadSeriesStructure(item) {
+      const diag = [];
+      if (DEMO_MODE) return { seasons: demoStructure(item), diag };
+      const schema = await getSchema();
+      const seasonCols = colsOf(schema, TBL_SEASONS);
+      const episodeCols = colsOf(schema, TBL_EPISODES);
+      const ids = itemIds(item);
+
+      const seasonFks = (seasonCols.length ? seasonCols.filter(c => /_id$/i.test(c)) : FK_KEYS).slice(0, 8);
+      const seasons = await queryRowsAny(TBL_SEASONS, seasonFks, ids,
+        seasonCols.includes("season_number") ? "season_number" : "", diag);
+
+      const seasonIds = seasons.map(s => s.id).filter(v => v !== null && v !== undefined);
+      const epSeasonCol = episodeCols.length
+        ? (episodeCols.find(c => /^(season_id|seasons_id|temporada_id|seasonid)$/i.test(c)) || "season_id")
+        : "season_id";
+      let eps = [];
+      if (seasonIds.length) {
+        try {
+          const client = await getSb();
+          if (!client) throw new Error("Cliente de Supabase no disponible");
+          const { data, error } = await client.from(TBL_EPISODES).select("*").in(epSeasonCol, seasonIds).limit(1000);
+          if (error) diag.push(`episodios por temporada: ${error.message}`);
+          else eps = data || [];
+        } catch (e) { diag.push(`episodios por temporada: ${e.message}`); }
+      }
+      if (!eps.length) {
+        const epFks = (episodeCols.length
+          ? episodeCols.filter(c => /_id$/i.test(c) && c !== "season_id")
+          : FK_KEYS).slice(0, 8);
+        eps = await queryRowsAny(TBL_EPISODES, epFks, ids,
+          episodeCols.includes("episode_number") ? "episode_number" : "", diag);
+      }
+      if (!eps.length) {
+        const videoRows = await fetchVideoRows(ids, diag);
+        eps = videoRows.filter(r =>
+          numField(r, ["episode_number","episode","episodio","num"]) !== null ||
+          numField(r, ["season_number","season","temporada"]) !== null);
+      }
+      if (!eps.length) eps = embeddedEpisodes(item);
+      eps = eps.filter(e => e && typeof e === "object");
+
+      const seasonMeta = new Map();
+      seasons.forEach((row, i) => {
+        const n = seasonNumber(row, i);
+        seasonMeta.set(String(row.id ?? `idx${i}`), { n, name: seasonName(row, n) });
+      });
+      const groups = new Map();
+      eps.forEach((row, i) => {
+        const sid = row.season_id ?? row.seasonId ?? row.temporada_id;
+        let n = numField(row, ["season_number","season_num","season","temporada"]);
+        if (n === null && sid != null && seasonMeta.has(String(sid))) n = seasonMeta.get(String(sid)).n;
+        if (n === null || n < 0) n = 1;
+        if (!groups.has(n)) groups.set(n, []);
+        const eNum = episodeNumber(row) ?? groups.get(n).length + 1;
+        groups.get(n).push({
+          id: row.id ?? `${item.id}-t${n}-e${eNum}`,
+          row,
+          season_number: n,
+          episode_number: eNum,
+          title: String(row.title ?? row.name ?? row.episode_title ?? row.nombre ?? `Episodio ${eNum}`),
+          duration: row.duration ?? row.runtime ?? null,
+          sources: collectSources(row, `T${n} · Ep. ${eNum}`),
+        });
+      });
+
+      const result = [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([n, list]) => ({
+        number: n,
+        name: [...seasonMeta.values()].find(m => m.n === n)?.name || `Temporada ${n}`,
+        episodes: list.sort((a, b) => a.episode_number - b.episode_number),
+      }));
+      if (!result.length) {
+        const direct = await sourcesFor(item, ids, item.title);
+        if (direct.length) {
+          result.push({
+            number: 1, name: "Videos",
+            episodes: [{ id: item.id, row: item, season_number: 1, episode_number: 1,
+              title: item.title, duration: null, sources: direct }],
+          });
+        }
+      }
+      return { seasons: result, diag };
     }
 
     // ===== FAVORITES =====
@@ -1003,7 +1501,7 @@
         card.className = "card";
         card.setAttribute("role","button"); card.setAttribute("tabindex","0");
         const pct = it.duration ? Math.min(100, (it.time / it.duration) * 100) : 0;
-        const catItem = catalog.find(c => c.url === it.url);
+        const catItem = catalog.find(c => collectSources(c).some(src => src.url === it.url));
         const poster = catItem ? catItem.poster : POSTER_FALLBACK;
         card.innerHTML = `
           <img class="card-img" src="${poster}" alt="${escapeHtml(it.title)}" loading="lazy">
@@ -1221,13 +1719,27 @@
       progressBuffered.style.width = "0%";
       currentTimeEl.textContent = "0:00"; totalTimeEl.textContent = "0:00";
 
-      const isM3U8 = /\.m3u8($|\?)/i.test(url);
-      if (Hls.isSupported() && isM3U8) {
-        activeHls = new Hls({ startLevel: -1 });
+      // Si el CDN de hls.js no cargó, `Hls` no existe y antes se lanzaba un
+      // ReferenceError que impedía CUALQUIER reproducción. Ahora hay fallback
+      // a HLS nativo (Safari/iOS) o a un enlace directo, con avisos de error.
+      const HlsLib = typeof Hls !== "undefined" ? Hls : null;
+      const isM3U8 = /m3u8/i.test(url);
+      if (isM3U8 && HlsLib && HlsLib.isSupported()) {
+        activeHls = new HlsLib({ startLevel: -1 });
         activeHls.loadSource(url);
         activeHls.attachMedia(videoPlayer);
-        activeHls.on(Hls.Events.MANIFEST_PARSED, () => {
+        activeHls.on(HlsLib.Events.MANIFEST_PARSED, () => {
           videoPlayer.play().catch(() => {});
+        });
+        activeHls.on(HlsLib.Events.ERROR, (_evt, data) => {
+          if (!data?.fatal) return;
+          playerSpinner.classList.remove("show");
+          showToast("No se pudo cargar este video. Prueba con otro enlace.", "error");
+          try {
+            if (data.type === HlsLib.ErrorTypes.NETWORK_ERROR) activeHls.startLoad();
+            else if (data.type === HlsLib.ErrorTypes.MEDIA_ERROR) activeHls.recoverMediaError();
+            else { activeHls.destroy(); activeHls = null; }
+          } catch {}
         });
       } else {
         videoPlayer.src = url;
@@ -1246,12 +1758,59 @@
       showControls();
     }
 
+    // ===== REPRODUCTOR EMBEBIDO =====
+    // Algunas fuentes exigen un iframe VISIBLE, sin `sandbox` ni
+    // `referrerpolicy`, creado solo cuando el visitante elige la fuente. No se
+    // consulta ni se precarga el catálogo de ningún proveedor.
+    let activeEmbed = null;
+    function clearEmbed() {
+      if (activeEmbed) { try { activeEmbed.remove(); } catch {} activeEmbed = null; }
+      videoPlayer.style.display = "";
+    }
+    function playEmbed(url, title="Reproduciendo...", subtitle="") {
+      if (!url) { showToast("URL del reproductor no disponible", "error"); return; }
+      currentPlayUrl = url;
+      playerTitle.textContent = title;
+      playerSubtitle.textContent = subtitle;
+      playerOverlay.classList.add("on");
+      playerOverlay.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+      try { if (activeHls) { activeHls.destroy(); activeHls = null; } } catch {}
+      videoPlayer.pause(); videoPlayer.removeAttribute("src"); videoPlayer.load();
+      clearEmbed();
+      videoPlayer.style.display = "none";
+      playerSpinner.classList.remove("show");
+      playerCenterBtn.style.display = "none";
+      const frame = document.createElement("iframe");
+      frame.id = "fpFrame";
+      frame.src = url;
+      frame.title = `Reproductor de ${title}`;
+      frame.allow = "autoplay; fullscreen; picture-in-picture";
+      frame.allowFullscreen = true;
+      frame.setAttribute("allowfullscreen", "");
+      document.getElementById("playerWrapper").appendChild(frame);
+      activeEmbed = frame;
+      showControls();
+    }
+    // Avisos `postMessage` documentados: ready / unavailable / error.
+    window.addEventListener("message", e => {
+      if (!activeEmbed || !e.data || e.data.source !== "facilitoplay") return;
+      let origin = "";
+      try { origin = new URL(activeEmbed.src).origin; } catch {}
+      if (!origin || e.origin !== origin) return;
+      if (e.data.event === "ready") playerSpinner.classList.remove("show");
+      else if (e.data.event === "unavailable") showToast("Reproductor: este título aún no está disponible", "error");
+      else if (e.data.event === "error") showToast("Reproductor: ningún servidor funcionó en este idioma", "error");
+    });
+
     function closePlayer() {
       if (videoPlayer.currentTime > 0) {
         saveContinue(currentPlayUrl, playerTitle.textContent, videoPlayer.currentTime, videoPlayer.duration);
         renderContinue();
       }
       videoPlayer.pause(); videoPlayer.removeAttribute("src"); videoPlayer.load();
+      clearEmbed();
+      playerCenterBtn.style.display = "";
       playerOverlay.classList.remove("on"); playerOverlay.setAttribute("aria-hidden","true");
       document.body.style.overflow = "";
       try { if (activeHls) { activeHls.destroy(); activeHls = null; } } catch {}
@@ -1267,6 +1826,11 @@
     videoPlayer.addEventListener("durationchange", () => { totalTimeEl.textContent = formatTime(videoPlayer.duration); });
     videoPlayer.addEventListener("volumechange", updateMuteBtn);
     videoPlayer.addEventListener("ended", () => { updatePlayPauseBtn(); showControls(); });
+    videoPlayer.addEventListener("error", () => {
+      if (!videoPlayer.getAttribute("src") && !activeHls) return;
+      playerSpinner.classList.remove("show");
+      showToast("Este enlace no se puede reproducir. Elige otro video.", "error");
+    });
 
     document.getElementById("playerWrapper").addEventListener("mousemove", showControls);
     document.getElementById("playerWrapper").addEventListener("click", () => {
@@ -1321,6 +1885,180 @@
       videoPlayer.currentTime = ratio * (videoPlayer.duration || 0);
     });
 
+    // ===== SELECTOR DE VIDEOS (UI) =====
+    function spinnerLine(msg) {
+      return `<div class="sources-loading"><i class="ph ph-spinner-gap" style="animation:sfSpin .8s linear infinite"></i>${escapeHtml(msg)}</div>`;
+    }
+    function noLinksReason(item, isEpisode = false) {
+      const where = isEpisode ? "el episodio" : `la ficha de "${item.title}"`;
+      const extra = lastSourceDiag.length ? ` Diagnóstico: ${lastSourceDiag.slice(0, 2).join(" · ")}` : "";
+      return `Se buscaron enlaces en ${where} (url, video_url, stream_url, m3u8, sources/links…) y en tablas relacionadas (videos, streams, sources…). Revisa en Supabase que exista al menos un enlace y que el rol anónimo pueda leerlo (RLS). También puedes pegar un enlace abajo.${extra}`;
+    }
+    function makeSourceButton(src, index, ctx) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "source-btn";
+      btn.dataset.url = src.url;
+      btn.innerHTML = `
+        <span class="source-icon"><i class="ph ph-play-fill"></i></span>
+        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">HYDRA</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.external ? '<span class="source-badge external">EXTERNO</span>' : ""}${src.mp4 ? '<span class="source-badge mp4">MP4</span>' : ""}${src.hls && !src.embed && !src.external && !src.mp4 ? '<span class="source-badge">HLS</span>' : ""}</span>
+        <span class="source-detail">${escapeHtml(src.detail || hostOf(src.url))}</span></span>`;
+      btn.addEventListener("click", () => {
+        closeModal();
+        // Un enlace externo es una web completa con su propio muro de
+        // registro: se abre en pestaña nueva, no se mete en un iframe.
+        if (src.external) {
+          const a = document.createElement("a");
+          a.href = src.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.click();
+          showToast("Abriendo el enlace en una pestaña nueva", "info");
+          return;
+        }
+        if (src.embed) playEmbed(src.url, ctx.title, ctx.sub || "");
+        else playMedia(src.url, ctx.title, ctx.sub || "");
+      });
+      return btn;
+    }
+    function setAddonStatus(container, msg, kind = "loading") {
+      let el = container.querySelector(".addon-status");
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "addon-status";
+        container.appendChild(el);
+      }
+      el.className = `addon-status ${kind}`;
+      el.textContent = msg;
+    }
+    function renderSources(container, sources, ctx, opts = {}) {
+      container.innerHTML = "";
+      const head = document.createElement("div");
+      head.className = "sources-head";
+      head.innerHTML = `<i class="ph ph-play-circle"></i> ${escapeHtml(ctx.heading || "Videos disponibles")}${sources.length ? ` <span class="source-badge">${sources.length}</span>` : ""}`;
+      container.appendChild(head);
+      const sub = document.createElement("div");
+      sub.className = "sources-sub";
+      sub.textContent = sources.length
+        ? "Selecciona el enlace que quieres reproducir. Si uno falla, prueba con otro."
+        : "Aquí aparecerán los enlaces en cuanto estén configurados.";
+      container.appendChild(sub);
+      if (sources.length) {
+        const grid = document.createElement("div");
+        grid.className = "source-list";
+        sources.forEach((src, i) => grid.appendChild(makeSourceButton(src, i, ctx)));
+        container.appendChild(grid);
+      } else {
+        const note = document.createElement("div");
+        note.className = "sources-note";
+        note.innerHTML = `<strong>No se encontraron enlaces de video.</strong><br>${escapeHtml(opts.reason || noLinksReason(ctx.item || { title: ctx.title }))}`;
+        container.appendChild(note);
+      }
+      const status = document.createElement("div");
+      status.className = "addon-status";
+      container.appendChild(status);
+      const wrap = document.createElement("details");
+      wrap.className = "source-manual-wrap";
+      const summary = document.createElement("summary");
+      summary.textContent = "¿Tienes otro enlace? Pégalo para reproducirlo";
+      wrap.appendChild(summary);
+      const form = document.createElement("div");
+      form.className = "source-manual";
+      form.innerHTML = `<input type="text" inputmode="url" placeholder="https://servidor/video.m3u8 o .mp4" aria-label="Enlace de video"><button type="button" class="btn-secondary">Reproducir</button>`;
+      const playManual = () => {
+        const v = form.querySelector("input").value.trim();
+        if (!isPlayable(v)) { showToast("Pega un enlace http(s) válido", "error"); return; }
+        closeModal();
+        playMedia(v, ctx.title, ctx.sub || "");
+      };
+      form.querySelector("button").addEventListener("click", playManual);
+      form.querySelector("input").addEventListener("keydown", e => {
+        if (e.key === "Enter") { e.preventDefault(); playManual(); }
+      });
+      wrap.appendChild(form);
+      container.appendChild(wrap);
+      if (opts.addonStatus) setAddonStatus(container, opts.addonStatus);
+    }
+    // Añade los streams del addon SIN borrar lo que ya se pintó (ni lo que el
+    // usuario hubiera escrito en el campo manual).
+    function appendAddonSources(container, sources, ctx) {
+      const added = [];
+      if (!sources.length) return added;
+      let grid = container.querySelector(".source-list");
+      if (!grid) {
+        const note = container.querySelector(".sources-note");
+        if (note) note.remove();
+        grid = document.createElement("div");
+        grid.className = "source-list";
+        const sub = container.querySelector(".sources-sub");
+        if (sub) {
+          sub.textContent = "Selecciona el enlace que quieres reproducir. Si uno falla, prueba con otro.";
+          sub.after(grid);
+        } else container.appendChild(grid);
+      }
+      const existing = new Set([...grid.querySelectorAll(".source-btn")].map(b => b.dataset.url));
+      sources.forEach(src => {
+        if (!src.url || existing.has(src.url)) return;
+        existing.add(src.url);
+        grid.appendChild(makeSourceButton(src, grid.children.length, ctx));
+        added.push(src);
+      });
+      const badge = container.querySelector(".sources-head .source-badge");
+      if (badge) badge.textContent = String(grid.querySelectorAll(".source-btn").length);
+      if (added.length && !container.querySelector(".addon-note")) {
+        const note = document.createElement("div");
+        note.className = "sources-note addon-note";
+        note.innerHTML = "<strong>Enlaces de Hydra.</strong> Los HLS pueden exigir cabeceras Referer/Origin o el proxy de Stremio; los MP4 se reproducen directamente. Las fuentes EMBED abren un reproductor embebido aquí; las EXTERNO se abren en una pestaña nueva y pueden pedir cuenta en esa web. Si no carga, prueba otro enlace o pega uno manual.";
+        grid.after(note);
+      }
+      return added;
+    }
+    // Pinta primero los enlaces locales y, en segundo plano, consulta Hydra.
+    async function showItemSources(item, ids, ctx, token, container = modalSources, opts = {}) {
+      container.classList.add("has-content");
+      container.innerHTML = spinnerLine("Buscando videos disponibles…");
+      const local = await sourcesFor(item, ids, item.title);
+      if (token !== detailsToken) return;
+      currentSources = local;
+      renderSources(container, local, ctx, { reason: noLinksReason(item) });
+      if (!ADDON_ENABLED) return;
+      setAddonStatus(container, "Buscando streams en Hydra…", "loading");
+      const addon = await fetchAddonStreams(item, opts.season, opts.episode);
+      if (token !== detailsToken || !container.isConnected) return;
+      currentSources = dedupeSources([...local, ...addon]);
+      const added = appendAddonSources(container, addon, ctx);
+      setAddonStatus(container,
+        added.length ? `${added.length} streams de Hydra disponibles.`
+          : "Hydra no devolvió streams para este título (o no se pudo resolver su ID de IMDb).",
+        added.length ? "ok" : "warn");
+    }
+    async function showEpisodeSources(ep, item, holder, rowEl, token) {
+      if (holder.dataset.loaded === "1") return;
+      holder.innerHTML = spinnerLine("Buscando videos del episodio…");
+      const ids = [ep.id, ep.row?.id, ep.row?.episode_id, item.id]
+        .filter(v => v !== null && v !== undefined && v !== "").map(String);
+      let list = await sourcesFor(ep.row, ids, ep.title, String(ep.id));
+      if (!list.length) list = await sourcesFor(item, [item.id], item.title, "show-fallback");
+      if (token !== detailsToken || !rowEl.classList.contains("selected")) return;
+      const ctx = {
+        title: item.title,
+        sub: `${item.title} · T${ep.season_number} E${ep.episode_number} · ${ep.title}`,
+        heading: `Videos · T${ep.season_number} E${ep.episode_number}`,
+        item,
+      };
+      renderSources(holder, list, ctx, { compact: true, reason: noLinksReason(item, true) });
+      holder.dataset.loaded = "1";
+      if (!ADDON_ENABLED) return;
+      setAddonStatus(holder, `Buscando streams en Hydra (T${ep.season_number}E${ep.episode_number})…`, "loading");
+      const addon = await fetchAddonStreams(item, ep.season_number, ep.episode_number);
+      if (token !== detailsToken || !holder.isConnected || !rowEl.classList.contains("selected")) return;
+      const added = appendAddonSources(holder, addon, ctx);
+      setAddonStatus(holder,
+        added.length ? `${added.length} streams de Hydra disponibles.`
+          : "Hydra no devolvió streams para este episodio.",
+        added.length ? "ok" : "warn");
+    }
+
     // ===== MODAL =====
     function openModal() {
       lastFocusEl = document.activeElement;
@@ -1328,87 +2066,183 @@
       closeModalBtn.focus();
     }
     function closeModal() {
-      modal.classList.remove("on"); document.body.style.overflow = "";
-      modalEpisodes.innerHTML = ""; modalActions.innerHTML = "";
+      detailsToken++;                 // invalida cargas asíncronas pendientes
+      modal.classList.remove("on");
+      if (!playerOverlay.classList.contains("on")) document.body.style.overflow = "";
+      modalEpisodes.innerHTML = ""; modalActions.innerHTML = ""; modalSources.innerHTML = "";
       modalEpisodes.classList.remove("has-content");
+      modalSources.classList.remove("has-content");
       if (lastFocusEl?.focus) lastFocusEl.focus();
     }
     closeModalBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
 
+    function buildFavButton(item) {
+      const btn = document.createElement("button");
+      const paint = () => {
+        const fav = isFav(item);
+        btn.className = `btn-fav${fav ? " active" : ""}`;
+        btn.innerHTML = fav ? '<i class="ph ph-heart-fill"></i> En Mi Lista' : '<i class="ph ph-heart"></i> Mi Lista';
+      };
+      paint();
+      btn.addEventListener("click", () => { toggleFav(item); paint(); });
+      return btn;
+    }
+
+    function renderSeasonEpisodes(season, item, container, token) {
+      container.innerHTML = "";
+      const title = document.createElement("h3");
+      title.className = "season-title";
+      title.innerHTML = `<i class="ph ph-calendar-blank"></i> ${escapeHtml(season.name)}`;
+      container.appendChild(title);
+      season.episodes.forEach(ep => {
+        const row = document.createElement("div");
+        row.className = "episode-item";
+        row.setAttribute("tabindex", "0");
+        row.setAttribute("role", "button");
+        row.setAttribute("aria-expanded", "false");
+        row.setAttribute("aria-label", `T${ep.season_number} E${ep.episode_number}: ${ep.title}`);
+        const count = ep.sources.length;
+        row.innerHTML = `
+          <div class="episode-num">${ep.episode_number}</div>
+          <div class="episode-info">${escapeHtml(ep.title)}
+            ${ep.duration ? `<span>${escapeHtml(ep.duration)} min</span>` : ""}
+          </div>
+          <div class="episode-count">${count ? `${count} ${count === 1 ? "video" : "videos"}` : "ver videos"}</div>
+          <div class="episode-play"><i class="ph ph-play-fill"></i></div>`;
+        const holder = document.createElement("div");
+        holder.className = "episode-sources";
+        holder.style.display = "none";
+        const toggle = async () => {
+          const open = !row.classList.contains("selected");
+          container.querySelectorAll(".episode-item.selected").forEach(el => {
+            el.classList.remove("selected");
+            el.setAttribute("aria-expanded", "false");
+            const h = el.nextElementSibling;
+            if (h?.classList.contains("episode-sources")) h.style.display = "none";
+          });
+          row.classList.toggle("selected", open);
+          row.setAttribute("aria-expanded", String(open));
+          holder.style.display = open ? "block" : "none";
+          if (open) {
+            holder.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            await showEpisodeSources(ep, item, holder, row, token);
+          }
+        };
+        row.addEventListener("click", toggle);
+        row.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+        });
+        container.appendChild(row);
+        container.appendChild(holder);
+      });
+    }
+
     async function openDetails(item) {
+      const token = ++detailsToken;
+      currentSources = [];
       openModal();
       modalTitle.textContent = item.title;
       modalDesc.textContent = item.desc || "Sin descripción.";
       modalMeta.innerHTML = buildMeta(item);
-      const bg = item.backdrop || item.poster || BACKDROP_FALLBACK;
-      modalBackdrop.style.backgroundImage = `url(${bg})`;
-      modalActions.innerHTML = ""; modalEpisodes.innerHTML = "";
+      modalBackdrop.style.backgroundImage = `url(${item.backdrop || item.poster || BACKDROP_FALLBACK})`;
+      modalActions.innerHTML = ""; modalEpisodes.innerHTML = ""; modalSources.innerHTML = "";
       modalEpisodes.classList.remove("has-content");
+      modalSources.classList.remove("has-content");
 
-      // Fav button in modal
-      const favBtn = document.createElement("button");
-      favBtn.className = `btn-fav${isFav(item) ? " active" : ""}`;
-      favBtn.innerHTML = isFav(item) ? '<i class="ph ph-heart-fill"></i> En Mi Lista' : '<i class="ph ph-heart"></i> Mi Lista';
-      favBtn.addEventListener("click", () => {
-        toggleFav(item);
-        favBtn.className = `btn-fav${isFav(item) ? " active" : ""}`;
-        favBtn.innerHTML = isFav(item) ? '<i class="ph ph-heart-fill"></i> En Mi Lista' : '<i class="ph ph-heart"></i> Mi Lista';
-      });
+      const favBtn = buildFavButton(item);
+      const ids = itemIds(item);
+      const ctx = {
+        title: item.title,
+        sub: typeLabel(item.type),
+        heading: "Videos disponibles",
+        item,
+      };
 
       if (item.type !== "series") {
-        if (item.url) {
-          const btn = document.createElement("button");
-          btn.className = `btn-primary${item.type==="live" ? " btn-live" : ""}`;
-          btn.innerHTML = item.type === "live" ? `<span class="live-dot"></span> Ver en Vivo` : `<i class="ph ph-play-fill"></i> Reproducir`;
-          btn.addEventListener("click", () => { closeModal(); playMedia(item.url, item.title); });
-          modalActions.appendChild(btn);
-        }
-        modalActions.appendChild(favBtn);
+        const playBtn = document.createElement("button");
+        playBtn.className = `btn-primary${item.type === "live" ? " btn-live" : ""}`;
+        playBtn.innerHTML = item.type === "live"
+          ? `<span class="live-dot"></span> Ver en Vivo`
+          : `<i class="ph ph-play-fill"></i> Reproducir`;
+        playBtn.addEventListener("click", async () => {
+          // Incluye también los streams que ya llegaron del addon en vivo.
+          const list = currentSources.length ? currentSources : await sourcesFor(item, ids, item.title);
+          if (token !== detailsToken) return;
+          if (list.length === 1) { closeModal(); playMedia(list[0].url, item.title); }
+          else {
+            modalSources.scrollIntoView({ behavior: "smooth", block: "center" });
+            showToast(list.length ? `Elige uno de los ${list.length} videos` : "No hay enlaces: pega uno manualmente",
+              list.length ? "info" : "error");
+          }
+        });
+        const chooseBtn = document.createElement("button");
+        chooseBtn.className = "btn-secondary";
+        chooseBtn.innerHTML = `<i class="ph ph-list-bullets"></i> Elegir video`;
+        chooseBtn.addEventListener("click", () => modalSources.scrollIntoView({ behavior: "smooth", block: "center" }));
+        modalActions.append(playBtn, chooseBtn, favBtn);
+
+        // La lista de videos se muestra SIEMPRE (aunque no haya enlaces locales)
+        // y se completa en segundo plano con los streams de Hydra.
+        await showItemSources(item, ids, ctx, token);
         return;
       }
 
-      // Series
+      // Series: temporadas -> episodios -> videos de cada episodio
       const epsBtn = document.createElement("button");
       epsBtn.className = "btn-secondary";
       epsBtn.innerHTML = `<i class="ph ph-list-bullets"></i> Episodios`;
-      epsBtn.addEventListener("click", () => modalEpisodes.scrollIntoView({ behavior:"smooth" }));
-      modalActions.appendChild(epsBtn);
-      modalActions.appendChild(favBtn);
-
-      modalEpisodes.innerHTML = `<div class="empty-state"><i class="ph ph-spinner-gap" style="animation:spin .8s linear infinite"></i><p>Cargando episodios…</p></div>`;
-      modalEpisodes.classList.add("has-content");
-
-      const { data: seasons, error: sErr } = await sb.from(TBL_SEASONS).select("id,name,season_number").eq("show_id", item.id).order("season_number");
-      if (sErr || !seasons?.length) { modalEpisodes.innerHTML = `<div class="empty-state"><i class="ph ph-television-simple"></i><p>Sin temporadas disponibles.</p></div>`; return; }
-
-      const seasonIds = seasons.map(s => s.id);
-      const { data: eps, error: eErr } = await sb.from(TBL_EPISODES).select("*").in("season_id", seasonIds).order("episode_number");
-      if (eErr || !eps?.length) { modalEpisodes.innerHTML = `<div class="empty-state"><i class="ph ph-film-slash"></i><p>Sin episodios disponibles.</p></div>`; return; }
-
-      modalEpisodes.innerHTML = "";
-      seasons.forEach(season => {
-        const seasonEps = eps.filter(e => e.season_id === season.id);
-        if (!seasonEps.length) return;
-        const h = document.createElement("h3");
-        h.className = "season-title"; h.innerHTML = `<i class="ph ph-calendar-blank"></i> ${escapeHtml(season.name || `Temporada ${season.season_number}`)}`;
-        modalEpisodes.appendChild(h);
-        seasonEps.forEach(ep => {
-          const row = document.createElement("div");
-          row.className = "episode-item"; row.setAttribute("tabindex","0");
-          row.innerHTML = `
-            <div class="episode-num">${ep.episode_number ?? "?"}</div>
-            <div class="episode-info">${escapeHtml(ep.title || "Episodio")}
-              ${ep.duration ? `<span>${ep.duration} min</span>` : ""}
-            </div>
-            <div class="episode-play"><i class="ph ph-play-fill"></i></div>
-          `;
-          const go = () => { closeModal(); playMedia(ep.url, ep.title || item.title, `${season.name} · Ep. ${ep.episode_number}`); };
-          row.addEventListener("click", go);
-          row.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" ") { e.preventDefault(); go(); }});
-          modalEpisodes.appendChild(row);
-        });
+      epsBtn.addEventListener("click", () => modalEpisodes.scrollIntoView({ behavior: "smooth" }));
+      const addonBtn = document.createElement("button");
+      addonBtn.className = "btn-secondary";
+      addonBtn.innerHTML = `<i class="ph ph-cloud-arrow-down"></i> Streams Hydra`;
+      addonBtn.addEventListener("click", async () => {
+        await showItemSources(item, ids,
+          { ...ctx, heading: "Streams de Hydra (T1E1)" }, token, modalSources,
+          { season: 1, episode: 1 });
+        modalSources.scrollIntoView({ behavior: "smooth", block: "center" });
       });
+      modalActions.append(epsBtn, addonBtn, favBtn);
+      modalEpisodes.classList.add("has-content");
+      modalEpisodes.innerHTML = spinnerLine("Cargando temporadas y episodios…");
+
+      const { seasons, diag } = await loadSeriesStructure(item);
+      if (token !== detailsToken) return;
+      modalEpisodes.innerHTML = "";
+
+      if (!seasons.length) {
+        const note = document.createElement("div");
+        note.className = "empty-state";
+        note.innerHTML = `<i class="ph ph-television-simple"></i><p>Sin temporadas ni episodios disponibles.</p>`;
+        if (diag.length) {
+          const small = document.createElement("small");
+          small.style.cssText = "display:block;margin-top:8px;opacity:.7;max-width:600px";
+          small.textContent = `Diagnóstico: ${diag.slice(0, 3).join(" · ")}`;
+          note.appendChild(small);
+        }
+        modalEpisodes.appendChild(note);
+        // Sin episodios en Supabase, al menos se consulta el addon para T1E1.
+        await showItemSources(item, ids, ctx, token, modalSources, { season: 1, episode: 1 });
+        return;
+      }
+
+      const select = document.createElement("select");
+      select.className = "season-select";
+      select.setAttribute("aria-label", "Seleccionar temporada");
+      seasons.forEach(season => {
+        const opt = document.createElement("option");
+        opt.value = String(season.number);
+        opt.textContent = `${season.name} · ${season.episodes.length} episodios`;
+        select.appendChild(opt);
+      });
+      const listWrap = document.createElement("div");
+      modalEpisodes.append(select, listWrap);
+      const showSeason = () => {
+        const season = seasons.find(s => s.number === Number(select.value)) || seasons[0];
+        renderSeasonEpisodes(season, item, listWrap, token);
+      };
+      select.addEventListener("change", showSeason);
+      showSeason();
     }
 
     // ===== TAB SWITCHING =====
@@ -1501,8 +2335,10 @@
     // ===== HERO ACTIONS =====
     heroPlayBtn.addEventListener("click", () => {
       if (!featured) return;
-      if (featured.type === "series") openDetails(featured);
-      else playMedia(featured.url, featured.title);
+      if (featured.type === "series") { openDetails(featured); return; }
+      const first = collectSources(featured, featured.title)[0];
+      if (first) playMedia(first.url, featured.title);
+      else openDetails(featured);
     });
     heroInfoBtn.addEventListener("click", () => featured && openDetails(featured));
     heroFavBtn.addEventListener("click", () => featured && toggleFav(featured));
@@ -1512,6 +2348,58 @@
     document.querySelector(".logo").addEventListener("click", () => switchTab("inicio"));
     document.querySelector(".logo").addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" ") { e.preventDefault(); switchTab("inicio"); }});
 
+    // ===== DATOS DE EJEMPLO (solo ?demo=1) =====
+    const DEMO_HLS = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
+    const DEMO_MP4 = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+    function demoPoster(title, hue) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="hsl(${hue},70%,28%)"/><stop offset="1" stop-color="#02051a"/></linearGradient></defs><rect width="300" height="450" fill="url(#g)"/><circle cx="230" cy="90" r="90" fill="rgba(255,255,255,.06)"/><text x="22" y="230" fill="#fff" font-family="sans-serif" font-size="27" font-weight="bold">${escapeHtml(title)}</text></svg>`;
+      return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    }
+    function buildDemoCatalog() {
+      const rows = [
+        { id: "demo-1", type: "película", title: "Horizonte Final", year: 2026, genre: "Ciencia ficción",
+          desc: "Dos enlaces: uno en el campo url y otro en video_url_hd.",
+          url: DEMO_HLS, video_url_hd: DEMO_MP4 },
+        { id: "demo-2", type: "movie", title: "La Última Ciudad", year: 2025, genre: "Drama",
+          desc: "Enlaces guardados como JSON en la columna sources.",
+          sources: JSON.stringify([
+            { name: "Filemoon · 720p", url: DEMO_HLS },
+            { name: "Respaldo · MP4", url: DEMO_MP4 },
+          ]) },
+        { id: "demo-3", type: "serie", title: "Ecos del Tiempo", year: 2026, genre: "Suspenso",
+          desc: "Serie con dos temporadas y varios enlaces por episodio." },
+        { id: "demo-4", type: "live", title: "Canal 24/7", genre: "Entretenimiento",
+          desc: "Canal en vivo con un enlace HLS.", url: DEMO_HLS },
+        { id: "demo-5", type: "movie", title: "Sin Enlaces", year: 2024, genre: "Prueba",
+          desc: "Sin videos en la base de datos: muestra el aviso y permite pegar un enlace." },
+      ];
+      return rows.map((r, i) => normalizeItem({
+        ...r, poster: demoPoster(r.title, 210 + i * 28), backdrop: demoPoster(r.title, 210 + i * 28),
+      }));
+    }
+    function demoStructure(item) {
+      if (item.type !== "series") return [];
+      const nombres = ["El comienzo", "Ecos del pasado", "La señal", "Nuevo rumbo", "El reencuentro", "El final"];
+      return [1, 2].map(n => ({
+        number: n,
+        name: `Temporada ${n}`,
+        episodes: [1, 2, 3].map(e => {
+          const row = {
+            id: `${item.id}-t${n}-e${e}`, season_id: `season-${n}`,
+            season_number: n, episode_number: e,
+            title: nombres[(n - 1) * 3 + e - 1], duration: 42 + e,
+            url: DEMO_HLS,
+            ...(e === 2 ? { video_url_hd: DEMO_MP4 } : {}),
+          };
+          return {
+            id: row.id, row, season_number: n, episode_number: e,
+            title: row.title, duration: row.duration,
+            sources: collectSources(row, `T${n} · Ep. ${e}`),
+          };
+        }),
+      }));
+    }
+
     // ===== LOAD =====
     async function loadCatalog() {
       // Show skeletons
@@ -1519,9 +2407,21 @@
       renderSkeletons(seriesHomeRow, 6);
       renderSkeletons(moviesHomeRow, 6);
       try {
-        const { data, error } = await sb.from(VIEW_CATALOG).select("*").order("created_at", { ascending: false });
-        if (error) throw error;
-        catalog = (data || []).map(normalizeItem);
+        let rows;
+        if (DEMO_MODE) {
+          rows = buildDemoCatalog();
+          const badge = document.createElement("div");
+          badge.style.cssText = "position:fixed;bottom:12px;left:12px;z-index:9998;background:#0064ff;color:#fff;font:700 12px sans-serif;padding:8px 12px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.5)";
+          badge.textContent = "MODO DEMO · datos de ejemplo (quita ?demo=1 para usar Supabase)";
+          document.body.appendChild(badge);
+        } else {
+          const client = await getSb();
+          if (!client) throw new Error("No se pudo cargar el cliente de Supabase (revisa la conexión con el CDN)");
+          const { data, error } = await client.from(VIEW_CATALOG).select("*").order("created_at", { ascending: false });
+          if (error) throw error;
+          rows = data || [];
+        }
+        catalog = rows.map(normalizeItem);
         if (!catalog.length) {
           heroTitle.textContent = "Sin contenido";
           heroDesc.textContent = "Agrega contenido desde Supabase.";

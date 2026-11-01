@@ -6,7 +6,7 @@
  *   ID de IMDb -> título(s) -> búsqueda en las webs configuradas ->
  *   ficha -> episodio equivalente -> embeds -> .m3u8
  *
- * Fuentes (todas se pueden filtrar con ADDON_SOURCES):
+ * Fuentes (TODAS activas por defecto; ADDON_SOURCES solo para depurar):
  *   dyt              DoramasYT
  *   dfx-dfx/dfi/dsa  DoramasFlix (.co), DoramasFlix.in, Doramasia
  *   wp-tdr/wp-dex/wp-dfb  TuDorama, DoramaExpress, DoramasFlix.beer
@@ -17,6 +17,11 @@
  *                    VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie
  *   an-yt            AnimeYT (API propia + Mytsumi; pasa por lector público)
  *   dr-prs/dr-lat    DoramasPrincess y DoramasLat
+ *   e69              Embed69 (directo por IMDb, sin búsqueda por título)
+ *   chx              CineHax (directo por TMDB, sin búsqueda por título)
+ *   fpy              FacilitoPlay (embed por TMDB; NO devuelve HLS)
+ *   fpl              FreePelis (búsqueda por título: MP4 directos + enlace
+ *                    externo; hoy NO publica HLS)
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -31,6 +36,10 @@ const pelis = require('./pelis');
 const animeyt = require('./animeyt');
 const princess = require('./princess');
 const doramaslat = require('./doramaslat');
+const embed69 = require('./embed69');
+const cinehax = require('./cinehax');
+const facilitoplay = require('./facilitoplay');
+const freepelis = require('./freepelis');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
@@ -38,16 +47,41 @@ const { withTimeout, isHlsUrl, qualityRank, dedupeBy, log } = require('./util');
 
 const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
 
+/**
+ * El addon es "solo HLS" salvo tres excepciones explícitas, marcadas desde
+ * su módulo: los embeds de FacilitoPlay (`kind: 'iframe'`), los enlaces
+ * externos de FreePelis (`kind: 'external'`) y los MP4 directos de FreePelis
+ * (`kind: 'video'`), que Stremio reproduce nativamente. Un MP4 sin esa marca
+ * sigue descartándose: otras fuentes no deben colar archivos.
+ */
+function isPlayableResult(r) {
+  return !!r && (isHlsUrl(r.url)
+    || (r.kind === 'video' && /^https?:\/\/.*\.mp4(?:\?|$)/i.test(r.url || ''))
+    || ((r.kind === 'iframe' || r.kind === 'external') && /^https?:\/\//i.test(r.externalUrl || '')));
+}
+
+/**
+ * Un enlace externo NO debe dar por buena una ronda de búsqueda: si solo
+ * tenemos "Abrir en FreePelis", hay que seguir intentando encontrar HLS con
+ * los demás títulos/consultas y darles tiempo a las fuentes directas por ID.
+ */
+function hasDirectStream(list) {
+  return (list || []).some((r) => isHlsUrl(r.url) || r.kind === 'iframe' || r.kind === 'video');
+}
+
 const SEARCH_TIMEOUT = 15000;
 const INFO_TIMEOUT = 15000;
 const DIRECT_TIMEOUT = 25000;
 const MAX_QUERIES = 3;
 const MAX_PER_SOURCE = 2;
+// Hydra muestra hasta un enlace por fuente activa: 24 fuentes, 24 enlaces.
+// Antes el tope era 12 y algunas fuentes quedaban fuera de la lista.
+const MAX_STREAMS = 24;
 
 /** Añade datos del match a cada stream para poder mostrarlos/etiquetarlos. */
 function decorate(list, cand, ep, label) {
   return (Array.isArray(list) ? list : [])
-    .filter((r) => r && isHlsUrl(r.url))
+    .filter(isPlayableResult)
     .map((r) => ({
       ...r,
       source: r.source || label,
@@ -543,6 +577,156 @@ const DORAMASLAT = makeLibraryAdapter({
   getStreams: doramaslat.getStreams,
 });
 
+/**
+ * Embed69 no busca por título: indexa por ID de IMDb. Se registra como fuente
+ * `resolveById` para que el pipeline la lance EN PARALELO con las búsquedas y
+ * sus streams se mezclen con los de las demás webs.
+ */
+const EMBED69 = {
+  key: embed69.KEY,
+  label: embed69.SOURCE,
+  supportsMovies: true,
+  skipSearch: true,
+  async search() { return []; },
+  async resolve() { return []; },
+  async resolveById(imdbId, want, ctx = {}) {
+    const list = await embed69.getStreams({
+      imdbId,
+      movie: !!want.movie,
+      season: want.season,
+      episode: want.episode,
+      probe: !!ctx.deepDiag,
+    });
+    return decorate(list, { title: ctx.title || '' }, {
+      season: want.season,
+      episode: want.movie ? null : want.episode,
+      exact: true,
+    }, embed69.SOURCE);
+  },
+};
+
+/**
+ * CineHax también va por ID (TMDB en este caso). `directMovies` permite que el
+ * atajo por TMDB se use en películas (el hook original era solo de series) y
+ * `directAlways` hace que sus streams se recojan siempre, no solo como plan B.
+ */
+const CINEHAX = {
+  key: cinehax.KEY,
+  label: cinehax.SOURCE,
+  supportsMovies: true,
+  skipSearch: true,
+  directMovies: true,
+  directAlways: true,
+  async search() { return []; },
+  async resolve() { return []; },
+  async resolveByTmdbId(tmdbId, want, ctx = {}) {
+    const list = await cinehax.getStreams({
+      tmdbId,
+      movie: !!want.movie,
+      season: want.season,
+      episode: want.episode,
+      title: ctx.title || '',
+      probe: !!ctx.deepDiag,
+    });
+    return decorate(list, { title: ctx.title || '' }, {
+      season: want.season,
+      episode: want.movie ? null : want.episode,
+      exact: true,
+    }, cinehax.SOURCE);
+  },
+};
+
+/**
+ * FacilitoPlay: mismas señas que CineHax (directo por TMDB, también en
+ * películas y siempre recogido), pero devuelve un embed en lugar de HLS.
+ */
+const FACILITOPLAY = {
+  key: facilitoplay.KEY,
+  label: facilitoplay.SOURCE,
+  supportsMovies: true,
+  skipSearch: true,
+  directMovies: true,
+  directAlways: true,
+  async search() { return []; },
+  async resolve() { return []; },
+  async resolveByTmdbId(tmdbId, want, ctx = {}) {
+    const list = facilitoplay.getStreams({
+      tmdbId,
+      movie: !!want.movie,
+      season: want.season,
+      episode: want.episode,
+      anime: !!(ctx && ctx.type === 'anime'),
+    });
+    return decorate(list, { title: ctx.title || '' }, {
+      season: want.season,
+      episode: want.movie ? null : want.episode,
+      exact: true,
+    }, facilitoplay.SOURCE);
+  },
+};
+
+/**
+ * FreePelis: fuente con buscador por título (películas y series). A diferencia
+ * de las fuentes directas por ID, participa en la búsqueda normal; su
+ * `resolve` construye la URL de la ficha/episodio y devuelve HLS si el sitio
+ * los publica, más un enlace externo claramente etiquetado.
+ */
+const FREEPELIS = {
+  key: freepelis.KEY,
+  label: freepelis.SOURCE,
+  supportsMovies: true,
+  async search(query) {
+    const hits = await freepelis.searchShows(query);
+    return (hits || []).map((h) => ({
+      title: h.title,
+      year: h.year,
+      ref: h.ref,
+      poster: h.poster,
+      kind: h.kind,
+    }));
+  },
+  async resolve(candidates, want, ctx = {}) {
+    const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+    for (const cand of candidates) {
+      const step = { ref: cand.ref, title: cand.title, kind: cand.kind || '?' };
+      if (!cand.ref) {
+        step.error = 'sin ficha';
+        diag.push(step);
+        continue;
+      }
+      if (want.movie && cand.kind === 'series') {
+        step.skipped = 'la ficha es una serie, no una película';
+        diag.push(step);
+        continue;
+      }
+      if (!want.movie && cand.kind === 'movie') {
+        step.skipped = 'la ficha es una película, no una serie';
+        diag.push(step);
+        continue;
+      }
+      try {
+        const ep = want.movie
+          ? { season: 1, episode: null, exact: true }
+          : { season: want.season, episode: want.episode, exact: true };
+        // eslint-disable-next-line no-await-in-loop
+        const list = await freepelis.getStreams(cand.ref, {
+          movie: !!want.movie, season: want.season, episode: want.episode,
+        }, { probe: !!ctx.deepDiag });
+        step.detail = list && list.diag ? list.diag : null;
+        const out = decorate(list, cand, ep, FREEPELIS.label);
+        step.hls = out.length;
+        diag.push(step);
+        if (out.length) return out;
+      } catch (e) {
+        step.error = e.message;
+        diag.push(step);
+        log('pipeline', `${FREEPELIS.key} ${cand.ref}:`, e.message);
+      }
+    }
+    return [];
+  },
+};
+
 const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
 const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
 const ANIME_SOURCES = anime.ACTIVE_SITES.map(makeAnimeAdapter);
@@ -551,19 +735,18 @@ const CARTOON_SOURCES = cartoons.ACTIVE_SITES.map((s) => makeSeriesAdapter(carto
 const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
 
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
+// Es un filtro EXPLÍCITO y opcional: por defecto Hydra usa TODAS las fuentes,
+// sin exclusiones experimentales ni desactivaciones implícitas.
 const ALL_SOURCES = [
   DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
-  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES,
+  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69, CINEHAX, FACILITOPLAY, FREEPELIS,
 ];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
-const WITH_EXPERIMENTAL = /^(1|true|si|sí)$/i.test(String(process.env.ADDON_EXPERIMENTAL || ''));
-// Las fuentes marcadas `experimental` (hoy solo animeyt) no entran por defecto:
-// dependen de un lector público para saltar Cloudflare y fallan a menudo.
 const DEFAULT_SOURCES = ONLY
   ? ALL_SOURCES.filter((s) => ONLY.includes(s.key) || ONLY.includes(s.label))
-  : ALL_SOURCES.filter((s) => !s.experimental || WITH_EXPERIMENTAL);
+  : ALL_SOURCES.slice();
 
 
 
@@ -652,7 +835,7 @@ async function resolveStreams({
   const absolute = info.videos && info.videos.length
     ? imdb.absoluteEpisode(info, want.season, want.episode)
     : null;
-  const ctx = { absolute, deepDiag: !!deepDiag, title: (info.names && info.names[0]) || '' };
+  const ctx = { absolute, deepDiag: !!deepDiag, title: (info.names && info.names[0]) || '', type: info.type || '' };
 
   const infoOut = {
     imdbId: parsed.imdbId,
@@ -669,37 +852,61 @@ async function resolveStreams({
   // 2) Búsqueda + 3) resolución, consulta por consulta.
   //    Si una consulta encuentra la ficha pero no da HLS, se prueba la siguiente.
   const activeSources = sources.filter((s) => !want.movie || s.supportsMovies !== false);
+  // Fuentes directas por ID (embed69): no tienen buscador y no deben aparecer
+  // como "0 resultados" en el diagnóstico de búsqueda.
+  const searchSources = activeSources.filter((s) => !s.skipSearch);
   const searchLog = [];
   const settled = [];
   let streams = [];
   let anyPick = false;
 
-  // Atajo independiente del título para fuentes que indexan por id de TMDB
-  // (hoy ninguna lo implementa, pero el hueco sigue disponible).
+  // Fuentes que indexan por ID (IMDb o TMDB) no necesitan título ni búsqueda:
+  // se lanzan aquí, en paralelo, y sus streams se recogen al final.
   const tmdbId = String((info && info.tmdbId) || '').replace(/\D/g, '');
-  const directSources = (!want.movie && tmdbId)
-    ? activeSources.filter((s) => typeof s.resolveByTmdbId === 'function')
+  const byImdbId = activeSources.filter((s) => typeof s.resolveById === 'function');
+  // El atajo por TMDB era originalmente un PLAN B de series: se conserva así
+  // salvo para fuentes que piden explícitamente correr también en películas
+  // (`directMovies`) y siempre (`directAlways`), como CineHax.
+  const byTmdbId = tmdbId
+    ? activeSources.filter((s) => typeof s.resolveByTmdbId === 'function'
+      && !byImdbId.includes(s)
+      && (!want.movie || s.directMovies === true))
     : [];
-  const directPromise = directSources.length ? Promise.all(directSources.map(async (source) => {
+  const directTmdb = byTmdbId.filter((s) => s.directAlways === true);
+  const fallbackTmdb = byTmdbId.filter((s) => s.directAlways !== true);
+  const runDirect = async (source, byId) => {
     const started = Date.now();
     const diag = [];
+    const query = byId ? `imdb:${parsed.imdbId}` : `tmdb:${tmdbId}`;
     try {
+      const call = byId
+        ? source.resolveById(parsed.imdbId, want, { ...ctx, diag })
+        : source.resolveByTmdbId(tmdbId, want, { ...ctx, diag });
       const list = await withTimeout(
-        source.resolveByTmdbId(tmdbId, want, { ...ctx, diag }),
+        call,
         Math.max(12000, Math.min(DIRECT_TIMEOUT, deadline - Date.now())),
         `direct ${source.key}`
       );
       return {
         source: source.key, label: source.label, direct: true,
-        query: `tmdb:${tmdbId}`, ms: Date.now() - started, streams: list || [], diag,
+        query, ms: Date.now() - started, streams: list || [], diag,
       };
     } catch (e) {
       return {
         source: source.key, label: source.label, direct: true,
-        query: `tmdb:${tmdbId}`, ms: Date.now() - started, error: e.message, streams: [], diag,
+        query, ms: Date.now() - started, error: e.message, streams: [], diag,
       };
     }
-  })).catch(() => []) : null;
+  };
+  const idPromise = byImdbId.length
+    ? Promise.all(byImdbId.map((s) => runDirect(s, true))).catch(() => [])
+    : null;
+  const tmdbAlwaysPromise = directTmdb.length
+    ? Promise.all(directTmdb.map((s) => runDirect(s, false))).catch(() => [])
+    : null;
+  const tmdbPromise = fallbackTmdb.length
+    ? Promise.all(fallbackTmdb.map((s) => runDirect(s, false))).catch(() => [])
+    : null;
 
   for (let qi = 0; qi < Math.min(queries.length, MAX_QUERIES); qi++) {
     const q = queries[qi];
@@ -708,7 +915,7 @@ async function resolveStreams({
     if (qi > 0 && Date.now() > deadline - 18000) break;
 
     // eslint-disable-next-line no-await-in-loop
-    const round = await Promise.all(activeSources.map((s) => searchSource(s, q, info, want)));
+    const round = await Promise.all(searchSources.map((s) => searchSource(s, q, info, want)));
     searchLog.push(...round.map((r) => ({
       source: r.source.key,
       query: r.query,
@@ -754,24 +961,40 @@ async function resolveStreams({
       }
     }));
     settled.push(...resolvedRound);
-    streams = settled.flatMap((s) => s.streams || []).filter((r) => r && isHlsUrl(r.url));
-    if (streams.length) break;
+    streams = settled.flatMap((s) => s.streams || []).filter(isPlayableResult);
+    if (hasDirectStream(streams)) break;
   }
 
-  // Si las búsquedas no dieron HLS, recoger el atajo por TMDB (ya lanzado).
-  if (!streams.length && directPromise) {
-    const waitMs = Math.max(8000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    const directSettled = await Promise.race([
-      directPromise,
+  const collectDirect = async (promise, waitMs) => {
+    const done = await Promise.race([
+      promise,
       new Promise((resolve) => {
         const t = setTimeout(() => resolve([]), waitMs);
         if (t && typeof t.unref === 'function') t.unref();
       }),
     ]).catch(() => []);
-    if (Array.isArray(directSettled) && directSettled.length) {
-      settled.push(...directSettled);
-      streams = settled.flatMap((x) => x.streams || []).filter((r) => r && isHlsUrl(r.url));
+    if (Array.isArray(done) && done.length) {
+      settled.push(...done);
+      streams = settled.flatMap((x) => x.streams || []).filter(isPlayableResult);
     }
+  };
+
+  // Embed69 se recoge SIEMPRE: aporta servidores alternativos aunque las webs
+  // ya hayan encontrado HLS. Se le da un margen corto si ya hay resultados.
+  if (idPromise) {
+    const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    await collectDirect(idPromise, hasDirectStream(streams) ? Math.min(room, 1500) : room);
+  }
+  // CineHax se recoge siempre, igual que Embed69: son proveedores por ID que
+  // aportan servidores alternativos aunque las búsquedas ya hayan dado HLS.
+  if (tmdbAlwaysPromise) {
+    const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    await collectDirect(tmdbAlwaysPromise, hasDirectStream(streams) ? Math.min(room, 1500) : room);
+  }
+  // Plan B histórico: solo cuando las búsquedas y los directos fallaron.
+  if (!hasDirectStream(streams) && tmdbPromise) {
+    const waitMs = Math.max(8000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    await collectDirect(tmdbPromise, waitMs);
   }
 
   if (!settled.length) {
@@ -799,12 +1022,22 @@ async function resolveStreams({
     return out;
   }
 
-  // 4) Solo HLS, sin duplicados, mejor calidad primero
-  const finalStreams = dedupeBy(streams, (r) => String(r.url).split('#')[0])
+  // 4) Streams reproducibles, sin duplicados, mejor calidad primero. Detrás
+  //    de los HLS van los iframes y, por último, los enlaces externos: son un
+  //    plan B, no streams directos. Se les reserva hueco en el tope.
+  const fallbackRank = (r) => (r.kind === 'external' ? 2 : r.kind === 'iframe' ? 1 : 0);
+  const ranked = dedupeBy(streams, (r) => String(r.url || r.externalUrl).split('#')[0])
     .sort((a, b) => (qualityRank(b.quality) - qualityRank(a.quality))
+      || (fallbackRank(a) - fallbackRank(b))
+      // A igual calidad, un HLS va antes que un MP4 (mejor adaptativo).
+      || ((a.kind === 'video' ? 1 : 0) - (b.kind === 'video' ? 1 : 0))
       || String(a.server || '').localeCompare(String(b.server || ''))
-      || String(a.source || '').localeCompare(String(b.source || '')))
-    .slice(0, 12);
+      || String(a.source || '').localeCompare(String(b.source || '')));
+  const direct = ranked.filter((r) => fallbackRank(r) === 0);
+  const fallbacks = ranked.filter((r) => fallbackRank(r) > 0);
+  const finalStreams = fallbacks.length
+    ? [...direct.slice(0, MAX_STREAMS - Math.min(fallbacks.length, 2)), ...fallbacks].slice(0, MAX_STREAMS)
+    : direct.slice(0, MAX_STREAMS);
   const out = {
     ok: finalStreams.length > 0,
     id,
@@ -827,7 +1060,7 @@ async function resolveStreams({
   };
 
   if (finalStreams.length) resultCache.set(cacheKey, out);
-  log('pipeline', `${id} → ${finalStreams.length} HLS`, `(${infoOut.names[0]} · ${out.ms} ms)`);
+  log('pipeline', `${id} → ${finalStreams.length} streams`, `(${infoOut.names[0]} · ${out.ms} ms)`);
   return out;
 }
 
@@ -835,12 +1068,17 @@ module.exports = {
   resolveStreams,
   DEFAULT_SOURCES,
   ALL_SOURCES,
+  MAX_STREAMS,
   makeSeriesAdapter,
   makeAnimeAdapter,
   DYT,
   DTP,
   ANIME_SOURCES,
   CARTOON_SOURCES,
+  EMBED69,
+  CINEHAX,
+  FACILITOPLAY,
+  FREEPELIS,
   decorate,
   resultCache,
   SEARCH_TIMEOUT,

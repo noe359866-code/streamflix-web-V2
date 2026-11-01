@@ -1,0 +1,72 @@
+name: Comprobar addon publicado (BeamUp)
+
+# Verificación bajo demanda del despliegue REAL. No despliega nada:
+# consulta /manifest.json, /health, la landing y dos endpoints de streams.
+on:
+  # GitHub solo registra `workflow_dispatch` desde la rama por defecto; en la
+  # rama de trabajo se ejecuta al pushear este mismo archivo.
+  push:
+    branches: [arena/5e3415bb-streamflix-web-v2]
+    paths:
+      - '.github/workflows/check-beamup-live.yml'
+      - 'stremio-kdramahls/scripts/probe-embed69.js'
+      - 'stremio-kdramahls/lib/embed69.js'
+      - 'stremio-kdramahls/scripts/probe-cinehax.js'
+      - 'stremio-kdramahls/lib/cinehax.js'
+      - 'stremio-kdramahls/lib/facilitoplay.js'
+      - 'stremio-kdramahls/lib/pipeline.js'
+      - 'stremio-kdramahls/addon.js'
+      - 'stremio-kdramahls/server.js'
+      - 'stremio-kdramahls/package.json'
+      - 'stremio-kdramahls/logo.png'
+      - 'stremio-kdramahls/test/hydra.test.js'
+      - 'stremio-kdramahls/scripts/check-beamup.mjs'
+      - 'streamflex_v2.html'
+      - 'stremio-kdramahls/scripts/probe-freepelis.js'
+      - 'stremio-kdramahls/lib/freepelis.js'
+      - 'stremio-kdramahls/test/freepelis.test.js'
+  workflow_dispatch:
+    inputs:
+      beamup_url:
+        description: 'URL pública del addon (vacío = la de producción)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependencias
+        run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
+      - name: Tests unitarios (292, incluye la marca Hydra)
+        run: npm --prefix stremio-kdramahls test
+
+      - name: Comprobar endpoints en vivo
+        env:
+          BEAMUP_URL: ${{ inputs.beamup_url }}
+        # Informativo: el addon publicado puede ir por detrás de la rama o
+        # estar detrás de Cloudflare. El resultado se lee en el log y no
+        # bloquea el resto de comprobaciones.
+        continue-on-error: true
+        run: npm --prefix stremio-kdramahls run check:live
+
+      - name: Sonda del proveedor Embed69 contra el sitio real
+        # Informativo: el sitio puede estar detrás de Cloudflare para las IP
+        # del runner; el resultado se lee en el log, no bloquea el workflow.
+        continue-on-error: true
+        run: npm --prefix stremio-kdramahls run probe:embed69
+
+      - name: Reconocimiento de CineHax (HTML real)
+        continue-on-error: true
+        run: npm --prefix stremio-kdramahls run probe:cinehax
+
+      - name: Sonda del proveedor FreePelis contra el sitio real
+        continue-on-error: true
+        run: npm --prefix stremio-kdramahls run probe:freepelis

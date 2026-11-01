@@ -1,12 +1,16 @@
 {
-  "name": "streamflix-kdrama-hls",
-  "version": "3.0.0",
-  "description": "Addon Stremio solo streams: resuelve títulos de IMDb en DoramasYT, DoramasFlix (.co/.in), Doramasia, TuDorama, DoramasFlix.beer, DeTodoPelículas, DoramasPrincess, DoramasLat, anime (Latanime, AnimeJara, InfinityAnime, AnimeYT), animación clásica (LACartoons, Danimados) y cine en español (VerPelículasUltra, Cuevana 3, PelisJuanita, LaMovie), y entrega únicamente HLS (.m3u8). Sin catálogo.",
+  "name": "hydra-addon",
+  "version": "3.6.0",
+  "description": "Addon Stremio Hydra: streams HLS, MP4 directos, reproductores embebidos y enlaces externos por ID de IMDb. Todas las fuentes activas, sin catálogo y sin mostrar nombres de proveedores.",
   "type": "commonjs",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "check:live": "node scripts/check-beamup.mjs",
+    "probe:embed69": "node scripts/probe-embed69.js",
+    "probe:cinehax": "node scripts/probe-cinehax.js",
+    "probe:freepelis": "node scripts/probe-freepelis.js"
   },
   "engines": {
     "node": ">=18"
