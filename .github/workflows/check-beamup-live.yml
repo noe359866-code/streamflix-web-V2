@@ -11,6 +11,7 @@ on:
       - '.github/workflows/check-beamup-live.yml'
       - 'stremio-kdramahls/scripts/probe-embed69.js'
       - 'stremio-kdramahls/lib/embed69.js'
+      - 'stremio-kdramahls/scripts/probe-cinehax.js'
   workflow_dispatch:
     inputs:
       beamup_url:
@@ -45,3 +46,7 @@ jobs:
         # del runner; el resultado se lee en el log, no bloquea el workflow.
         continue-on-error: true
         run: npm --prefix stremio-kdramahls run probe:embed69
+
+      - name: Reconocimiento de CineHax (HTML real)
+        continue-on-error: true
+        run: npm --prefix stremio-kdramahls run probe:cinehax
