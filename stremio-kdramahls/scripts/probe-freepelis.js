@@ -18,9 +18,17 @@
 
 const fpl = require('../lib/freepelis');
 
+// El buscador del sitio es irregular (a veces devuelve solo series o un
+// challenge vacío), así que cada caso prueba varias consultas equivalentes.
 const CASES = [
-  { label: 'Colisión (película)', query: 'colision', movie: true },
-  { label: 'Breaking Bad T1E1 (serie)', query: 'breaking bad', season: 1, episode: 1 },
+  {
+    label: 'Película (búsqueda por título)', movie: true,
+    queries: ['colision', 'parasito', 'parasite', 'verity'],
+  },
+  {
+    label: 'Breaking Bad T1E1 (serie)', season: 1, episode: 1,
+    queries: ['breaking bad'],
+  },
 ];
 
 (async () => {
@@ -30,14 +38,26 @@ const CASES = [
   let totalExternal = 0;
   for (const c of CASES) {
     try {
-      const hits = await fpl.searchShows(c.query);
       const wanted = c.movie ? 'movie' : 'series';
-      const hit = hits.find((h) => h.kind === wanted) || hits[0];
+      let hits = [];
+      let hit = null;
+      for (const q of c.queries) {
+        hits = await fpl.searchShows(q);
+        hit = hits.find((h) => h.kind === wanted);
+        if (hit) {
+          console.log(`  búsqueda: "${q}" → ${hits.length} fichas · ${hits.slice(0, 5).map((h) => `${h.kind}:${h.title}`).join(' | ')}`);
+          break;
+        }
+      }
+      // Si el sitio solo devuelve el tipo contrario, se prueba igualmente.
+      if (!hit) hit = hits[0];
       if (!hit) {
         console.log(`${c.label}: sin resultados en el buscador`);
         continue;
       }
-      console.log(`  búsqueda: ${hits.length} fichas · ${hits.slice(0, 5).map((h) => `${h.kind}:${h.title}`).join(' | ')}`);
+      if (!hits.some((h) => h.kind === wanted)) {
+        console.log(`  búsqueda: ${hits.length} fichas · ${hits.slice(0, 5).map((h) => `${h.kind}:${h.title}`).join(' | ')}`);
+      }
       if (hit.kind !== wanted) {
         console.log(`  aviso: sin fichas de ${wanted}; se prueba igualmente la primera (${hit.kind})`);
       }
