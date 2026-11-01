@@ -3,6 +3,11 @@ name: Comprobar addon publicado (BeamUp)
 # Verificación bajo demanda del despliegue REAL. No despliega nada:
 # consulta /manifest.json, /health, la landing y dos endpoints de streams.
 on:
+  # GitHub solo registra `workflow_dispatch` desde la rama por defecto; en la
+  # rama de trabajo se ejecuta al pushear este mismo archivo.
+  push:
+    branches: [arena/5e3415bb-streamflix-web-v2]
+    paths: ['.github/workflows/check-beamup-live.yml']
   workflow_dispatch:
     inputs:
       beamup_url:
