@@ -87,10 +87,12 @@ function toStream(r) {
   const reqHeaders = { ...(r.headers || {}) };
   if (!reqHeaders['User-Agent']) reqHeaders['User-Agent'] = 'Mozilla/5.0';
 
-  // Ni FacilitoPlay ni FreePelis publican enlaces directos: Stremio abre su
-  // `externalUrl` en el navegador. No se aplica el proxy de cabeceras porque
-  // no hay .m3u8 que descargar. `external: true` es una pista para la web
-  // (Stremio ignora campos desconocidos): abre una pestaña en vez de iframe.
+  // FacilitoPlay solo ofrece un iframe y FreePelis añade la ficha como
+  // respaldo: Stremio abre su `externalUrl` en el navegador. (Los MP4 de
+  // FreePelis NO pasan por aquí: van como `url` directa más abajo.) No se
+  // aplica el proxy de cabeceras porque no hay .m3u8 que descargar.
+  // `external: true` es una pista para la web (Stremio ignora campos
+  // desconocidos): abre una pestaña en vez de iframe.
   if ((r.kind === 'iframe' || r.kind === 'external') && r.externalUrl) {
     const isExternal = r.kind === 'external';
     return {
