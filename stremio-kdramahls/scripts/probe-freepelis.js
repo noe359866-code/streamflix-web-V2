@@ -37,6 +37,10 @@ const CASES = [
         console.log(`${c.label}: sin resultados en el buscador`);
         continue;
       }
+      console.log(`  búsqueda: ${hits.length} fichas · ${hits.slice(0, 5).map((h) => `${h.kind}:${h.title}`).join(' | ')}`);
+      if (hit.kind !== wanted) {
+        console.log(`  aviso: sin fichas de ${wanted}; se prueba igualmente la primera (${hit.kind})`);
+      }
       const want = c.movie
         ? { movie: true }
         : { season: c.season, episode: c.episode };

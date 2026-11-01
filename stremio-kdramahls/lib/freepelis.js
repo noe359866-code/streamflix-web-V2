@@ -284,7 +284,7 @@ async function getStreams(ref, want = {}, opts = {}) {
     if (opts.probe && list.diag) diag.resolve = list.diag;
     list.forEach(addHls);
   }
-  diag.hls = out.length;
+  diag.hls = out.filter((r) => !r.kind && isHlsUrl(r.url)).length;
 
   // Hoy es el único resultado real: abrir la ficha en el navegador.
   if (externalEnabled()) {
