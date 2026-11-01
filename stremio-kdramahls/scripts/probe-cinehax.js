@@ -44,6 +44,16 @@ const imdb = require('../lib/imdb');
     streams.slice(0, 4).forEach((s) => console.log(`  ${s.quality || '?'} · ${s.server || '?'} · ${String(s.url).slice(0, 130)}`));
   }
 
+  // Cobertura de series: el catálogo es irregular, se sondean varias fichas.
+  for (const [name, id] of [['Lupin', '96677'], ['Breaking Bad', '1396'], ['IT: Derry', '200875']]) {
+    const t0 = Date.now();
+    // eslint-disable-next-line no-await-in-loop
+    const streams = await cinehax.getStreams({ tmdbId: id, season: 1, episode: 1 });
+    total += streams.length;
+    console.log(`${name} T1E1 (TMDB ${id}) → ${streams.length} HLS en ${Date.now() - t0} ms · ${(streams.diag || {}).servers || 0} servidores`);
+    streams.slice(0, 2).forEach((s) => console.log(`  ${s.quality || '?'} · ${s.server || '?'} · ${String(s.url).slice(0, 110)}`));
+  }
+
   console.log(`\nTotal: ${total} streams`);
   process.exit(total ? 0 : 1);
 })().catch((e) => {

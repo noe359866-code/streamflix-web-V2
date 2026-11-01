@@ -105,8 +105,8 @@ function parseServers(html, pageUrl = '') {
   while ((m = btnRe.exec(s)) !== null) {
     const tag = m[0];
     const dataLabel = (/\bdata-label=["']([^"']*)["']/i.exec(tag) || [])[1];
-    const after = s.slice(m.index + tag.length, m.index + tag.length + 900);
-    const inner = after.split(/<\/button>/i)[0] || '';
+    const end = s.toLowerCase().indexOf('</button>', m.index + tag.length);
+    const inner = end > 0 ? s.slice(m.index + tag.length, end) : '';
     const text = stripTags(inner).replace(/no disponible/gi, '').trim().slice(0, 40);
     push(m[1], dataLabel || text || undefined);
   }
