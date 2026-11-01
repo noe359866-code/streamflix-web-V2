@@ -63,7 +63,7 @@ const checks = [
     run: () => get(`/health?v=${Date.now()}`, { timeout: 15000 }),
     validate: ({ status, body: h }) => status === 200 && h.ok === true,
     detail: r => `v${r.body.version} · uptime ${r.body.uptime}s · ${
-      Array.isArray(r.body.sources) ? r.body.sources.length : (r.body.sources || 0)} fuentes (${r.body.activeSources ?? '?'} activas)`,
+      Array.isArray(r.body.sources) ? r.body.sources.length : (r.body.sources || 0)} fuentes (${r.body.activeSources ?? '?'} activas) · base ${r.body.publicBase || '?'}`,
   },
   {
     name: 'landing / enlace de instalación',
