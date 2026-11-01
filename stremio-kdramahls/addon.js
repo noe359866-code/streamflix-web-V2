@@ -35,7 +35,9 @@ const manifest = {
     'serie de Stremio: HLS (.m3u8), MP4 directos, reproductores embebidos y ' +
     'enlaces externos. Sin catálogo, sin ajustes y sin nombres de proveedores: ' +
     'muchas cabezas, una sola lista de streams. Abre un título y elige un enlace.',
-  logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
+  // Ruta relativa: server.js la convierte en URL pública en /manifest.json.
+  // (El repo es privado, así que raw.githubusercontent.com devuelve 404.)
+  logo: '/logo.png',
   resources: ['stream'],
   types: ['movie', 'series'],
   idPrefixes: ['tt'],

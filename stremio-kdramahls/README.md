@@ -16,7 +16,7 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > Solo FreePelis puede emitir MP4 (van marcados con `kind: 'video'`); el
 > MP4/MKV de cualquier otra fuente se sigue descartando.
 
-## Hydra: marca neutra y todas las fuentes activas (v3.6.2)
+## Hydra: marca neutra y todas las fuentes activas (v3.6.3)
 
 - El manifiesto se llama **Hydra** (`id: com.streamflix.hydra`) y su descripción
   es genérica. El logo es el de la hidra de cinco cabezas.

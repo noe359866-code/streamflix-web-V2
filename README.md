@@ -94,7 +94,7 @@ Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 ---
 
-## Hydra (v3.6.2)
+## Hydra (v3.6.3)
 
 El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 24
 fuentes activas por defecto**, sin exclusiones experimentales ni filtros
@@ -107,9 +107,12 @@ documentación técnica; `/debug/<imdb>?reveal=1` (o `HYDRA_DEBUG_REVEAL=1`) los
 muestra solo para depurar.
 
 `ADDON_SOURCES` sigue disponible como filtro **explícito y opcional** para
-probar una fuente suelta; si no se define, se usan todas. `npm run check:live`
-verifica, sobre el addon publicado, el nombre/ID, que no haya nombres de
-proveedores en manifiesto/landing/streams y el número de fuentes activas.
+probar una fuente suelta; si no se define, se usan todas. El logo y la URL de
+instalación se sirven desde el propio addon (`/logo.png` y `/manifest.json`):
+el repo es privado, así que un enlace a `raw.githubusercontent.com` daría 404.
+`npm run check:live` verifica, sobre el addon publicado, el nombre/ID, el logo,
+la ausencia de nombres de proveedores en manifiesto/landing/streams y el número
+de fuentes activas.
 
 ```
 npm --prefix stremio-kdramahls test        # 295 tests
