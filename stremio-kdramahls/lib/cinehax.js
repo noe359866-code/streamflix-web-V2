@@ -97,11 +97,18 @@ function parseServers(html, pageUrl = '') {
   };
 
   let m;
-  const btnRe = /<button\b[^>]*\bdata-url=["']([^"']+)["'][^>]*>([\s\S]{0,400}?)<\/button>/gi;
+  // El contenido del botón puede pasar de 400 caracteres (iconos, etiquetas de
+  // idioma…), así que se captura solo la etiqueta de apertura y el texto se
+  // lee aparte, sin exigir que `</button>` quepa en el regex.
+  const btnRe = /<button\b[^>]*\bdata-url=["']([^"']+)["'][^>]*>/gi;
   // eslint-disable-next-line no-cond-assign
   while ((m = btnRe.exec(s)) !== null) {
-    const label = stripTags(m[2]).replace(/no disponible/gi, '').trim().slice(0, 40);
-    push(m[1], label || undefined);
+    const tag = m[0];
+    const dataLabel = (/\bdata-label=["']([^"']*)["']/i.exec(tag) || [])[1];
+    const after = s.slice(m.index + tag.length, m.index + tag.length + 900);
+    const inner = after.split(/<\/button>/i)[0] || '';
+    const text = stripTags(inner).replace(/no disponible/gi, '').trim().slice(0, 40);
+    push(m[1], dataLabel || text || undefined);
   }
   // El reproductor activo suele estar solo en el iframe (data-src diferido).
   const frameRe = /<iframe\b[^>]*\b(?:data-src|src)=["']([^"']+)["'][^>]*>/gi;
@@ -233,6 +240,7 @@ async function getStreams(opts = {}) {
     probe: !!opts.probe,
     serverHintFn: (e) => e.server || prettyServer(hostOf(e.url)),
   }).catch(() => []);
+  if (opts.probe && list.diag) diag.resolve = list.diag;
 
   // El mismo master puede llegar con el host en mayúsculas (URL directa) y en
   // minúsculas (escaneo del HTML): dedupe sin distinguir mayúsculas.

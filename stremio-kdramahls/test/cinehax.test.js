@@ -73,7 +73,7 @@ const FICHA = `
     <button id="server-btn-1" data-url="https://unlimplay.com/f/embed/movie/496243" data-st="ok" onclick="changeiFrameurl(this)">
       <span>UNLIMPLAY</span><span>No disponible</span>
     </button>
-    <button data-url="https://api.moviemaster.lat/e/movie/496243?skin=minimal&amp;autoplay=1"><span>MOVIEMASTER</span></button>
+    <button data-url="https://api.moviemaster.lat/e/movie/496243?skin=minimal&amp;autoplay=1"><span>MOVIEMASTER</span>${'<i>icono</i>'.repeat(80)}</button>
     <button data-url="https://videoapi.la/e/movie/496243?autoplay=1"><span>VIDEOAPI</span></button>
     <button data-url="https://tukiplay.com/embed/movie/496243?autoplay=1"><span>TUKIPLAY</span></button>
     <button data-url="https://facilitoplay.com/e/pelicula/496243"><span>FACILITOPLAY</span></button>
