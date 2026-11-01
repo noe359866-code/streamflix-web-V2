@@ -1,4 +1,4 @@
-# K-Drama HLS · Addon Stremio (solo streams)
+# Hydra · Addon Stremio (solo streams)
 
 Addon de Stremio que **solo devuelve streams**. No añade catálogos ni fichas:
 no vas a ver listas nuevas ni búsquedas dentro del addon.
@@ -15,6 +15,23 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > `externalUrl`.
 > Solo FreePelis puede emitir MP4 (van marcados con `kind: 'video'`); el
 > MP4/MKV de cualquier otra fuente se sigue descartando.
+
+## Hydra: marca neutra y todas las fuentes activas (v3.6.0)
+
+- El manifiesto se llama **Hydra** (`id: com.streamflix.hydra`) y su descripción
+  es genérica. El logo es el de la hidra de cinco cabezas.
+- **Las 24 fuentes están activas por defecto**: ya no hay exclusiones
+  experimentales ni desactivaciones implícitas. `ADDON_SOURCES` queda como
+  filtro explícito y opcional solo para depurar. El tope de streams es **24**
+  (`MAX_STREAMS`), uno por fuente.
+- Los nombres de los proveedores **no se muestran** en el manifiesto, la
+  landing, `/health`, la web ni en `name`/`title`/`description` de los streams
+  que ve Stremio. Siguen en el código, los logs y esta documentación técnica.
+  `/debug/<imdb>?reveal=1` (o `HYDRA_DEBUG_REVEAL=1`) los revela para depurar.
+- `npm run check:live` verifica todo esto contra el addon **publicado**:
+  `id`/`name`, ausencia de nombres de proveedores en manifiesto, landing y
+  streams, y el número de fuentes activas en `/health`.
+
 
 ## Qué hace exactamente
 
@@ -57,14 +74,15 @@ Si el título no existe en las webs, devuelve una lista vacía.
    El despliegue actual, comprobado el 2026-11-01, es:
    `https://7e2a912be9c9-kdrama-hls.baby-beamup.club/manifest.json`
 2. En Stremio: **Addons → Pegar URL del addon** (icono de pegar arriba a la derecha).
-3. Abre una serie y elige un stream de **K-Drama HLS**.
+3. Abre una serie y elige un stream de **Hydra**.
 
-Los streams se etiquetan con **servidor · calidad**, y debajo
-**audio · fuente · episodio**, por ejemplo:
+Los streams usan **marca neutra**: nunca aparece el nombre de una fuente.
+Arriba se ve formato y calidad; debajo audio, episodio y un número de enlace
+para distinguir opciones:
 
 ```
-Filemoon · 720p
-Sub Español · DoramasYT · E3
+Hydra · 720p · HLS
+Sub Español · E3 · Enlace 5
 ```
 
 > **Nota:** los streams usan cabeceras `Referer`/`Origin` (vía `proxyHeaders`,
@@ -82,7 +100,7 @@ streams** para los IDs `tt…`).
 
 Si aún así sigue apareciendo la versión antigua:
 
-1. `Addons → K-Drama HLS → Actualizar` (o desinstalar y volver a instalar).
+1. `Addons → Hydra → Actualizar` (o desinstalar y volver a instalar).
 2. Como último recurso, instala el manifest con un parámetro para saltar la
    caché: `.../manifest.json?v=230`. Stremio ignora la query al guardar el
    addon; solo sirve para esquivar la caché del borde.
@@ -518,7 +536,7 @@ ADDON_SOURCES=fpl                                                     # solo Fre
 | `FREEPELIS_BASE` | `https://freepelis.com` | dominio del catálogo de FreePelis |
 | `FREEPELIS_EXTERNAL` | `1` | `0` deja de emitir el enlace "Abrir en FreePelis" (mantiene MP4 y HLS) |
 | `FREEPELIS_MP4` | `1` | `0` deja de emitir los MP4 directos (mantiene HLS y el enlace externo) |
-| `ADDON_EXPERIMENTAL` | `0` | `1` enciende las fuentes marcadas `experimental` (hoy ninguna: `an-yt` ya entra por defecto) |
+| `HYDRA_DEBUG_REVEAL` | `0` | `1` muestra los nombres de las fuentes en `/debug` (por defecto están ocultos); también `/debug/<id>?reveal=1` |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
 | `DTP_BASE` | `https://detodopeliculas.nu` | dominio de DeTodoPelículas (por si cambia) |
@@ -665,7 +683,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 286 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy, fpl)
+npm test    # 292 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy, fpl, Hydra)
 ```
 
 Estructura:

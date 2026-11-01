@@ -863,7 +863,7 @@
     const SUPABASE_URL = "https://vduluqzxctduatjxoihg.supabase.co";
     const SUPABASE_KEY = "sb_publishable_4tdeTl83HjLTM033spkP5Q_A_4G9aLP";
     const URL_PARAMS = new URLSearchParams(location.search);
-    // Addon REAL desplegado en BeamUp (probado: /manifest.json, /health y /stream/...).
+    // Addon Hydra desplegado en BeamUp (probado: /manifest.json, /health y /stream/...).
     // Se puede cambiar con ?addon=https://otro-servidor o desactivar con ?addon=off.
     const DEFAULT_ADDON_URL = "https://7e2a912be9c9-kdrama-hls.baby-beamup.club";
     const CINEMETA_URL = "https://v3-cinemeta.strem.io";
@@ -1109,7 +1109,7 @@
       try { return new URL(url, location.href).hostname.replace(/^www\./, ""); }
       catch { return "Enlace directo"; }
     }
-    // ===== ADDON EN VIVO (BEAMUP) =====
+    // ===== ADDON EN VIVO (HYDRA) =====
     const addonCache = new Map(), imdbCache = new Map();
     async function fetchWithTimeout(url, ms = 15000) {
       const ctrl = new AbortController();
@@ -1172,11 +1172,11 @@
       if (addonCache.has(key)) return addonCache.get(key);
       if (DEMO_MODE) {
         const mock = dedupeSources([
-          { url: "https://test-streams.mux.dev/pts_shift/master.m3u8", label: "BeamUp · Servidor 1 · 720p", detail: "BeamUp · datos de ejemplo", addon: true },
-          { url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", label: "BeamUp · Respaldo · MP4", detail: "BeamUp · datos de ejemplo", addon: true },
-          { url: "https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite", label: "BeamUp · FreePelis · 1080p MP4", detail: "BeamUp · MP4 directo de la ficha", addon: true, mp4: true },
-          { url: "https://freepelis.com/pelicula/parasite_E434497/?vod=1080p", label: "BeamUp · FreePelis · Abrir en el navegador", detail: "BeamUp · ficha pública (puede pedir cuenta)", addon: true, external: true },
-          { url: "https://facilitoplay.com/e/pelicula/27205", label: "BeamUp · FacilitoPlay · Demo", detail: "BeamUp · reproductor embebido", addon: true, embed: true },
+          { url: "https://test-streams.mux.dev/pts_shift/master.m3u8", label: "Hydra · 720p · HLS", detail: "Hydra · datos de ejemplo", addon: true },
+          { url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", label: "Hydra · MP4", detail: "Hydra · datos de ejemplo", addon: true },
+          { url: "https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite", label: "Hydra · 1080p · MP4", detail: "Hydra · MP4 directo", addon: true, mp4: true },
+          { url: "https://freepelis.com/pelicula/parasite_E434497/?vod=1080p", label: "Hydra · Abrir en el navegador", detail: "Hydra · enlace externo (puede pedir cuenta)", addon: true, external: true },
+          { url: "https://facilitoplay.com/e/pelicula/27205", label: "Hydra · Reproductor embebido", detail: "Hydra · datos de ejemplo", addon: true, embed: true },
         ]);
         addonCache.set(key, mock);
         return mock;
@@ -1197,28 +1197,27 @@
           const lines = String(st.title || st.description || "").split("\n");
           const label = (lines[0] || "").trim() || `Stream ${i + 1}`;
           const extra = (lines[1] || "").trim();
-          // Dos proveedores no publican .m3u8 y devuelven `externalUrl`:
-          // FacilitoPlay (iframe embebido) y FreePelis (enlace externo, marcado
-          // con `external: true` en el stream). El externo se abre en pestaña
-          // nueva: es una web completa, no un reproductor embebible.
+          // Hydra también entrega `externalUrl` (iframe embebido o enlace
+          // externo marcado con `external: true`). El externo se abre en
+          // pestaña nueva: es una web completa, no un reproductor embebible.
           if (!st.url && st.externalUrl) {
             const ext = String(st.externalUrl);
             const isExternal = st.external === true;
             return {
               url: ext,
-              label: `BeamUp · ${label || (isExternal ? "Abrir en el navegador" : "FacilitoPlay · Reproductor embebido")}`,
-              detail: extra ? `BeamUp · ${extra}` : `BeamUp · ${hostOf(ext)} · ${isExternal ? "enlace externo" : "iframe"}`,
+              label: label || (isExternal ? "Hydra · Abrir en el navegador" : "Hydra · Reproductor embebido"),
+              detail: extra ? `Hydra · ${extra}` : `Hydra · ${isExternal ? "enlace externo" : "reproductor embebido"}`,
               addon: true,
               ...(isExternal ? { external: true } : { embed: true }),
             };
           }
           return {
             url: st.url,
-            label: `BeamUp · ${label}`,
-            detail: extra ? `BeamUp · ${extra}` : `BeamUp · ${hostOf(st.url)}`,
+            label,
+            detail: extra ? `Hydra · ${extra}` : "Hydra · enlace directo",
             addon: true,
-            // FreePelis publica MP4 directos: Stremio y <video> los reproducen
-            // sin hls.js. Se etiquetan para que no parezcan HLS.
+            // Los MP4 se reproducen en Stremio y en <video> sin hls.js.
+            // Se etiquetan para que no parezcan HLS.
             ...(/\.mp4/i.test(String(st.url)) ? { mp4: true } : {}),
           };
         });
@@ -1226,7 +1225,7 @@
         addonCache.set(key, sources);
         return sources;
       } catch (e) {
-        console.warn("Addon BeamUp no disponible:", e.message);
+        console.warn("Addon Hydra no disponible:", e.message);
         addonCache.set(key, []);
         return [];
       }
@@ -1759,10 +1758,10 @@
       showControls();
     }
 
-    // ===== REPRODUCTOR EMBEBIDO (FacilitoPlay) =====
-    // La documentación de FacilitoPlay exige un iframe VISIBLE, sin `sandbox` ni
+    // ===== REPRODUCTOR EMBEBIDO =====
+    // Algunas fuentes exigen un iframe VISIBLE, sin `sandbox` ni
     // `referrerpolicy`, creado solo cuando el visitante elige la fuente. No se
-    // consulta ni se precarga el catálogo del proveedor.
+    // consulta ni se precarga el catálogo de ningún proveedor.
     let activeEmbed = null;
     function clearEmbed() {
       if (activeEmbed) { try { activeEmbed.remove(); } catch {} activeEmbed = null; }
@@ -1800,8 +1799,8 @@
       try { origin = new URL(activeEmbed.src).origin; } catch {}
       if (!origin || e.origin !== origin) return;
       if (e.data.event === "ready") playerSpinner.classList.remove("show");
-      else if (e.data.event === "unavailable") showToast("FacilitoPlay: este título aún no está disponible", "error");
-      else if (e.data.event === "error") showToast("FacilitoPlay: ningún servidor funcionó en este idioma", "error");
+      else if (e.data.event === "unavailable") showToast("Reproductor: este título aún no está disponible", "error");
+      else if (e.data.event === "error") showToast("Reproductor: ningún servidor funcionó en este idioma", "error");
     });
 
     function closePlayer() {
@@ -1902,19 +1901,19 @@
       btn.dataset.url = src.url;
       btn.innerHTML = `
         <span class="source-icon"><i class="ph ph-play-fill"></i></span>
-        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">BEAMUP</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.external ? '<span class="source-badge external">EXTERNO</span>' : ""}${src.mp4 ? '<span class="source-badge mp4">MP4</span>' : ""}${src.hls && !src.embed && !src.external && !src.mp4 ? '<span class="source-badge">HLS</span>' : ""}</span>
+        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">HYDRA</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.external ? '<span class="source-badge external">EXTERNO</span>' : ""}${src.mp4 ? '<span class="source-badge mp4">MP4</span>' : ""}${src.hls && !src.embed && !src.external && !src.mp4 ? '<span class="source-badge">HLS</span>' : ""}</span>
         <span class="source-detail">${escapeHtml(src.detail || hostOf(src.url))}</span></span>`;
       btn.addEventListener("click", () => {
         closeModal();
-        // Un enlace externo (FreePelis) es una web completa con su propio
-        // muro de registro: se abre en pestaña nueva, no se mete en un iframe.
+        // Un enlace externo es una web completa con su propio muro de
+        // registro: se abre en pestaña nueva, no se mete en un iframe.
         if (src.external) {
           const a = document.createElement("a");
           a.href = src.url;
           a.target = "_blank";
           a.rel = "noopener noreferrer";
           a.click();
-          showToast("Abriendo FreePelis en una pestaña nueva", "info");
+          showToast("Abriendo el enlace en una pestaña nueva", "info");
           return;
         }
         if (src.embed) playEmbed(src.url, ctx.title, ctx.sub || "");
@@ -2009,12 +2008,12 @@
       if (added.length && !container.querySelector(".addon-note")) {
         const note = document.createElement("div");
         note.className = "sources-note addon-note";
-        note.innerHTML = "<strong>Enlaces del addon BeamUp.</strong> Los HLS pueden exigir cabeceras Referer/Origin o el proxy de Stremio; los MP4 de FreePelis se reproducen directamente. Las fuentes EMBED (FacilitoPlay) abren un reproductor embebido aquí; las EXTERNO se abren en una pestaña nueva y pueden pedir cuenta en esa web. Si no carga, prueba otro enlace o pega uno manual.";
+        note.innerHTML = "<strong>Enlaces de Hydra.</strong> Los HLS pueden exigir cabeceras Referer/Origin o el proxy de Stremio; los MP4 se reproducen directamente. Las fuentes EMBED abren un reproductor embebido aquí; las EXTERNO se abren en una pestaña nueva y pueden pedir cuenta en esa web. Si no carga, prueba otro enlace o pega uno manual.";
         grid.after(note);
       }
       return added;
     }
-    // Pinta primero los enlaces locales y, en segundo plano, consulta BeamUp.
+    // Pinta primero los enlaces locales y, en segundo plano, consulta Hydra.
     async function showItemSources(item, ids, ctx, token, container = modalSources, opts = {}) {
       container.classList.add("has-content");
       container.innerHTML = spinnerLine("Buscando videos disponibles…");
@@ -2023,14 +2022,14 @@
       currentSources = local;
       renderSources(container, local, ctx, { reason: noLinksReason(item) });
       if (!ADDON_ENABLED) return;
-      setAddonStatus(container, "Buscando streams en BeamUp…", "loading");
+      setAddonStatus(container, "Buscando streams en Hydra…", "loading");
       const addon = await fetchAddonStreams(item, opts.season, opts.episode);
       if (token !== detailsToken || !container.isConnected) return;
       currentSources = dedupeSources([...local, ...addon]);
       const added = appendAddonSources(container, addon, ctx);
       setAddonStatus(container,
-        added.length ? `${added.length} streams del addon BeamUp disponibles.`
-          : "BeamUp no devolvió streams para este título (o no se pudo resolver su ID de IMDb).",
+        added.length ? `${added.length} streams de Hydra disponibles.`
+          : "Hydra no devolvió streams para este título (o no se pudo resolver su ID de IMDb).",
         added.length ? "ok" : "warn");
     }
     async function showEpisodeSources(ep, item, holder, rowEl, token) {
@@ -2050,13 +2049,13 @@
       renderSources(holder, list, ctx, { compact: true, reason: noLinksReason(item, true) });
       holder.dataset.loaded = "1";
       if (!ADDON_ENABLED) return;
-      setAddonStatus(holder, `Buscando streams en BeamUp (T${ep.season_number}E${ep.episode_number})…`, "loading");
+      setAddonStatus(holder, `Buscando streams en Hydra (T${ep.season_number}E${ep.episode_number})…`, "loading");
       const addon = await fetchAddonStreams(item, ep.season_number, ep.episode_number);
       if (token !== detailsToken || !holder.isConnected || !rowEl.classList.contains("selected")) return;
       const added = appendAddonSources(holder, addon, ctx);
       setAddonStatus(holder,
-        added.length ? `${added.length} streams del addon BeamUp disponibles.`
-          : "BeamUp no devolvió streams para este episodio.",
+        added.length ? `${added.length} streams de Hydra disponibles.`
+          : "Hydra no devolvió streams para este episodio.",
         added.length ? "ok" : "warn");
     }
 
@@ -2184,7 +2183,7 @@
         modalActions.append(playBtn, chooseBtn, favBtn);
 
         // La lista de videos se muestra SIEMPRE (aunque no haya enlaces locales)
-        // y se completa en segundo plano con los streams del addon de BeamUp.
+        // y se completa en segundo plano con los streams de Hydra.
         await showItemSources(item, ids, ctx, token);
         return;
       }
@@ -2196,10 +2195,10 @@
       epsBtn.addEventListener("click", () => modalEpisodes.scrollIntoView({ behavior: "smooth" }));
       const addonBtn = document.createElement("button");
       addonBtn.className = "btn-secondary";
-      addonBtn.innerHTML = `<i class="ph ph-cloud-arrow-down"></i> Streams BeamUp`;
+      addonBtn.innerHTML = `<i class="ph ph-cloud-arrow-down"></i> Streams Hydra`;
       addonBtn.addEventListener("click", async () => {
         await showItemSources(item, ids,
-          { ...ctx, heading: "Streams de BeamUp (T1E1)" }, token, modalSources,
+          { ...ctx, heading: "Streams de Hydra (T1E1)" }, token, modalSources,
           { season: 1, episode: 1 });
         modalSources.scrollIntoView({ behavior: "smooth", block: "center" });
       });

@@ -20,7 +20,16 @@ const { builder, manifest } = require('./addon');
 const { resolveStreams } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
 const { blockedHosts } = require('./lib/blocklist');
-const { ALL_SOURCES } = require('./lib/pipeline');
+const { ALL_SOURCES, DEFAULT_SOURCES } = require('./lib/pipeline');
+
+// /debug es un endpoint público: por defecto no expone nombres de fuentes.
+// ?reveal=1 (o HYDRA_DEBUG_REVEAL=1) los muestra para depurar.
+const REVEAL_SOURCES = /^(1|true|si|sí|on)$/i.test(String(process.env.HYDRA_DEBUG_REVEAL || ''));
+const PROVIDER_TERMS = ALL_SOURCES
+  .flatMap((s) => [s.key, s.label])
+  .filter((x) => x && String(x).length > 2);
+const HIDDEN_KEYS = new Set(['source', 'label', 'server', 'key', 'provider']);
+const URL_KEYS = new Set(['url', 'ref', 'externalUrl', 'poster', 'href', 'logo']);
 
 const PORT = Number(process.env.PORT || 7000);
 
@@ -150,18 +159,16 @@ function landingPage(req) {
 <body>
 <main>
   <div class="card">
-    <div class="tag">Solo streams HLS · sin catálogo</div>
+    <div class="tag">Hydra · streams sin catálogo</div>
     <h1>${manifest.name}</h1>
-    <p>Series asiáticas (K-dramas) y, desde DeTodoPelículas, también
-       <strong>películas y series en español</strong>, desde
-       <strong>DoramasYT</strong>, <strong>DoramasFlix</strong> (co / .in),
-       <strong>Doramasia</strong>, <strong>TuDorama</strong>,
-       <strong>DoramasFlix.beer</strong>, <strong>DeTodoPelículas</strong>, anime en
-       <strong>Latanime</strong>, <strong>AnimeJara</strong> e <strong>InfinityAnime</strong>
-       y animación clásica en <strong>LACartoons</strong> y <strong>Danimados</strong>.</p>
-    <p>Este addon <strong>no añade catálogos</strong>: no verás listas ni fichas nuevas.
-       Abre cualquier película o serie en Stremio y el addon buscará su título de
-       IMDb en esas webs y devolverá los enlaces <code>.m3u8</code> disponibles.</p>
+    <p><strong>Hydra</strong> reúne en un solo addon los enlaces de vídeo de
+       películas y series: HLS <code>.m3u8</code>, MP4 directos, reproductores
+       embebidos y enlaces externos. Todas las fuentes están activas y sus
+       nombres no se muestran: solo verás una lista limpia, ordenada por
+       calidad.</p>
+    <p>Este addon <strong>no añade catálogos</strong>: no verás listas ni fichas
+       nuevas. Abre cualquier película o serie en Stremio y Hydra resolverá su
+       título de IMDb y devolverá los enlaces disponibles.</p>
 
     <a class="btn" href="${installUrl}">Instalar en Stremio</a>
     <a class="btn" style="background:#1f6feb" href="${manifestUrl}">Ver manifest.json</a>
@@ -189,6 +196,30 @@ function landingPage(req) {
 </html>`;
 }
 
+/** Quita de /debug cualquier rastro del nombre de una fuente. */
+function publicDebug(result, reveal) {
+  if (reveal) return result;
+  const scrubText = (text) => {
+    let out = String(text);
+    for (const term of PROVIDER_TERMS) out = out.split(String(term)).join('una fuente');
+    return out;
+  };
+  const clean = (value, key = '') => {
+    if (Array.isArray(value)) return value.map((v) => clean(v, key));
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const [k, v] of Object.entries(value)) {
+        if (HIDDEN_KEYS.has(k)) continue;
+        out[k] = clean(v, k);
+      }
+      return out;
+    }
+    if (typeof value === 'string' && !URL_KEYS.has(key)) return scrubText(value);
+    return value;
+  };
+  return clean(result);
+}
+
 async function handleDebug(req, res, url) {
   let raw = url.pathname.replace(/^\/debug\/?/, '');
   try { raw = decodeURIComponent(raw); } catch (_) {}
@@ -206,7 +237,8 @@ async function handleDebug(req, res, url) {
 
   try {
     const result = await resolveStreams({ id, type, budgetMs: budget, fresh, deepDiag: true });
-    sendJson(res, 200, {
+    const reveal = url.searchParams.get('reveal') === '1' || REVEAL_SOURCES;
+    sendJson(res, 200, publicDebug({
       ok: result.ok,
       id: result.id,
       requested: { type, ...result.want },
@@ -228,7 +260,7 @@ async function handleDebug(req, res, url) {
       })),
       cached: !!result.cached,
       ms: result.ms,
-    });
+    }, reveal));
   } catch (e) {
     sendJson(res, 500, { error: e.message });
   }
@@ -266,8 +298,9 @@ const server = http.createServer((req, res) => {
       version: manifest.version,
       resources: manifest.resources,
       catalogs: manifest.catalogs.length,
-      sources: ALL_SOURCES.map((s) => s.key),
-      blocked: blockedHosts(),
+      sources: ALL_SOURCES.length,
+      activeSources: DEFAULT_SOURCES.length,
+      blocked: blockedHosts().length,
       rev: BUILD_REV || null,
       node: process.version,
       uptime: Math.round(process.uptime()),
@@ -302,8 +335,8 @@ if (require.main === module) {
   server.listen(PORT, '0.0.0.0', () => {
     console.log('');
     console.log('  ╔══════════════════════════════════════════╗');
-    console.log('  ║   K-Drama HLS · Addon Stremio            ║');
-    console.log('  ║   Solo streams HLS · IDs de IMDb (tt…)   ║');
+    console.log('  ║   Hydra · Addon Stremio                  ║');
+    console.log('  ║   Todas las fuentes activas · IMDb (tt…) ║');
     console.log('  ╚══════════════════════════════════════════╝');
     console.log('');
     console.log(`  Manifiesto: http://127.0.0.1:${PORT}/manifest.json`);
@@ -313,4 +346,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, baseUrl, landingPage };
+module.exports = { server, baseUrl, landingPage, publicDebug };

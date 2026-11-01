@@ -4,9 +4,21 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { manifest, parseImdbId, toStream, ADDON_ID } = require('../addon');
 
-test('manifiesto: solo stream, sin catálogo, IDs de IMDb', () => {
+const PROVIDER_NAMES = [
+  'DoramasYT', 'DoramasFlix', 'Doramasia', 'TuDorama', 'DoramaExpress',
+  'DeTodoPelículas', 'DoramasPrincess', 'DoramasLat', 'Latanime', 'AnimeJara',
+  'InfinityAnime', 'AnimeYT', 'LACartoons', 'Danimados', 'VerPelículasUltra',
+  'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
+  'FacilitoPlay', 'FreePelis', 'Filemoon', 'Vimeos',
+];
+const leaks = text => PROVIDER_NAMES.filter(
+  n => String(text || '').toLowerCase().includes(n.toLowerCase()));
+
+test('manifiesto: Hydra, solo stream, sin catálogo, IDs de IMDb', () => {
   assert.equal(manifest.id, ADDON_ID);
-  assert.equal(manifest.id, 'com.streamflix.kdramahls');
+  assert.equal(manifest.id, 'com.streamflix.hydra');
+  assert.equal(manifest.name, 'Hydra');
+  assert.deepEqual(leaks(`${manifest.name} ${manifest.description}`), []);
   assert.deepEqual(manifest.resources, ['stream']);
   assert.deepEqual(manifest.types, ['movie', 'series']);
   assert.deepEqual(manifest.idPrefixes, ['tt']);
@@ -28,7 +40,7 @@ test('parseImdbId: película y episodio', () => {
   assert.equal(parseImdbId(null), null);
 });
 
-test('toStream: HLS con etiquetas, headers y notWebReady', () => {
+test('toStream: HLS con etiquetas, headers y notWebReady, sin proveedores', () => {
   const s = toStream({
     url: 'https://cdn.x.com/hls/master.m3u8?token=1',
     server: 'Filemoon',
@@ -40,20 +52,24 @@ test('toStream: HLS con etiquetas, headers y notWebReady', () => {
     matchTitle: 'Vincenzo',
     matchedSeason: 1,
     matchedEpisode: 3,
-  });
+  }, 4);
   assert.equal(s.url, 'https://cdn.x.com/hls/master.m3u8?token=1');
-  assert.equal(s.name, 'K-Drama HLS');
-  assert.ok(s.title.includes('Filemoon'));
+  assert.equal(s.name, 'Hydra');
+  assert.ok(s.title.includes('Hydra'));
   assert.ok(s.title.includes('720p'));
-  assert.ok(s.title.includes('DoramasYT'));
+  assert.ok(s.title.includes('HLS'));
   assert.ok(s.title.includes('E3'));
+  assert.ok(s.title.includes('Enlace 5'));
   assert.ok(s.description.includes('Vincenzo'));
+  assert.deepEqual(leaks(`${s.title} ${s.description}`), [], 'marca neutra');
   assert.equal(s.behaviorHints.notWebReady, true);
   assert.equal(s.behaviorHints.proxyHeaders.request.Referer, 'https://filemoon.sx/e/a');
   assert.equal(s.behaviorHints.proxyHeaders.request['User-Agent'], 'Mozilla/5.0');
+  assert.ok(s.behaviorHints.filename.startsWith('hydra-'));
   assert.ok(s.behaviorHints.filename.endsWith('.m3u8'));
   assert.equal(s.subtitles.length, 1);
   assert.equal(s.subtitles[0].lang, 'spa');
+  assert.ok(s.subtitles[0].id.includes('hydra'));
 });
 
 test('toStream: temporada > 1 se muestra como TnEm', () => {
@@ -66,4 +82,34 @@ test('toStream: temporada > 1 se muestra como TnEm', () => {
     matchedEpisode: 7,
   });
   assert.ok(s.title.includes('T2E7'));
+  assert.deepEqual(leaks(`${s.title} ${s.description}`), []);
+});
+
+test('toStream: MP4, iframe y externo usan solo la marca Hydra', () => {
+  const mp4 = toStream({
+    kind: 'video', url: 'https://streamx.me/x/pelicula.mp4?x=1',
+    source: 'FreePelis', server: 'FreePelis', audio: 'Latino', quality: '1080p',
+    matchTitle: 'Parasite',
+  });
+  assert.equal(mp4.name, 'Hydra');
+  assert.ok(mp4.title.includes('MP4'));
+  assert.equal(mp4.behaviorHints.notWebReady, false);
+  assert.equal(mp4.behaviorHints.proxyHeaders, undefined);
+  assert.deepEqual(leaks(`${mp4.title} ${mp4.description}`), []);
+
+  const embed = toStream({
+    kind: 'iframe', externalUrl: 'https://facilitoplay.com/e/pelicula/496243',
+    source: 'FacilitoPlay', server: 'FacilitoPlay', audio: 'Latino', quality: 'Auto',
+  });
+  assert.equal(embed.name, 'Hydra');
+  assert.ok(embed.title.includes('Reproductor embebido'));
+  assert.deepEqual(leaks(`${embed.title} ${embed.description}`), []);
+
+  const ext = toStream({
+    kind: 'external', externalUrl: 'https://freepelis.com/pelicula/x/?vod=1080p',
+    source: 'FreePelis', server: 'FreePelis', audio: 'Latino', quality: 'Auto',
+  });
+  assert.equal(ext.name, 'Hydra');
+  assert.ok(ext.title.includes('Abrir en el navegador'));
+  assert.deepEqual(leaks(`${ext.title} ${ext.description}`), []);
 });

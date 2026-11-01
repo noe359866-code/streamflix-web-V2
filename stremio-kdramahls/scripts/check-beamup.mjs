@@ -19,6 +19,18 @@ const arg = process.argv.slice(2).find(a => a.startsWith('--url='));
 const base = String(process.env.BEAMUP_URL || (arg ? arg.slice(6) : DEFAULT_URL))
   .replace(/\/+$/, '');
 
+// Hydra no muestra nombres de proveedores en ninguna superficie pública.
+// Esta lista se usa para verificarlo en el addon PUBLICADO.
+const PROVIDER_NAMES = [
+  'DoramasYT', 'DoramasFlix', 'Doramasia', 'TuDorama', 'DoramaExpress',
+  'DeTodoPelículas', 'DoramasPrincess', 'DoramasLat', 'Latanime', 'AnimeJara',
+  'InfinityAnime', 'AnimeYT', 'LACartoons', 'Danimados', 'VerPelículasUltra',
+  'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
+  'FacilitoPlay', 'FreePelis',
+];
+const leaks = text => PROVIDER_NAMES.filter(
+  n => String(text || '').toLowerCase().includes(n.toLowerCase()));
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function get(path, { timeout = 50000, text = false } = {}) {
@@ -37,24 +49,29 @@ const checks = [
     name: 'manifiesto',
     run: () => get('/manifest.json', { timeout: 15000 }),
     validate: ({ status, body: m }) => status === 200
-      && m.id === 'com.streamflix.kdramahls'
+      && m.id === 'com.streamflix.hydra'
+      && m.name === 'Hydra'
+      && leaks(`${m.name} ${m.description}`).length === 0
       && m.resources?.includes('stream')
       && !m.resources.includes('catalog')
       && m.types?.includes('movie') && m.types?.includes('series')
       && m.idPrefixes?.includes('tt'),
-    detail: r => `v${r.body.version} · ${r.body.resources?.join(',')} · ${r.body.idPrefixes?.join(',')}`,
+    detail: r => `v${r.body.version} · ${r.body.name} · ${r.body.resources?.join(',')} · ${r.body.idPrefixes?.join(',')}`,
   },
   {
     name: 'health',
     run: () => get(`/health?v=${Date.now()}`, { timeout: 15000 }),
     validate: ({ status, body: h }) => status === 200 && h.ok === true,
-    detail: r => `v${r.body.version} · uptime ${r.body.uptime}s · ${r.body.sources?.length || 0} fuentes`,
+    detail: r => `v${r.body.version} · uptime ${r.body.uptime}s · ${
+      Array.isArray(r.body.sources) ? r.body.sources.length : (r.body.sources || 0)} fuentes (${r.body.activeSources ?? '?'} activas)`,
   },
   {
     name: 'landing / enlace de instalación',
     run: () => get('/', { timeout: 15000, text: true }),
     validate: ({ status, body: html }) => status === 200
       && html.includes(`${base}/manifest.json`)
+      && html.includes('Hydra')
+      && leaks(html).length === 0
       && !html.includes('https://7e2a912be9c9-kdrama-hls/manifest.json'),
     detail: r => `HTML ${r.body.length} bytes`,
   },
@@ -63,7 +80,8 @@ const checks = [
     run: () => get('/stream/movie/tt6751668.json'),
     validate: ({ status, body: j }) => status === 200
       && Array.isArray(j.streams) && j.streams.length > 0
-      && j.streams.every(s => /m3u8|mp4/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || '')),
+      && j.streams.every(s => /m3u8|mp4/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || ''))
+      && j.streams.every(s => s.name === 'Hydra' && leaks(`${s.title} ${s.description}`).length === 0),
     detail: r => `${r.body.streams?.length || 0} streams`,
   },
   {
@@ -71,7 +89,8 @@ const checks = [
     run: () => get('/stream/series/tt13433812:1:3.json'),
     validate: ({ status, body: j }) => status === 200
       && Array.isArray(j.streams) && j.streams.length > 0
-      && j.streams.every(s => /m3u8|mp4/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || '')),
+      && j.streams.every(s => /m3u8|mp4/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || ''))
+      && j.streams.every(s => s.name === 'Hydra' && leaks(`${s.title} ${s.description}`).length === 0),
     detail: r => `${r.body.streams?.length || 0} streams`,
   },
 ];

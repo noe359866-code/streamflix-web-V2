@@ -2,7 +2,7 @@
   "name": "streamflix-web-v2-beamup",
   "version": "1.0.0",
   "private": true,
-  "description": "Shim de despliegue BeamUp: instala y arranca el addon stremio-kdramahls/ con el buildpack Node de Heroku.",
+  "description": "Shim de despliegue BeamUp: instala y arranca Hydra (stremio-kdramahls/) con el buildpack Node de Heroku.",
   "engines": {
     "node": "22.x"
   },

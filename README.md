@@ -1,7 +1,7 @@
-# StreamFlex Web V2
+# StreamFlex Web V2 · addon **Hydra**
 
 Interfaz web (`streamflex_v2.html`) + addon de Stremio de solo streams
-(`stremio-kdramahls/`). La web lee su catálogo de Supabase **y consulta el addon
+(`stremio-kdramahls/`, ahora con la marca **Hydra**). La web lee su catálogo de Supabase **y consulta el addon
 en vivo en BeamUp** para ofrecer enlaces reproducibles; el addon también sirve a
 Stremio directamente.
 
@@ -33,10 +33,10 @@ Los enlaces se buscan en dos sitios, y **todos** aparecen juntos en el selector:
 - Temporadas/episodios con claves alternativas (`serie_id`, `temporada_id`,
   `season_number`, `episode_number`) o agrupados por número de temporada.
 
-- **Addon BeamUp en vivo:** `https://7e2a912be9c9-kdrama-hls.baby-beamup.club`
-  (en esta rama incluye los proveedores **Embed69** por ID de IMDb,
-  **CineHax** por ID de TMDB, **FacilitoPlay** como reproductor embebido y
-  **FreePelis** con MP4 directos y enlace externo a su ficha pública).
+- **Addon Hydra en vivo (BeamUp):** `https://7e2a912be9c9-kdrama-hls.baby-beamup.club`
+  con **las 24 fuentes activas**. La interfaz pública no muestra nombres de
+  proveedores: solo una lista neutra ordenada por calidad (HLS, MP4, EMBED y
+  EXTERNO).
   Para películas se pide `/stream/movie/<tt…>.json`; para series,
   `/stream/series/<tt…>:<T>:<E>.json` por cada episodio. Si el catálogo no trae
   `imdb_id`, se resuelve el título/año con Cinemeta (igual que Stremio). Los
@@ -65,13 +65,13 @@ Configuración del addon en la web:
 
 - `hls.js` se usa solo si está disponible; si el CDN falla, se intenta HLS nativo
   o enlace directo, y se muestra un aviso en vez de fallar en silencio.
-- Los **MP4** de FreePelis se reproducen directamente con `<video>` (sin
-  `hls.js`) y llevan la insignia **MP4** en el selector. Son enlaces `url`
-  normales, compatibles también con Stremio; el addon los entrega sin proxy.
-- Las fuentes **EXTERNO** (FreePelis) no son `.m3u8`: se abren en una pestaña
-  nueva porque es una web completa con muro de registro, no un reproductor
-  embebible. El sitio no publica HLS; es el respaldo de la ficha.
-- Las fuentes del addon marcadas **EMBED** (FacilitoPlay) no son `.m3u8`:
+- Los **MP4** directos se reproducen con `<video>` (sin `hls.js`) y llevan la
+  insignia **MP4** en el selector. Son enlaces `url` normales, compatibles
+  también con Stremio; el addon los entrega sin proxy.
+- Las fuentes **EXTERNO** no son `.m3u8`: se abren en una pestaña nueva
+  porque son una web completa con muro de registro, no un reproductor
+  embebible. Es el respaldo de la ficha.
+- Las fuentes del addon marcadas **EMBED** no son `.m3u8`:
   al elegirlas se inserta un iframe visible dentro del reproductor, sin
   `sandbox` ni `referrerpolicy` restrictivo, tal como exige la documentación
   del proveedor. No se crea ni se precarga el iframe antes del clic, y al
@@ -84,10 +84,34 @@ Configuración del addon en la web:
 Añade `?demo=1` a la URL (por ejemplo `/streamflex_v2.html?demo=1`) para cargar
 un catálogo de ejemplo con películas con varios enlaces, una serie con dos
 temporadas y un título sin enlaces. No se hacen llamadas a Supabase ni a
-Cinemeta en ese modo; los streams de BeamUp se simulan para mostrar la interfaz
-(incluye fuentes MP4, EMBED de FacilitoPlay y EXTERNO de FreePelis).
+Cinemeta en ese modo; los streams de Hydra se simulan para mostrar la interfaz
+(incluye fuentes MP4, EMBED y EXTERNO).
 Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 > Si el problema es que **Stremio** no lista streams, revisa
 > `stremio-kdramahls/README.md` (manifiesto viejo en caché, `/debug/<imdb_id>`
 > y `/health`).
+
+---
+
+## Hydra (v3.6.0)
+
+El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 24
+fuentes activas por defecto**, sin exclusiones experimentales ni filtros
+implícitos. El tope de streams subió a **24** para que cada fuente tenga hueco.
+
+Regla de marca neutra: los nombres de los proveedores **no se muestran** en el
+manifiesto, la landing, `/health`, la web ni en los títulos/descripciones de los
+streams de Stremio. Siguen existiendo en el código, los logs y esta
+documentación técnica; `/debug/<imdb>?reveal=1` (o `HYDRA_DEBUG_REVEAL=1`) los
+muestra solo para depurar.
+
+`ADDON_SOURCES` sigue disponible como filtro **explícito y opcional** para
+probar una fuente suelta; si no se define, se usan todas. `npm run check:live`
+verifica, sobre el addon publicado, el nombre/ID, que no haya nombres de
+proveedores en manifiesto/landing/streams y el número de fuentes activas.
+
+```
+npm --prefix stremio-kdramahls test        # 292 tests
+npm --prefix stremio-kdramahls run check:live
+```

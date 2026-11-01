@@ -16,6 +16,10 @@ on:
       - 'stremio-kdramahls/lib/facilitoplay.js'
       - 'stremio-kdramahls/lib/pipeline.js'
       - 'stremio-kdramahls/addon.js'
+      - 'stremio-kdramahls/server.js'
+      - 'stremio-kdramahls/package.json'
+      - 'stremio-kdramahls/logo.png'
+      - 'stremio-kdramahls/test/hydra.test.js'
       - 'stremio-kdramahls/scripts/check-beamup.mjs'
       - 'streamflex_v2.html'
       - 'stremio-kdramahls/scripts/probe-freepelis.js'
@@ -41,14 +45,14 @@ jobs:
           node-version: 22
       - name: Instalar dependencias
         run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
-      - name: Tests unitarios (incluye las rutas del embed FacilitoPlay)
+      - name: Tests unitarios (292, incluye la marca Hydra)
         run: npm --prefix stremio-kdramahls test
 
       - name: Comprobar endpoints en vivo
         env:
           BEAMUP_URL: ${{ inputs.beamup_url }}
-        # La landing sigue mostrando el enlace roto hasta que se despliegue el
-        # arreglo de baseUrl(); por eso el fallo se reporta como warning y no
+        # Informativo: el addon publicado puede ir por detrás de la rama o
+        # estar detrás de Cloudflare. El resultado se lee en el log y no
         # bloquea el resto de comprobaciones.
         continue-on-error: true
         run: npm --prefix stremio-kdramahls run check:live

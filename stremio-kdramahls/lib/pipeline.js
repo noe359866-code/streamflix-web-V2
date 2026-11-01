@@ -6,7 +6,7 @@
  *   ID de IMDb -> título(s) -> búsqueda en las webs configuradas ->
  *   ficha -> episodio equivalente -> embeds -> .m3u8
  *
- * Fuentes (todas se pueden filtrar con ADDON_SOURCES):
+ * Fuentes (TODAS activas por defecto; ADDON_SOURCES solo para depurar):
  *   dyt              DoramasYT
  *   dfx-dfx/dfi/dsa  DoramasFlix (.co), DoramasFlix.in, Doramasia
  *   wp-tdr/wp-dex/wp-dfb  TuDorama, DoramaExpress, DoramasFlix.beer
@@ -74,6 +74,9 @@ const INFO_TIMEOUT = 15000;
 const DIRECT_TIMEOUT = 25000;
 const MAX_QUERIES = 3;
 const MAX_PER_SOURCE = 2;
+// Hydra muestra hasta un enlace por fuente activa: 24 fuentes, 24 enlaces.
+// Antes el tope era 12 y algunas fuentes quedaban fuera de la lista.
+const MAX_STREAMS = 24;
 
 /** Añade datos del match a cada stream para poder mostrarlos/etiquetarlos. */
 function decorate(list, cand, ep, label) {
@@ -732,6 +735,8 @@ const CARTOON_SOURCES = cartoons.ACTIVE_SITES.map((s) => makeSeriesAdapter(carto
 const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
 
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
+// Es un filtro EXPLÍCITO y opcional: por defecto Hydra usa TODAS las fuentes,
+// sin exclusiones experimentales ni desactivaciones implícitas.
 const ALL_SOURCES = [
   DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
   ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69, CINEHAX, FACILITOPLAY, FREEPELIS,
@@ -739,12 +744,9 @@ const ALL_SOURCES = [
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
-const WITH_EXPERIMENTAL = /^(1|true|si|sí)$/i.test(String(process.env.ADDON_EXPERIMENTAL || ''));
-// Las fuentes marcadas `experimental` (hoy solo animeyt) no entran por defecto:
-// dependen de un lector público para saltar Cloudflare y fallan a menudo.
 const DEFAULT_SOURCES = ONLY
   ? ALL_SOURCES.filter((s) => ONLY.includes(s.key) || ONLY.includes(s.label))
-  : ALL_SOURCES.filter((s) => !s.experimental || WITH_EXPERIMENTAL);
+  : ALL_SOURCES.slice();
 
 
 
@@ -1022,7 +1024,7 @@ async function resolveStreams({
 
   // 4) Streams reproducibles, sin duplicados, mejor calidad primero. Detrás
   //    de los HLS van los iframes y, por último, los enlaces externos: son un
-  //    plan B, no streams directos. Se les reserva hueco en el tope de 12.
+  //    plan B, no streams directos. Se les reserva hueco en el tope.
   const fallbackRank = (r) => (r.kind === 'external' ? 2 : r.kind === 'iframe' ? 1 : 0);
   const ranked = dedupeBy(streams, (r) => String(r.url || r.externalUrl).split('#')[0])
     .sort((a, b) => (qualityRank(b.quality) - qualityRank(a.quality))
@@ -1034,8 +1036,8 @@ async function resolveStreams({
   const direct = ranked.filter((r) => fallbackRank(r) === 0);
   const fallbacks = ranked.filter((r) => fallbackRank(r) > 0);
   const finalStreams = fallbacks.length
-    ? [...direct.slice(0, 12 - Math.min(fallbacks.length, 2)), ...fallbacks].slice(0, 12)
-    : direct.slice(0, 12);
+    ? [...direct.slice(0, MAX_STREAMS - Math.min(fallbacks.length, 2)), ...fallbacks].slice(0, MAX_STREAMS)
+    : direct.slice(0, MAX_STREAMS);
   const out = {
     ok: finalStreams.length > 0,
     id,
@@ -1066,6 +1068,7 @@ module.exports = {
   resolveStreams,
   DEFAULT_SOURCES,
   ALL_SOURCES,
+  MAX_STREAMS,
   makeSeriesAdapter,
   makeAnimeAdapter,
   DYT,

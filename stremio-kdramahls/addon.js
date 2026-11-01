@@ -1,53 +1,43 @@
 'use strict';
 
 /**
- * K-Drama HLS · Addon Stremio
+ * Hydra · Addon Stremio (solo streams)
  *
- * SOLO STREAMS. Sin catálogos y sin fichas (meta): el addon no "busca" nada
- * en la interfaz. Stremio lo llama cuando abres cualquier película/serie y le
- * pasa el ID de IMDb (`tt1234567` o `tt1234567:1:3`); entonces:
+ * Stremio llama al addon cuando abres cualquier película o serie y le pasa el
+ * ID de IMDb (`tt1234567` o `tt1234567:1:3`). Hydra resuelve el título,
+ * consulta TODAS sus fuentes en paralelo y devuelve una lista neutral de
+ * enlaces reproducibles: HLS (.m3u8), MP4 directos, reproductores embebidos
+ * y enlaces externos.
  *
- *   IMDb -> título (ES/EN) -> búsqueda en DoramasYT / DoramasFlix / Doramasia /
- *   TuDorama / DeTodoPelículas / DoramasPrincess / DoramasLat / Latanime /
- *   AnimeJara / InfinityAnime / AnimeYT / LACartoons / Danimados /
- *   VerPelículasUltra / Cuevana 3 / PelisJuanita / LaMovie -> episodio
- *   equivalente -> HLS (.m3u8)
- *
- * Excepciones documentadas: FacilitoPlay ofrece un iframe (`externalUrl`) y
- * FreePelis publica MP4 directos (`kind: 'video'`, reproducibles en Stremio)
- * más una ficha de respaldo (`externalUrl`). Los MP4/MKV de cualquier otra
- * fuente se descartan.
+ * Regla de marca: los nombres de las fuentes son internos (pipeline, logs y
+ * /debug con `reveal=1`). Nunca aparecen en el manifiesto, en la landing, en
+ * el nombre del addon ni en los títulos/descripciones de los streams que ve
+ * el usuario. Muchas cabezas, una sola lista.
  */
 
 const { addonBuilder } = require('stremio-addon-sdk');
 const { toStremioSubs } = require('./lib/resolvers');
-const { resolveStreams } = require('./lib/pipeline');
+const { resolveStreams, MAX_STREAMS } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
 const { slugify, log } = require('./lib/util');
 
 const PKG = require('./package.json');
 
-const ADDON_ID = 'com.streamflix.kdramahls';
-const ADDON_NAME = 'K-Drama HLS';
+const ADDON_ID = 'com.streamflix.hydra';
+const ADDON_NAME = 'Hydra';
 
 const manifest = {
   id: ADDON_ID,
   version: PKG.version,
   name: ADDON_NAME,
   description:
-    'Solo streams HLS. Abre cualquier película o serie en Stremio y busca su título ' +
-    'en DoramasYT, DoramasFlix (.co/.in), Doramasia, TuDorama, DoramasFlix.beer, ' +
-    'DoramasPrincess y DoramasLat (doramas), en DeTodoPelículas (películas y series ' +
-    'en español latino), en Latanime, AnimeJara, InfinityAnime y AnimeYT (anime), ' +
-    'en LACartoons y Danimados (animación clásica) y en VerPelículasUltra, Cuevana 3, ' +
-    'PelisJuanita y LaMovie (cine en español), y en Embed69 (embeds en español ' +
-    'por ID de IMDb), CineHax (por ID de TMDB), FacilitoPlay ' +
-    '(reproductor embebido por ID de TMDB) y FreePelis (MP4 directos y enlace ' +
-    'a su ficha pública por título). ' +
-    'Sin catálogo: enlaces .m3u8, MP4 de FreePelis, un embed y enlaces externos.',
+    'Hydra reúne en un solo addon los enlaces de vídeo de cualquier película o ' +
+    'serie de Stremio: HLS (.m3u8), MP4 directos, reproductores embebidos y ' +
+    'enlaces externos. Sin catálogo, sin ajustes y sin nombres de proveedores: ' +
+    'muchas cabezas, una sola lista de streams. Abre un título y elige un enlace.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],
-  types: ['movie', 'series'], // películas: DeTodoPelículas, AnimeJara, AnimeYT y las pv-*; series: el resto
+  types: ['movie', 'series'],
   idPrefixes: ['tt'],
   catalogs: [], // addon de solo streams: no aporta catálogo
   behaviorHints: { configurable: false },
@@ -60,17 +50,17 @@ const builder = new addonBuilder(manifest);
 // ---------------------------------------------------------------------------
 
 /**
- * Convierte un resultado del pipeline en un stream de Stremio.
- * Los HLS llevan proxyHeaders para el Referer del servidor de origen. Los MP4
- * de FreePelis (`kind: 'video'`) se entregan como URL directa sin proxy, para
- * que el reproductor nativo de Stremio los abra; FacilitoPlay (`iframe`) y el
- * respaldo de FreePelis (`external`) van como externalUrl.
+ * Convierte un resultado del pipeline en un stream de Stremio con marca neutra.
+ * Los HLS llevan proxyHeaders para el Referer del servidor de origen; los MP4
+ * (`kind: 'video'`) van como URL directa y sin proxy, para que los abra el
+ * reproductor nativo; `iframe` y `external` van como externalUrl.
+ *
+ * `index` solo numera los enlaces: permite distinguir opciones sin revelar de
+ * dónde viene cada una.
  */
-function toStream(r) {
+function toStream(r, index = 0) {
   const quality = r.quality || 'Auto';
   const audio = r.audio || 'Sub Español';
-  const source = r.source || 'Dorama';
-  const server = r.server || 'HLS';
   const season = Number(r.matchedSeason);
   const episode = r.matchedEpisode != null ? Number(r.matchedEpisode) : null;
   let epTag = '';
@@ -79,35 +69,38 @@ function toStream(r) {
   }
 
   const isVideo = r.kind === 'video';
-  const title = `${server} · ${quality}${isVideo ? ' · MP4' : ''}\n${[audio, source, epTag].filter(Boolean).join(' · ')}`;
+  const isExternal = r.kind === 'external';
+  const isEmbed = r.kind === 'iframe';
+  const label = isEmbed ? 'Reproductor embebido'
+    : isExternal ? 'Abrir en el navegador'
+      : `Hydra · ${quality} · ${isVideo ? 'MP4' : 'HLS'}`;
+  const line2 = [audio, epTag, `Enlace ${index + 1}`].filter(Boolean).join(' · ');
+  const title = isEmbed || isExternal
+    ? `${ADDON_NAME} · ${label}\n${[audio, epTag, `Enlace ${index + 1}`].filter(Boolean).join(' · ')}`
+    : `${label}\n${line2}`;
   const description = r.matchTitle
-    ? `${r.matchTitle}${epTag ? ` · ${epTag}` : ''} — ${server} · ${quality} · ${audio} · ${source}`
+    ? `${r.matchTitle}${epTag ? ` · ${epTag}` : ''} — ${ADDON_NAME} · ${quality} · ${audio}`
     : title;
 
   const reqHeaders = { ...(r.headers || {}) };
   if (!reqHeaders['User-Agent']) reqHeaders['User-Agent'] = 'Mozilla/5.0';
 
-  // FacilitoPlay solo ofrece un iframe y FreePelis añade la ficha como
-  // respaldo: Stremio abre su `externalUrl` en el navegador. (Los MP4 de
-  // FreePelis NO pasan por aquí: van como `url` directa más abajo.) No se
-  // aplica el proxy de cabeceras porque no hay .m3u8 que descargar.
+  // Un iframe/embebido o una ficha externa se abre en el navegador. No hay
+  // .m3u8 que descargar, así que no se aplica el proxy de cabeceras.
   // `external: true` es una pista para la web (Stremio ignora campos
   // desconocidos): abre una pestaña en vez de iframe.
-  if ((r.kind === 'iframe' || r.kind === 'external') && r.externalUrl) {
-    const isExternal = r.kind === 'external';
+  if ((isEmbed || isExternal) && r.externalUrl) {
     return {
       externalUrl: r.externalUrl,
       ...(isExternal ? { external: true } : {}),
       name: ADDON_NAME,
-      title: isExternal
-        ? `FreePelis · Abrir en el navegador\n${[audio, 'puede pedir cuenta', epTag].filter(Boolean).join(' · ')}`
-        : `FacilitoPlay · Reproductor embebido\n${[audio, 'abre en el navegador', epTag].filter(Boolean).join(' · ')}`,
+      title,
       description: isExternal
-        ? `${r.matchTitle || title} — Ficha pública de FreePelis. No es un .m3u8: se abre en el navegador y el sitio puede pedir una cuenta gratuita.`
-        : `${r.matchTitle || title} — Reproductor FacilitoPlay (iframe). Requiere abrirse desde una página; no es un enlace .m3u8.`,
+        ? `${r.matchTitle || label} — Enlace al reproductor original. No es un .m3u8: se abre en el navegador y el sitio puede pedir una cuenta gratuita.`
+        : `${r.matchTitle || label} — Reproductor embebido. Requiere abrirse desde una página; no es un enlace .m3u8.`,
       behaviorHints: {
         notWebReady: true,
-        bingeGroup: `kdramahls-${slugify(source)}-${isExternal ? 'external' : 'embed'}`,
+        bingeGroup: `hydra-${isExternal ? 'external' : 'embed'}`,
       },
     };
   }
@@ -115,17 +108,14 @@ function toStream(r) {
   // Un MP4 se reproduce directamente: sin proxy y con notWebReady:false.
   // Los HLS sí necesitan proxyHeaders para el Referer del servidor de origen.
   const hints = isVideo
-    ? {
-      notWebReady: false,
-      bingeGroup: `kdramahls-${slugify(source)}-${slugify(server)}-mp4`,
-    }
+    ? { notWebReady: false, bingeGroup: 'hydra-mp4' }
     : {
       notWebReady: true, // necesario para que el proxy aplique proxyHeaders
-      bingeGroup: `kdramahls-${slugify(source)}-${slugify(server)}`,
+      bingeGroup: 'hydra-hls',
       proxyHeaders: { request: reqHeaders },
     };
   if (r.url) {
-    hints.filename = `kdramahls-${slugify(r.matchTitle || 'dorama')}${epTag ? `-${epTag.toLowerCase()}` : ''}.${isVideo ? 'mp4' : 'm3u8'}`;
+    hints.filename = `hydra-${slugify(r.matchTitle || 'video')}${epTag ? `-${epTag.toLowerCase()}` : ''}.${isVideo ? 'mp4' : 'm3u8'}`;
   }
 
   const stream = {
@@ -133,12 +123,12 @@ function toStream(r) {
     name: ADDON_NAME,
     title,
     description: isVideo
-      ? `${description} — MP4 directo publicado por FreePelis; su web puede pedir una cuenta al reproducir.`
+      ? `${description} — MP4 directo; el sitio de origen puede pedir una cuenta al reproducir.`
       : description,
     behaviorHints: hints,
   };
   if (Array.isArray(r.subtitles) && r.subtitles.length) {
-    stream.subtitles = toStremioSubs(r.subtitles, r.server);
+    stream.subtitles = toStremioSubs(r.subtitles, ADDON_NAME);
   }
   return stream;
 }
@@ -154,9 +144,9 @@ builder.defineStreamHandler(async (args) => {
   const budgetMs = Number(process.env.STREAM_BUDGET_MS) || 40000;
   try {
     const result = await resolveStreams({ id, type, budgetMs });
-    const streams = (result.streams || []).map(toStream).slice(0, 12);
+    const streams = (result.streams || []).map((r, i) => toStream(r, i)).slice(0, MAX_STREAMS);
     if (!streams.length) {
-      log('stream', id, 'sin streams:', result.reason || 'sin HLS en las webs');
+      log('stream', id, 'sin streams:', result.reason || 'sin enlaces en las fuentes');
     }
     return {
       streams,

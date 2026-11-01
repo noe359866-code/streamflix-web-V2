@@ -117,7 +117,7 @@ test('pipeline: el embed va detrás de los HLS cuando otra fuente responde', asy
   }
 });
 
-test('pipeline: el embed sobrevive al límite de 12 streams cuando sobran HLS', async () => {
+test('pipeline: el embed sobrevive al límite de streams cuando sobran HLS', async () => {
   pipeline.resultCache.clear();
   const many = {
     key: 'many', label: 'Many', supportsMovies: true,
@@ -132,7 +132,8 @@ test('pipeline: el embed sobrevive al límite de 12 streams cuando sobran HLS', 
       id: 'tt6751668', type: 'movie', fresh: true, budgetMs: 20000,
       infoProvider: async () => INFO, sources: [many, pipeline.FACILITOPLAY],
     });
-    assert.equal(out.streams.length, 12, 'se mantiene el límite de Stremio');
+    assert.ok(out.streams.length <= pipeline.MAX_STREAMS, 'se mantiene el límite de Stremio');
+    assert.equal(out.streams.length, 15, '14 HLS + 1 embed entran en el tope de 24');
     assert.equal(out.streams.filter((s) => s.kind === 'iframe').length, 1,
       'el reproductor embebido conserva su hueco');
     assert.equal(out.streams.at(-1).kind, 'iframe');
@@ -155,7 +156,9 @@ test('addon: toStream emite externalUrl y no url para el embed', () => {
   });
   assert.equal(st.url, undefined);
   assert.equal(st.externalUrl, 'https://facilitoplay.com/e/serie/1396/1/1');
-  assert.match(st.title, /FacilitoPlay/);
+  assert.match(st.title, /Hydra/);
+  assert.match(st.title, /Reproductor embebido/);
+  assert.doesNotMatch(st.title, /FacilitoPlay/);
   assert.equal(st.behaviorHints.proxyHeaders, undefined, 'no hay .m3u8 que proxear');
   assert.equal(st.behaviorHints.notWebReady, true);
 });

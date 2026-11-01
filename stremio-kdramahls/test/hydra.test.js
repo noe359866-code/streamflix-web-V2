@@ -1,0 +1,95 @@
+'use strict';
+
+/**
+ * Hydra: marca neutra + todas las fuentes activas.
+ *
+ * Comprueba las cuatro superficies públicas del addon: manifiesto, landing,
+ * /health y /debug (además de los títulos de los streams, en addon.test.js).
+ * El nombre de un proveedor puede seguir apareciendo en el código, los logs y
+ * la documentación técnica, pero NUNCA en lo que ve el usuario.
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { manifest } = require('../addon');
+const { landingPage, publicDebug, server } = require('../server');
+const { ALL_SOURCES, DEFAULT_SOURCES, MAX_STREAMS } = require('../lib/pipeline');
+
+const PROVIDER_NAMES = [
+  'DoramasYT', 'DoramasFlix', 'Doramasia', 'TuDorama', 'DoramaExpress',
+  'DeTodoPelículas', 'DoramasPrincess', 'DoramasLat', 'Latanime', 'AnimeJara',
+  'InfinityAnime', 'AnimeYT', 'LACartoons', 'Danimados', 'VerPelículasUltra',
+  'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
+  'FacilitoPlay', 'FreePelis',
+];
+const leaks = text => PROVIDER_NAMES.filter(
+  n => String(text || '').toLowerCase().includes(n.toLowerCase()));
+
+test('Hydra: las 24 fuentes están activas por defecto', () => {
+  assert.equal(ALL_SOURCES.length, 24);
+  assert.equal(DEFAULT_SOURCES.length, ALL_SOURCES.length,
+    'ninguna fuente queda fuera por experimental o desactivada');
+  assert.equal(new Set(DEFAULT_SOURCES.map(s => s.key)).size, ALL_SOURCES.length,
+    'no hay fuentes duplicadas');
+  assert.equal(MAX_STREAMS, ALL_SOURCES.length,
+    'hay hueco para un enlace de cada fuente');
+  for (const key of ['e69', 'chx', 'fpy', 'fpl']) {
+    assert.ok(DEFAULT_SOURCES.some(s => s.key === key), `falta ${key}`);
+  }
+});
+
+test('Hydra: el manifiesto no nombra proveedores', () => {
+  assert.equal(manifest.name, 'Hydra');
+  assert.equal(manifest.id, 'com.streamflix.hydra');
+  assert.deepEqual(leaks(JSON.stringify(manifest)), []);
+  assert.ok(manifest.logo.includes('logo.png'));
+});
+
+test('Hydra: la landing no nombra proveedores', () => {
+  const html = landingPage({
+    headers: { host: '7e2a912be9c9-kdrama-hls.baby-beamup.club' },
+  });
+  assert.ok(html.includes('Hydra'));
+  assert.ok(html.includes('/manifest.json'));
+  assert.deepEqual(leaks(html), []);
+});
+
+test('Hydra: /debug oculta las fuentes salvo con reveal', () => {
+  const fake = {
+    ok: true,
+    reason: 'CineHax: 403',
+    sources: [{ source: 'CineHax', label: 'CineHax', count: 2, diag: [] }],
+    streams: [{ source: 'FreePelis', server: 'FreePelis', url: 'https://streamx.me/x.mp4' }],
+  };
+  const hidden = publicDebug(fake, false);
+  assert.deepEqual(leaks(JSON.stringify(hidden)), []);
+  assert.equal(hidden.sources[0].source, undefined);
+  assert.equal(hidden.sources[0].label, undefined);
+  assert.equal(hidden.sources[0].count, 2);
+  assert.equal(hidden.streams[0].url, 'https://streamx.me/x.mp4');
+  assert.equal(hidden.streams[0].source, undefined);
+
+  const shown = publicDebug(fake, true);
+  assert.equal(shown.sources[0].source, 'CineHax');
+  assert.equal(shown.streams[0].server, 'FreePelis');
+});
+
+test('Hydra: /health y /manifest.json públicos sin nombres de proveedores', async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  try {
+    const health = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(health.name, 'Hydra');
+    assert.equal(health.sources, ALL_SOURCES.length);
+    assert.equal(health.activeSources, ALL_SOURCES.length);
+    assert.deepEqual(leaks(JSON.stringify(health)), []);
+
+    const publicManifest = await (await fetch(`http://127.0.0.1:${port}/manifest.json`)).json();
+    assert.equal(publicManifest.name, 'Hydra');
+    assert.equal(publicManifest.id, 'com.streamflix.hydra');
+    assert.deepEqual(leaks(JSON.stringify(publicManifest)), []);
+  } finally {
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
