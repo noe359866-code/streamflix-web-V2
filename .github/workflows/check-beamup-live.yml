@@ -18,6 +18,8 @@ on:
       - 'stremio-kdramahls/addon.js'
       - 'stremio-kdramahls/scripts/check-beamup.mjs'
       - 'streamflex_v2.html'
+      - 'stremio-kdramahls/scripts/probe-freepelis.js'
+      - 'stremio-kdramahls/lib/freepelis.js'
   workflow_dispatch:
     inputs:
       beamup_url:
@@ -59,3 +61,7 @@ jobs:
       - name: Reconocimiento de CineHax (HTML real)
         continue-on-error: true
         run: npm --prefix stremio-kdramahls run probe:cinehax
+
+      - name: Reconocimiento de FreePelis (HTML real)
+        continue-on-error: true
+        run: npm --prefix stremio-kdramahls run probe:freepelis
