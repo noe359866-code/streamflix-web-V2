@@ -1,0 +1,44 @@
+
+==============================================================================
+## tt10850932:1:1
+[IMDb] cinemeta series falló: HTTP 404 en https://v3-cinemeta.strem.io/meta/series/.json
+[IMDb] cinemeta movie falló: HTTP 404 en https://v3-cinemeta.strem.io/meta/movie/.json
+[IMDb] búsqueda TMDB falló: HTTP 403 en https://www.themoviedb.org/search/tv?query=Tom%20Skerritt&language=es-MX
+  names: Tom Skerritt
+  aliases: 
+  type=movie videos=0 source=imdb-suggestion
+  queries: Tom Skerritt
+  dr-prs: q="Tom Skerritt" hits=0 ranked=0 
+  dr-lat: q="Tom Skerritt" hits=0 ranked=0 
+  pv-vpu: q="Tom Skerritt" hits=1 ranked=1 La Invitacion=-0.04
+  pv-cv3: q="Tom Skerritt" hits=0 ranked=0 
+  an-lat: q="Tom Skerritt" hits=1 ranked=1 Tomb Raider King Latino=-0.04
+  an-ia: q="Tom Skerritt" hits=0 ranked=0 
+
+==============================================================================
+## tt11198330:3:1
+  names: Tom Skerritt
+  aliases: 
+  type=movie videos=0 source=imdb-suggestion
+  queries: Tom Skerritt
+  dr-prs: q="Tom Skerritt" hits=0 ranked=0 
+  dr-lat: q="Tom Skerritt" hits=0 ranked=0 
+  pv-vpu: q="Tom Skerritt" hits=1 ranked=1 La Invitacion=0.08
+  pv-cv3: q="Tom Skerritt" hits=0 ranked=0 
+  an-lat: q="Tom Skerritt" hits=1 ranked=1 Tomb Raider King Latino=0.08
+  an-ia: q="Tom Skerritt" hits=0 ranked=0 
+
+==============================================================================
+## tt0388629:1:1
+  names: Tom Skerritt
+  aliases: 
+  type=movie videos=0 source=imdb-suggestion
+  queries: Tom Skerritt
+  dr-prs: q="Tom Skerritt" hits=0 ranked=0 
+  dr-lat: q="Tom Skerritt" hits=0 ranked=0 
+  pv-vpu: q="Tom Skerritt" hits=1 ranked=1 La Invitacion=-0.04
+  pv-cv3: q="Tom Skerritt" hits=0 ranked=0 
+  an-lat: q="Tom Skerritt" hits=1 ranked=1 Tomb Raider King Latino=-0.04
+  an-ia: q="Tom Skerritt" hits=0 ranked=0 
+
+DONE
