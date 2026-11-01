@@ -20,6 +20,8 @@
  *   e69              Embed69 (directo por IMDb, sin búsqueda por título)
  *   chx              CineHax (directo por TMDB, sin búsqueda por título)
  *   fpy              FacilitoPlay (embed por TMDB; NO devuelve HLS)
+ *   fpl              FreePelis (búsqueda por título + enlace externo;
+ *                    hoy NO publica HLS, solo MP4 de muestra con registro)
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -37,6 +39,7 @@ const doramaslat = require('./doramaslat');
 const embed69 = require('./embed69');
 const cinehax = require('./cinehax');
 const facilitoplay = require('./facilitoplay');
+const freepelis = require('./freepelis');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
@@ -45,12 +48,23 @@ const { withTimeout, isHlsUrl, qualityRank, dedupeBy, log } = require('./util');
 const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
 
 /**
- * El addon es "solo HLS" salvo una excepción explícita: los embeds de
- * FacilitoPlay, que por diseño no publican enlaces directos. Se admiten solo
- * si vienen marcados desde su módulo (`kind: 'iframe'` + `externalUrl`).
+ * El addon es "solo HLS" salvo dos excepciones explícitas, ambas marcadas
+ * desde su módulo con `externalUrl`: los embeds de FacilitoPlay
+ * (`kind: 'iframe'`) y los enlaces externos de FreePelis
+ * (`kind: 'external'`). Ninguno finge ser un .m3u8.
  */
 function isPlayableResult(r) {
-  return !!r && (isHlsUrl(r.url) || (r.kind === 'iframe' && /^https?:\/\//i.test(r.externalUrl || '')));
+  return !!r && (isHlsUrl(r.url)
+    || ((r.kind === 'iframe' || r.kind === 'external') && /^https?:\/\//i.test(r.externalUrl || '')));
+}
+
+/**
+ * Un enlace externo NO debe dar por buena una ronda de búsqueda: si solo
+ * tenemos "Abrir en FreePelis", hay que seguir intentando encontrar HLS con
+ * los demás títulos/consultas y darles tiempo a las fuentes directas por ID.
+ */
+function hasDirectStream(list) {
+  return (list || []).some((r) => isHlsUrl(r.url) || r.kind === 'iframe');
 }
 
 const SEARCH_TIMEOUT = 15000;
@@ -646,6 +660,68 @@ const FACILITOPLAY = {
   },
 };
 
+/**
+ * FreePelis: fuente con buscador por título (películas y series). A diferencia
+ * de las fuentes directas por ID, participa en la búsqueda normal; su
+ * `resolve` construye la URL de la ficha/episodio y devuelve HLS si el sitio
+ * los publica, más un enlace externo claramente etiquetado.
+ */
+const FREEPELIS = {
+  key: freepelis.KEY,
+  label: freepelis.SOURCE,
+  supportsMovies: true,
+  async search(query) {
+    const hits = await freepelis.searchShows(query);
+    return (hits || []).map((h) => ({
+      title: h.title,
+      year: h.year,
+      ref: h.ref,
+      poster: h.poster,
+      kind: h.kind,
+    }));
+  },
+  async resolve(candidates, want, ctx = {}) {
+    const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+    for (const cand of candidates) {
+      const step = { ref: cand.ref, title: cand.title, kind: cand.kind || '?' };
+      if (!cand.ref) {
+        step.error = 'sin ficha';
+        diag.push(step);
+        continue;
+      }
+      if (want.movie && cand.kind === 'series') {
+        step.skipped = 'la ficha es una serie, no una película';
+        diag.push(step);
+        continue;
+      }
+      if (!want.movie && cand.kind === 'movie') {
+        step.skipped = 'la ficha es una película, no una serie';
+        diag.push(step);
+        continue;
+      }
+      try {
+        const ep = want.movie
+          ? { season: 1, episode: null, exact: true }
+          : { season: want.season, episode: want.episode, exact: true };
+        // eslint-disable-next-line no-await-in-loop
+        const list = await freepelis.getStreams(cand.ref, {
+          movie: !!want.movie, season: want.season, episode: want.episode,
+        }, { probe: !!ctx.deepDiag });
+        step.detail = list && list.diag ? list.diag : null;
+        const out = decorate(list, cand, ep, FREEPELIS.label);
+        step.hls = out.length;
+        diag.push(step);
+        if (out.length) return out;
+      } catch (e) {
+        step.error = e.message;
+        diag.push(step);
+        log('pipeline', `${FREEPELIS.key} ${cand.ref}:`, e.message);
+      }
+    }
+    return [];
+  },
+};
+
 const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
 const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
 const ANIME_SOURCES = anime.ACTIVE_SITES.map(makeAnimeAdapter);
@@ -656,7 +732,7 @@ const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
 const ALL_SOURCES = [
   DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
-  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69, CINEHAX, FACILITOPLAY,
+  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69, CINEHAX, FACILITOPLAY, FREEPELIS,
 ];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
@@ -882,7 +958,7 @@ async function resolveStreams({
     }));
     settled.push(...resolvedRound);
     streams = settled.flatMap((s) => s.streams || []).filter(isPlayableResult);
-    if (streams.length) break;
+    if (hasDirectStream(streams)) break;
   }
 
   const collectDirect = async (promise, waitMs) => {
@@ -903,16 +979,16 @@ async function resolveStreams({
   // ya hayan encontrado HLS. Se le da un margen corto si ya hay resultados.
   if (idPromise) {
     const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    await collectDirect(idPromise, streams.length ? Math.min(room, 1500) : room);
+    await collectDirect(idPromise, hasDirectStream(streams) ? Math.min(room, 1500) : room);
   }
   // CineHax se recoge siempre, igual que Embed69: son proveedores por ID que
   // aportan servidores alternativos aunque las búsquedas ya hayan dado HLS.
   if (tmdbAlwaysPromise) {
     const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    await collectDirect(tmdbAlwaysPromise, streams.length ? Math.min(room, 1500) : room);
+    await collectDirect(tmdbAlwaysPromise, hasDirectStream(streams) ? Math.min(room, 1500) : room);
   }
   // Plan B histórico: solo cuando las búsquedas y los directos fallaron.
-  if (!streams.length && tmdbPromise) {
+  if (!hasDirectStream(streams) && tmdbPromise) {
     const waitMs = Math.max(8000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
     await collectDirect(tmdbPromise, waitMs);
   }
@@ -942,19 +1018,19 @@ async function resolveStreams({
     return out;
   }
 
-  // 4) Streams reproducibles (HLS o iframe), sin duplicados, mejor calidad
-  //    primero. Se reserva un hueco para el embed: si ya hay 12 HLS, el plan B
-  //    de FacilitoPlay no debe desaparecer por el corte de la lista.
+  // 4) Streams reproducibles, sin duplicados, mejor calidad primero. Detrás
+  //    de los HLS van los iframes y, por último, los enlaces externos: son un
+  //    plan B, no streams directos. Se les reserva hueco en el tope de 12.
+  const fallbackRank = (r) => (r.kind === 'external' ? 2 : r.kind === 'iframe' ? 1 : 0);
   const ranked = dedupeBy(streams, (r) => String(r.url || r.externalUrl).split('#')[0])
     .sort((a, b) => (qualityRank(b.quality) - qualityRank(a.quality))
-      // Los embeds van al final: son un plan B, no un stream HLS directo.
-      || ((a.kind === 'iframe' ? 1 : 0) - (b.kind === 'iframe' ? 1 : 0))
+      || (fallbackRank(a) - fallbackRank(b))
       || String(a.server || '').localeCompare(String(b.server || ''))
       || String(a.source || '').localeCompare(String(b.source || '')));
-  const direct = ranked.filter((r) => r.kind !== 'iframe');
-  const embeds = ranked.filter((r) => r.kind === 'iframe');
-  const finalStreams = embeds.length
-    ? [...direct.slice(0, 11), ...embeds].slice(0, 12)
+  const direct = ranked.filter((r) => fallbackRank(r) === 0);
+  const fallbacks = ranked.filter((r) => fallbackRank(r) > 0);
+  const finalStreams = fallbacks.length
+    ? [...direct.slice(0, 12 - Math.min(fallbacks.length, 2)), ...fallbacks].slice(0, 12)
     : direct.slice(0, 12);
   const out = {
     ok: finalStreams.length > 0,
@@ -995,6 +1071,7 @@ module.exports = {
   EMBED69,
   CINEHAX,
   FACILITOPLAY,
+  FREEPELIS,
   decorate,
   resultCache,
   SEARCH_TIMEOUT,

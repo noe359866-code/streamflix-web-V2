@@ -8,10 +8,11 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix**
 > (`.co` y `.in`), **Doramasia**, **TuDorama**, **DoramaExpress** y
 > **DoramasFlix.beer**, y consulta **Embed69** (IMDb), **CineHax** y
-> **FacilitoPlay** (TMDB) directamente por ID → devuelve enlaces
+> **FacilitoPlay** y **FreePelis** (TMDB/título) → devuelve enlaces
 > **HLS (`.m3u8`)** del episodio que estás viendo y, como plan B, el
-> reproductor embebido de FacilitoPlay en `externalUrl`.
-> Cualquier MP4/MKV se descarta; FacilitoPlay no publica enlaces directos.
+> reproductor embebido de FacilitoPlay o la ficha pública de FreePelis
+> en `externalUrl`.
+> Cualquier MP4/MKV se descarta: esos dos sitios no publican HLS.
 
 ## Qué hace exactamente
 
@@ -150,6 +151,7 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `e69` | **Embed69** | *sin búsqueda*: va por ID de IMDb | `/video/<tt…>` · `/f/<tt…>` | `/video/<tt…>-<S>x<EE>` · `/f/<tt…>-<S>x<EE>` |
 | `chx` | **CineHax** | *sin búsqueda*: va por ID de TMDB (plan B `/buscar/?q=`) | `/watch/?type=movie&id=<tmdb>` | `/watch/?type=tv&id=<tmdb>&season=<S>&episode=<E>` |
 | `fpy` | **FacilitoPlay** | *sin búsqueda*: va por ID de TMDB | `/e/pelicula/<tmdb>` (iframe) | `/e/serie/<tmdb>/<T>/<E>` · `/e/anime/<tmdb>/<T>/<E>` (iframe) |
+| `fpl` | **FreePelis** | `/?s=<título>` | `/pelicula/<slug>_<id>/?vod=1080p` | `/serie/<slug>_U<id>/temporada/<T>/capitulo/<E>/?vod=1080p` |
 
 Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
 API GraphQL); las tres siguientes usan el adaptador WordPress genérico
@@ -303,9 +305,9 @@ facilitoplay) bloquean las IP de datacenter con 403.
 
 ### FacilitoPlay (`fpy`) · reproductor embebido, sin HLS
 
-Documentación oficial: <https://facilitoplay.com/#endpoints>. Es el **único**
-proveedor que no entrega un archivo: FacilitoPlay dice explícitamente que «no
-tiene enlaces directos» y solo ofrece un iframe por ID de TMDB:
+Documentación oficial: <https://facilitoplay.com/#endpoints>. FacilitoPlay
+dice explícitamente que «no tiene enlaces directos» y solo ofrece un iframe
+por ID de TMDB (FreePelis tampoco publica HLS, pero sí un MP4 de muestra):
 
 ```
 película  /e/pelicula/{tmdb_id}
@@ -334,6 +336,41 @@ la página). Opciones documentadas configurables por entorno: `color`, `fondo` e
 > proveedor sería precargar su catálogo, justo lo que prohíbe su documentación.
 > La cobertura se comprueba con tests unitarios (rutas, ausencia de red, pipeline
 > y `externalUrl`) y con el harness JSDOM de la web.
+
+### FreePelis (`fpl`) · enlace externo, sin HLS
+
+Sitio: <https://freepelis.com> (clon de Pelisplus). El buscador `/?s=` devuelve
+tarjetas con `/pelicula/<slug>_<id>/` y `/serie/<slug>_U<id>/`; las series
+llevan el ID de TMDB en la URL (`U1396` = *Breaking Bad*) y los episodios se
+construyen con `/temporada/<T>/capitulo/<E>/`.
+
+**Verificado en vivo (2026-11-01):** la página `?vod=1080p` usa video.js con
+`<source src="…mp4">`, pero solo son MP4 de muestra (`streamx.me/…` o
+`/videos/netflix.mp4`), acompañados de un script de anuncios y de un modal de
+registro que pausa el vídeo a los 4-10 s. **No hay `.m3u8`, ni `data-url`, ni
+iframes de servidores.** Como el addon descarta MP4/MKV, FreePelis no puede
+aportar streams reproducibles hoy.
+
+Por eso `lib/freepelis.js` hace dos cosas sin engañar a nadie:
+
+1. Busca por título, construye la ficha del episodio y **parsea igualmente** la
+   página del player (`<source>`, `player.src`, iframes y `data-url`), pasando
+   los embeds por `resolveEmbedList`. Si el sitio empieza a publicar HLS, la
+   fuente funcionará sin tocar el pipeline.
+2. Devuelve un resultado `kind: 'external'` con `externalUrl` a la ficha
+   pública. En Stremio se abre en el navegador; en `streamflex_v2.html` aparece
+   con la insignia **EXTERNO** y se abre en pestaña nueva (es una web completa,
+   no un reproductor embebible). El pipeline lo ordena al final y no permite
+   que ese enlace frene la búsqueda de HLS en las demás fuentes.
+
+No se crea ninguna cuenta, no se recorre el catálogo y no se intenta saltar el
+muro de registro. Para quitar solo el enlace (dejando la resolución HLS):
+`FREEPELIS_EXTERNAL=0`. Para quitar la fuente entera: `ADDON_SOURCES` sin
+`fpl`. Dominio configurable con `FREEPELIS_BASE`.
+
+Sonda: `npm run probe:freepelis` (dos búsquedas y dos fichas; informa de los
+HLS encontrados y del enlace externo). El resultado esperado hoy es
+**0 HLS + 2 enlaces externos**.
 
 ### Webs evaluadas y descartadas
 
@@ -453,6 +490,7 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 ADDON_SOURCES=e69                                                     # solo Embed69 (útil para probar)
 ADDON_SOURCES=chx                                                     # solo CineHax
 ADDON_SOURCES=fpy                                                     # solo FacilitoPlay (embed)
+ADDON_SOURCES=fpl                                                     # solo FreePelis (enlace externo)
 ```
 
 ## Variables de entorno
@@ -462,12 +500,14 @@ ADDON_SOURCES=fpy                                                     # solo Fac
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
 | `PUBLIC_BASE_URL` | vacío | URL pública completa para la landing (`https://…`). Tiene prioridad sobre las cabeceras del proxy |
 | `BEAMUP_PUBLIC_SUFFIX` | `baby-beamup.club` | sufijo para reconstruir el dominio público cuando BeamUp solo entrega el nombre interno en `x-forwarded-host` |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm,e69,chx,fpy` |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm,e69,chx,fpy,fpl` |
 | `EMBED69_BASE` | `https://embed69.org` | dominio de Embed69 (por si cambia de espejo) |
 | `CINEHAX_BASE` | `https://cinehax.com` | dominio de CineHax (por si cambia de espejo) |
 | `FACILITOPLAY_BASE` | `https://facilitoplay.com` | dominio del reproductor embebido |
 | `FACILITOPLAY_COLOR` / `FACILITOPLAY_FONDO` | vacío | color de acento y fondo (hex, con o sin `#`) |
 | `FACILITOPLAY_IMAGEN` | vacío | `0`/`1` para ocultar o mostrar la carátula en el player |
+| `FREEPELIS_BASE` | `https://freepelis.com` | dominio del catálogo de FreePelis |
+| `FREEPELIS_EXTERNAL` | `1` | `0` deja de emitir el enlace "Abrir en FreePelis" (mantiene la resolución HLS) |
 | `ADDON_EXPERIMENTAL` | `0` | `1` enciende las fuentes marcadas `experimental` (hoy ninguna: `an-yt` ya entra por defecto) |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
@@ -615,7 +655,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 271 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy)
+npm test    # 282 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy, fpl)
 ```
 
 Estructura:
@@ -631,6 +671,7 @@ stremio-kdramahls/
 │   ├── embed69.js        # proveedor directo por IMDb (PoW/AES, JWT, /video/)
 │   ├── cinehax.js        # proveedor directo por TMDB (watch/ + data-url)
 │   ├── facilitoplay.js   # reproductor embebido por TMDB (sin red, sin HLS)
+│   ├── freepelis.js      # catálogo Pelisplus + enlace externo (sin HLS público)
 │   ├── doramasyt.js      # ficha, caplist, players, /reproductor
 │   ├── doramasflix.js    # familia Next.js: .co / .in / Doramasia (espejos)
 │   ├── wordpress.js      # adaptador WP: TuDorama, DoramaExpress y .beer

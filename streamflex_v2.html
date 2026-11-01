@@ -451,6 +451,7 @@
     .source-badge{display:inline-block;font-size:.6rem;font-weight:900;letter-spacing:.04em;padding:1px 6px;border-radius:5px;background:rgba(0,100,255,.2);border:1px solid var(--border-accent);color:#9fd0ff;margin-left:6px;vertical-align:middle}
     .source-badge.addon{background:rgba(224,64,251,.15);border-color:rgba(224,64,251,.45);color:#f4b8ff}
     .source-badge.embed{background:rgba(255,193,7,.15);border-color:rgba(255,193,7,.45);color:#ffd970}
+    .source-badge.external{background:rgba(46,204,113,.15);border-color:rgba(46,204,113,.45);color:#9ff5c4}
     .addon-status{font-size:.78rem;color:var(--text-muted);margin:-4px 0 10px;display:none}
     .addon-status.loading{display:block;color:#9fd0ff}
     .addon-status.ok{display:block;color:#7fe0a0}
@@ -1172,6 +1173,7 @@
         const mock = dedupeSources([
           { url: "https://test-streams.mux.dev/pts_shift/master.m3u8", label: "BeamUp · Servidor 1 · 720p", detail: "BeamUp · datos de ejemplo", addon: true },
           { url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", label: "BeamUp · Respaldo · MP4", detail: "BeamUp · datos de ejemplo", addon: true },
+          { url: "https://freepelis.com/pelicula/parasite_E434497/?vod=1080p", label: "BeamUp · FreePelis · Abrir en el navegador", detail: "BeamUp · ficha pública (puede pedir cuenta)", addon: true, external: true },
           { url: "https://facilitoplay.com/e/pelicula/27205", label: "BeamUp · FacilitoPlay · Demo", detail: "BeamUp · reproductor embebido", addon: true, embed: true },
         ]);
         addonCache.set(key, mock);
@@ -1193,16 +1195,19 @@
           const lines = String(st.title || st.description || "").split("\n");
           const label = (lines[0] || "").trim() || `Stream ${i + 1}`;
           const extra = (lines[1] || "").trim();
-          // FacilitoPlay no publica .m3u8: devuelve `externalUrl` con el
-          // reproductor embebido documentado. Se muestra como fuente iframe.
+          // Dos proveedores no publican .m3u8 y devuelven `externalUrl`:
+          // FacilitoPlay (iframe embebido) y FreePelis (enlace externo, marcado
+          // con `external: true` en el stream). El externo se abre en pestaña
+          // nueva: es una web completa, no un reproductor embebible.
           if (!st.url && st.externalUrl) {
             const ext = String(st.externalUrl);
+            const isExternal = st.external === true;
             return {
               url: ext,
-              label: `BeamUp · ${label || "FacilitoPlay · Reproductor embebido"}`,
-              detail: extra ? `BeamUp · ${extra}` : `BeamUp · ${hostOf(ext)} · iframe`,
+              label: `BeamUp · ${label || (isExternal ? "Abrir en el navegador" : "FacilitoPlay · Reproductor embebido")}`,
+              detail: extra ? `BeamUp · ${extra}` : `BeamUp · ${hostOf(ext)} · ${isExternal ? "enlace externo" : "iframe"}`,
               addon: true,
-              embed: true,
+              ...(isExternal ? { external: true } : { embed: true }),
             };
           }
           return {
@@ -1892,10 +1897,21 @@
       btn.dataset.url = src.url;
       btn.innerHTML = `
         <span class="source-icon"><i class="ph ph-play-fill"></i></span>
-        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">BEAMUP</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.hls && !src.embed ? '<span class="source-badge">HLS</span>' : ""}</span>
+        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">BEAMUP</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.external ? '<span class="source-badge external">EXTERNO</span>' : ""}${src.hls && !src.embed && !src.external ? '<span class="source-badge">HLS</span>' : ""}</span>
         <span class="source-detail">${escapeHtml(src.detail || hostOf(src.url))}</span></span>`;
       btn.addEventListener("click", () => {
         closeModal();
+        // Un enlace externo (FreePelis) es una web completa con su propio
+        // muro de registro: se abre en pestaña nueva, no se mete en un iframe.
+        if (src.external) {
+          const a = document.createElement("a");
+          a.href = src.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.click();
+          showToast("Abriendo FreePelis en una pestaña nueva", "info");
+          return;
+        }
         if (src.embed) playEmbed(src.url, ctx.title, ctx.sub || "");
         else playMedia(src.url, ctx.title, ctx.sub || "");
       });
@@ -1988,7 +2004,7 @@
       if (added.length && !container.querySelector(".addon-note")) {
         const note = document.createElement("div");
         note.className = "sources-note addon-note";
-        note.innerHTML = "<strong>Enlaces del addon BeamUp.</strong> Algunos servidores exigen cabeceras Referer/Origin o el proxy de Stremio. Las fuentes marcadas EMBED (FacilitoPlay) abren un reproductor embebido en esta página; si no carga, prueba con otro enlace o pega uno manual.";
+        note.innerHTML = "<strong>Enlaces del addon BeamUp.</strong> Algunos servidores exigen cabeceras Referer/Origin o el proxy de Stremio. Las fuentes EMBED (FacilitoPlay) abren un reproductor embebido aquí; las EXTERNO (FreePelis) se abren en una pestaña nueva y pueden pedir cuenta en esa web. Si no carga, prueba otro enlace o pega uno manual.";
         grid.after(note);
       }
       return added;

@@ -20,6 +20,7 @@ on:
       - 'streamflex_v2.html'
       - 'stremio-kdramahls/scripts/probe-freepelis.js'
       - 'stremio-kdramahls/lib/freepelis.js'
+      - 'stremio-kdramahls/test/freepelis.test.js'
   workflow_dispatch:
     inputs:
       beamup_url:
@@ -62,6 +63,6 @@ jobs:
         continue-on-error: true
         run: npm --prefix stremio-kdramahls run probe:cinehax
 
-      - name: Reconocimiento de FreePelis (HTML real)
+      - name: Sonda del proveedor FreePelis contra el sitio real
         continue-on-error: true
         run: npm --prefix stremio-kdramahls run probe:freepelis

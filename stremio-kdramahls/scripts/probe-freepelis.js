@@ -1,73 +1,60 @@
 #!/usr/bin/env node
 /**
- * Reconocimiento en vivo de FreePelis (https://freepelis.com).
+ * Sonda en vivo de FreePelis (https://freepelis.com).
  *
  *   node scripts/probe-freepelis.js
+ *   npm run probe:freepelis
  *
- * Comprueba cabeceras, todos los enlaces de la ficha, las variantes del
- * reproductor y la API de autocompletado. Es informativo: no bloquea CI.
+ * Ejercita el proveedor real: busca dos títulos, construye la ficha de
+ * película y de episodio, y comprueba si aparece algún `.m3u8`. El resultado
+ * esperado hoy es 0 HLS + 1 enlace externo por ficha: el sitio sirve un MP4
+ * de muestra con muro de registro y NO publica enlaces directos.
+ *
+ * Es informativo (continue-on-error en CI); no recorre el catálogo ni crea
+ * cuentas: solo dos búsquedas y dos fichas públicas.
  */
 'use strict';
 
-const BASE = process.env.FREEPELIS_BASE || 'https://freepelis.com';
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const fpl = require('../lib/freepelis');
 
-const PAGES = [
-  `${BASE}/pelicula/parasite_E434497/`,
-  `${BASE}/pelicula/parasite_E434497/?vod=1080p`,
-  `${BASE}/pelicula/parasite_E434497/?vod=720p`,
-  `${BASE}/pelicula/parasite_E434497/?vod=`,
-  `${BASE}/serie/breaking-bad_U1396/temporada/1/capitulo/1/?vod=1080p`,
-  `${BASE}/searching/?q=parasite&limit=5&offset=0`,
+const CASES = [
+  { label: 'Parasite (película)', query: 'parasite', movie: true },
+  { label: 'Breaking Bad T1E1 (serie)', query: 'breaking bad', season: 1, episode: 1 },
 ];
 
-async function get(url, extra = {}) {
-  try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(20000),
-      headers: {
-        'User-Agent': UA,
-        'Accept-Language': 'es-MX,es;q=0.9,en;q=0.8',
-        Accept: 'text/html,application/xhtml+xml,application/json,*/*',
-        Referer: `${BASE}/`,
-        ...extra,
-      },
-    });
-    return {
-      status: res.status, url: res.url, text: await res.text(),
-      headers: {
-        ct: res.headers.get('content-type'),
-        xfo: res.headers.get('x-frame-options'),
-        csp: (res.headers.get('content-security-policy') || '').slice(0, 160),
-      },
-    };
-  } catch (e) {
-    return { status: 0, url, text: '', error: e.message, headers: {} };
-  }
-}
-
 (async () => {
-  console.log(`FreePelis · reconocimiento de enlaces y cabeceras · ${BASE}\n`);
-  for (const url of PAGES) {
-    const r = await get(url, url.includes('/searching/') ? { Accept: 'application/json' } : {});
-    console.log(`\n===== ${url}\n  -> ${r.status} ${r.url} (${r.text.length} bytes) ${r.error || ''} ${JSON.stringify(r.headers)}`);
-    if (!r.text) continue;
-    if (url.includes('/searching/')) {
-      console.log('  JSON/HTML: ' + r.text.replace(/\s+/g, ' ').slice(0, 500));
-      continue;
+  console.log(`FreePelis · sonda del proveedor · ${fpl.base()}\n`);
+  let totalHls = 0;
+  let totalExternal = 0;
+  for (const c of CASES) {
+    try {
+      const hits = await fpl.searchShows(c.query);
+      const wanted = c.movie ? 'movie' : 'series';
+      const hit = hits.find((h) => h.kind === wanted) || hits[0];
+      if (!hit) {
+        console.log(`${c.label}: sin resultados en el buscador`);
+        continue;
+      }
+      const want = c.movie
+        ? { movie: true }
+        : { season: c.season, episode: c.episode };
+      const list = await fpl.getStreams(hit.ref, want, { probe: true });
+      const hls = list.filter((r) => r.url);
+      const ext = list.filter((r) => r.kind === 'external');
+      totalHls += hls.length;
+      totalExternal += ext.length;
+      console.log(`${c.label} → ${hls.length} HLS · ${ext.length} enlace(s) externo(s)`);
+      console.log(`  ficha: ${hit.title} · ${hit.ref}`);
+      console.log(`  reproductor: ${fpl.playerUrl(hit.ref, want)}`);
+      hls.slice(0, 3).forEach((r) => console.log(`  ${r.quality || 'Auto'} · ${r.server} · ${r.url}`));
+      ext.slice(0, 1).forEach((r) => console.log(`  externo: ${r.externalUrl}`));
+      const diag = list.diag || {};
+      console.log(`  diagnóstico: ${diag.note || 'sin nota'} (MP4 de muestra: ${diag.videos || 0}, embeds: ${diag.embeds || 0})`);
+    } catch (e) {
+      console.log(`${c.label}: error → ${e.message}`);
     }
-    const hrefs = [...new Set([...r.text.matchAll(/href\s*=\s*["']?([^"'\s>]+)/gi)].map(m => m[1]))]
-      .filter(h => !/^#|^data:|\.css|\.png|\.jpg|\.ico|\.svg|\.js|image\.tmdb/i.test(h));
-    console.log(`  hrefs (${hrefs.length}): ` + hrefs.slice(0, 30).join(' , '));
-    const sources = [...new Set([...r.text.matchAll(/(?:src|data-url|data-src)\s*=\s*["']([^"']+)["']/gi)].map(m => m[1]))]
-      .filter(u => /https?:|\/\/|\/videos\/|\.mp4|\.m3u8|embed|player/i.test(u));
-    console.log(`  sources (${sources.length}): ` + sources.slice(0, 14).map(u => u.slice(0, 130)).join(' , '));
-    const inline = [...r.text.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
-      .map(m => m[1].trim())
-      .filter(s => /player\.src|videojs|m3u8|mp4|mdlregister|pausetime/i.test(s));
-    inline.slice(0, 3).forEach(s => console.log('  script: ' + s.replace(/\s+/g, ' ').slice(0, 400)));
-    console.log('  m3u8: ' + [...new Set([...r.text.matchAll(/https?:\/\/[^\s"'<>]+?\.m3u8[^\s"'<>]*/gi)].map(m => m[0]))].slice(0, 5).join(' , '));
-    console.log('  data-url: ' + [...new Set([...r.text.matchAll(/data-url\s*=\s*["']([^"']+)["']/gi)].map(m => m[1]))].slice(0, 6).join(' , '));
   }
-  console.log('\nFin del reconocimiento.');
+  console.log(`\nTotal: ${totalHls} HLS · ${totalExternal} enlaces externos`);
+  console.log('Nota: 0 HLS es el resultado esperado. FreePelis no publica .m3u8;');
+  console.log('el addon descarta su MP4 de muestra y ofrece la ficha como enlace externo.');
 })();

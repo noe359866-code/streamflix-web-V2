@@ -8,8 +8,8 @@
  *
  * No prueba las webs de origen (eso es /debug): verifica que el despliegue
  * responde con el manifiesto correcto, que /health está vivo y que los
- * endpoints de Stremio devuelven streams reproducibles (un `.m3u8` o, en el
- * caso de FacilitoPlay, un `externalUrl` https con el reproductor embebido).
+ * endpoints de Stremio devuelven streams reproducibles (un `.m3u8` o un
+ * `externalUrl` https: el iframe de FacilitoPlay o la ficha de FreePelis).
  */
 'use strict';
 

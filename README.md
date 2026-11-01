@@ -35,7 +35,8 @@ Los enlaces se buscan en dos sitios, y **todos** aparecen juntos en el selector:
 
 - **Addon BeamUp en vivo:** `https://7e2a912be9c9-kdrama-hls.baby-beamup.club`
   (en esta rama incluye los proveedores **Embed69** por ID de IMDb,
-  **CineHax** por ID de TMDB y **FacilitoPlay** como reproductor embebido).
+  **CineHax** por ID de TMDB, **FacilitoPlay** como reproductor embebido y
+  **FreePelis** como enlace externo a su ficha pública).
   Para películas se pide `/stream/movie/<tt…>.json`; para series,
   `/stream/series/<tt…>:<T>:<E>.json` por cada episodio. Si el catálogo no trae
   `imdb_id`, se resuelve el título/año con Cinemeta (igual que Stremio). Los
@@ -64,6 +65,9 @@ Configuración del addon en la web:
 
 - `hls.js` se usa solo si está disponible; si el CDN falla, se intenta HLS nativo
   o enlace directo, y se muestra un aviso en vez de fallar en silencio.
+- Las fuentes **EXTERNO** (FreePelis) no son `.m3u8`: se abren en una pestaña
+  nueva porque es una web completa con muro de registro, no un reproductor
+  embebible. El sitio no publica HLS; el addon solo ofrece el enlace a su ficha.
 - Las fuentes del addon marcadas **EMBED** (FacilitoPlay) no son `.m3u8`:
   al elegirlas se inserta un iframe visible dentro del reproductor, sin
   `sandbox` ni `referrerpolicy` restrictivo, tal como exige la documentación
@@ -78,7 +82,7 @@ Añade `?demo=1` a la URL (por ejemplo `/streamflex_v2.html?demo=1`) para cargar
 un catálogo de ejemplo con películas con varios enlaces, una serie con dos
 temporadas y un título sin enlaces. No se hacen llamadas a Supabase ni a
 Cinemeta en ese modo; los streams de BeamUp se simulan para mostrar la interfaz
-(incluida una fuente EMBED de FacilitoPlay de ejemplo).
+(incluye una fuente EMBED de FacilitoPlay y una EXTERNO de FreePelis).
 Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 > Si el problema es que **Stremio** no lista streams, revisa

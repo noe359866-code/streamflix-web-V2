@@ -13,8 +13,10 @@
  *   VerPelículasUltra / Cuevana 3 / PelisJuanita / LaMovie -> episodio
  *   equivalente -> HLS (.m3u8)
  *
- * Excepción documentada: FacilitoPlay solo ofrece un iframe, así que se emite
- * como `externalUrl`. Cualquier MP4/MKV se descarta.
+ * Excepciones documentadas: FacilitoPlay solo ofrece un iframe y FreePelis
+ * solo una ficha pública con MP4 de muestra; ambos se emiten como
+ * `externalUrl` (iframe embebido / enlace externo). Cualquier MP4/MKV se
+ * descarta.
  */
 
 const { addonBuilder } = require('stremio-addon-sdk');
@@ -39,9 +41,10 @@ const manifest = {
     'en español latino), en Latanime, AnimeJara, InfinityAnime y AnimeYT (anime), ' +
     'en LACartoons y Danimados (animación clásica) y en VerPelículasUltra, Cuevana 3, ' +
     'PelisJuanita y LaMovie (cine en español), y en Embed69 (embeds en español ' +
-    'por ID de IMDb), CineHax (por ID de TMDB) y FacilitoPlay ' +
-    '(reproductor embebido por ID de TMDB). ' +
-    'Sin catálogo: enlaces .m3u8 y un embed de FacilitoPlay.',
+    'por ID de IMDb), CineHax (por ID de TMDB), FacilitoPlay ' +
+    '(reproductor embebido por ID de TMDB) y FreePelis (enlace a su ficha ' +
+    'pública por título). ' +
+    'Sin catálogo: enlaces .m3u8, un embed de FacilitoPlay y enlaces externos.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],
   types: ['movie', 'series'], // películas: DeTodoPelículas, AnimeJara, AnimeYT y las pv-*; series: el resto
@@ -58,9 +61,10 @@ const builder = new addonBuilder(manifest);
 
 /**
  * Convierte un resultado del pipeline en un stream de Stremio.
- * Los HLS llevan proxyHeaders para el Referer del servidor de origen; la
- * excepción es FacilitoPlay (`kind: 'iframe'`), que se emite como externalUrl
- * porque el proveedor no publica enlaces directos.
+ * Los HLS llevan proxyHeaders para el Referer del servidor de origen; las
+ * excepciones son FacilitoPlay (`kind: 'iframe'`) y FreePelis
+ * (`kind: 'external'`), que se emiten como externalUrl porque no publican
+ * enlaces directos.
  */
 function toStream(r) {
   const quality = r.quality || 'Auto';
@@ -82,18 +86,25 @@ function toStream(r) {
   const reqHeaders = { ...(r.headers || {}) };
   if (!reqHeaders['User-Agent']) reqHeaders['User-Agent'] = 'Mozilla/5.0';
 
-  // FacilitoPlay no publica enlaces directos: su "stream" es un reproductor
-  // embebido que Stremio abre en el navegador (`externalUrl`). No se le aplica
-  // el proxy de cabeceras porque no hay .m3u8 que descargar.
-  if (r.kind === 'iframe' && r.externalUrl) {
+  // Ni FacilitoPlay ni FreePelis publican enlaces directos: Stremio abre su
+  // `externalUrl` en el navegador. No se aplica el proxy de cabeceras porque
+  // no hay .m3u8 que descargar. `external: true` es una pista para la web
+  // (Stremio ignora campos desconocidos): abre una pestaña en vez de iframe.
+  if ((r.kind === 'iframe' || r.kind === 'external') && r.externalUrl) {
+    const isExternal = r.kind === 'external';
     return {
       externalUrl: r.externalUrl,
+      ...(isExternal ? { external: true } : {}),
       name: ADDON_NAME,
-      title: `FacilitoPlay · Reproductor embebido\n${[audio, 'abre en el navegador', epTag].filter(Boolean).join(' · ')}`,
-      description: `${r.matchTitle || title} — Reproductor FacilitoPlay (iframe). Requiere abrirse desde una página; no es un enlace .m3u8.`,
+      title: isExternal
+        ? `FreePelis · Abrir en el navegador\n${[audio, 'puede pedir cuenta', epTag].filter(Boolean).join(' · ')}`
+        : `FacilitoPlay · Reproductor embebido\n${[audio, 'abre en el navegador', epTag].filter(Boolean).join(' · ')}`,
+      description: isExternal
+        ? `${r.matchTitle || title} — Ficha pública de FreePelis. No es un .m3u8: se abre en el navegador y el sitio puede pedir una cuenta gratuita.`
+        : `${r.matchTitle || title} — Reproductor FacilitoPlay (iframe). Requiere abrirse desde una página; no es un enlace .m3u8.`,
       behaviorHints: {
         notWebReady: true,
-        bingeGroup: `kdramahls-${slugify(source)}-embed`,
+        bingeGroup: `kdramahls-${slugify(source)}-${isExternal ? 'external' : 'embed'}`,
       },
     };
   }
