@@ -20,8 +20,8 @@
  *   e69              Embed69 (directo por IMDb, sin búsqueda por título)
  *   chx              CineHax (directo por TMDB, sin búsqueda por título)
  *   fpy              FacilitoPlay (embed por TMDB; NO devuelve HLS)
- *   fpl              FreePelis (búsqueda por título + enlace externo;
- *                    hoy NO publica HLS, solo MP4 de muestra con registro)
+ *   fpl              FreePelis (búsqueda por título: MP4 directos + enlace
+ *                    externo; hoy NO publica HLS)
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -48,13 +48,15 @@ const { withTimeout, isHlsUrl, qualityRank, dedupeBy, log } = require('./util');
 const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
 
 /**
- * El addon es "solo HLS" salvo dos excepciones explícitas, ambas marcadas
- * desde su módulo con `externalUrl`: los embeds de FacilitoPlay
- * (`kind: 'iframe'`) y los enlaces externos de FreePelis
- * (`kind: 'external'`). Ninguno finge ser un .m3u8.
+ * El addon es "solo HLS" salvo tres excepciones explícitas, marcadas desde
+ * su módulo: los embeds de FacilitoPlay (`kind: 'iframe'`), los enlaces
+ * externos de FreePelis (`kind: 'external'`) y los MP4 directos de FreePelis
+ * (`kind: 'video'`), que Stremio reproduce nativamente. Un MP4 sin esa marca
+ * sigue descartándose: otras fuentes no deben colar archivos.
  */
 function isPlayableResult(r) {
   return !!r && (isHlsUrl(r.url)
+    || (r.kind === 'video' && /^https?:\/\/.*\.mp4(?:\?|$)/i.test(r.url || ''))
     || ((r.kind === 'iframe' || r.kind === 'external') && /^https?:\/\//i.test(r.externalUrl || '')));
 }
 
@@ -64,7 +66,7 @@ function isPlayableResult(r) {
  * los demás títulos/consultas y darles tiempo a las fuentes directas por ID.
  */
 function hasDirectStream(list) {
-  return (list || []).some((r) => isHlsUrl(r.url) || r.kind === 'iframe');
+  return (list || []).some((r) => isHlsUrl(r.url) || r.kind === 'iframe' || r.kind === 'video');
 }
 
 const SEARCH_TIMEOUT = 15000;
@@ -1025,6 +1027,8 @@ async function resolveStreams({
   const ranked = dedupeBy(streams, (r) => String(r.url || r.externalUrl).split('#')[0])
     .sort((a, b) => (qualityRank(b.quality) - qualityRank(a.quality))
       || (fallbackRank(a) - fallbackRank(b))
+      // A igual calidad, un HLS va antes que un MP4 (mejor adaptativo).
+      || ((a.kind === 'video' ? 1 : 0) - (b.kind === 'video' ? 1 : 0))
       || String(a.server || '').localeCompare(String(b.server || ''))
       || String(a.source || '').localeCompare(String(b.source || '')));
   const direct = ranked.filter((r) => fallbackRank(r) === 0);

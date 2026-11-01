@@ -9,10 +9,12 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > (`.co` y `.in`), **Doramasia**, **TuDorama**, **DoramaExpress** y
 > **DoramasFlix.beer**, y consulta **Embed69** (IMDb), **CineHax** y
 > **FacilitoPlay** y **FreePelis** (TMDB/título) → devuelve enlaces
-> **HLS (`.m3u8`)** del episodio que estás viendo y, como plan B, el
-> reproductor embebido de FacilitoPlay o la ficha pública de FreePelis
-> en `externalUrl`.
-> Cualquier MP4/MKV se descarta: esos dos sitios no publican HLS.
+> **HLS (`.m3u8`)** del episodio que estás viendo, los **MP4 directos** que
+> publica FreePelis (Stremio los reproduce nativamente) y, como plan B, el
+> reproductor embebido de FacilitoPlay o la ficha pública de FreePelis en
+> `externalUrl`.
+> Solo FreePelis puede emitir MP4 (van marcados con `kind: 'video'`); el
+> MP4/MKV de cualquier otra fuente se sigue descartando.
 
 ## Qué hace exactamente
 
@@ -337,7 +339,7 @@ la página). Opciones documentadas configurables por entorno: `color`, `fondo` e
 > La cobertura se comprueba con tests unitarios (rutas, ausencia de red, pipeline
 > y `externalUrl`) y con el harness JSDOM de la web.
 
-### FreePelis (`fpl`) · enlace externo, sin HLS
+### FreePelis (`fpl`) · MP4 directos + enlace externo, sin HLS
 
 Sitio: <https://freepelis.com> (clon de Pelisplus). El buscador `/?s=` devuelve
 tarjetas con `/pelicula/<slug>_<id>/` y `/serie/<slug>_U<id>/`; las series
@@ -345,32 +347,39 @@ llevan el ID de TMDB en la URL (`U1396` = *Breaking Bad*) y los episodios se
 construyen con `/temporada/<T>/capitulo/<E>/`.
 
 **Verificado en vivo (2026-11-01):** la página `?vod=1080p` usa video.js con
-`<source src="…mp4">`, pero solo son MP4 de muestra (`streamx.me/…` o
-`/videos/netflix.mp4`), acompañados de un script de anuncios y de un modal de
-registro que pausa el vídeo a los 4-10 s. **No hay `.m3u8`, ni `data-url`, ni
-iframes de servidores.** Como el addon descarta MP4/MKV, FreePelis no puede
-aportar streams reproducibles hoy.
+`<source src="…mp4">` (normalmente `https://streamx.me/…/m3tr0g0ldw1n.mp4` o
+`https://freepelis.com/videos/netflix.mp4`), un script de anuncios y un modal
+de registro que pausa el vídeo a los 4-10 s. **No hay `.m3u8`, ni `data-url`,
+ni iframes de servidores.** Stremio reproduce MP4 sin problema, así que el
+proveedor entrega esas URL tal cual las publica el sitio.
 
-Por eso `lib/freepelis.js` hace dos cosas sin engañar a nadie:
+`lib/freepelis.js` hace tres cosas:
 
-1. Busca por título, construye la ficha del episodio y **parsea igualmente** la
-   página del player (`<source>`, `player.src`, iframes y `data-url`), pasando
-   los embeds por `resolveEmbedList`. Si el sitio empieza a publicar HLS, la
-   fuente funcionará sin tocar el pipeline.
-2. Devuelve un resultado `kind: 'external'` con `externalUrl` a la ficha
-   pública. En Stremio se abre en el navegador; en `streamflex_v2.html` aparece
-   con la insignia **EXTERNO** y se abre en pestaña nueva (es una web completa,
-   no un reproductor embebible). El pipeline lo ordena al final y no permite
-   que ese enlace frene la búsqueda de HLS en las demás fuentes.
+1. **Emite los MP4 como `kind: 'video'`**: enlace directo (`url`) reproducible
+   en Stremio y en `<video>` de la web. Los tres `<source>` suelen apuntar al
+   mismo archivo con etiquetas 480p/720p/1080p, así que se deduplica por URL y
+   se conserva la mejor calidad. `addon.js` los sirve **sin proxy** y con
+   `notWebReady: false` (el reproductor nativo no necesita el proxy de HLS).
+   En `streamflex_v2.html` se etiquetan con la insignia **MP4**.
+2. Parsea también `player.src`, iframes y `data-url`, y resuelve embeds con
+   `resolveEmbedList`: si el sitio publica `.m3u8` algún día, funcionará sin
+   tocar el pipeline. El pipeline solo admite MP4 marcados con `kind: 'video'`;
+   los de otras fuentes siguen descartándose.
+3. Añade un `kind: 'external'` con `externalUrl` a la ficha como respaldo.
+   En Stremio se abre en el navegador; en la web se muestra como **EXTERNO** y
+   abre una pestaña nueva. Va al final de la lista y no frena la búsqueda de
+   HLS en las demás fuentes.
 
-No se crea ninguna cuenta, no se recorre el catálogo y no se intenta saltar el
-muro de registro. Para quitar solo el enlace (dejando la resolución HLS):
-`FREEPELIS_EXTERNAL=0`. Para quitar la fuente entera: `ADDON_SOURCES` sin
-`fpl`. Dominio configurable con `FREEPELIS_BASE`.
+> **Aviso:** los MP4 actuales parecen clips de muestra (nombres
+> `m3tr0g0ldw1n.mp4` / `netflix.mp4`) y la propia web de FreePelis corta la
+> reproducción con su modal de registro. La sonda hace un `HEAD` para mostrar
+> el tamaño real. El addon entrega la URL sin modificarla, no crea cuentas, no
+> intenta saltar ese muro y no recorre el catálogo.
 
-Sonda: `npm run probe:freepelis` (dos búsquedas y dos fichas; informa de los
-HLS encontrados y del enlace externo). El resultado esperado hoy es
-**0 HLS + 2 enlaces externos**.
+Variables: `FREEPELIS_BASE` (dominio), `FREEPELIS_MP4=0` (apaga los MP4),
+`FREEPELIS_EXTERNAL=0` (apaga solo el enlace externo) y `ADDON_SOURCES` sin
+`fpl` (quita la fuente entera). Sonda: `npm run probe:freepelis`. Resultado
+esperado hoy: **0 HLS + MP4 directos + enlaces externos**.
 
 ### Webs evaluadas y descartadas
 
@@ -378,8 +387,8 @@ HLS encontrados y del enlace externo). El resultado esperado hoy es
 **descargas**, no de streaming. Sus fichas solo tienen «Área de descargas»
 (enlaces `link.compucalitv.lol/u/…` que hoy acaban en una página intermedia
 vacía) y sus modales `ps_player` se rellenan por JavaScript sin ninguna URL de
-reproductor en el HTML. Sin player no hay `.m3u8` que emitir, y el addon no
-sirve MP4/MKV.
+reproductor en el HTML. Sin player no hay enlace que emitir; los MP4 solo se
+aceptan cuando vienen marcados desde FreePelis.
 
 ### Estado y notas
 
@@ -507,7 +516,8 @@ ADDON_SOURCES=fpl                                                     # solo Fre
 | `FACILITOPLAY_COLOR` / `FACILITOPLAY_FONDO` | vacío | color de acento y fondo (hex, con o sin `#`) |
 | `FACILITOPLAY_IMAGEN` | vacío | `0`/`1` para ocultar o mostrar la carátula en el player |
 | `FREEPELIS_BASE` | `https://freepelis.com` | dominio del catálogo de FreePelis |
-| `FREEPELIS_EXTERNAL` | `1` | `0` deja de emitir el enlace "Abrir en FreePelis" (mantiene la resolución HLS) |
+| `FREEPELIS_EXTERNAL` | `1` | `0` deja de emitir el enlace "Abrir en FreePelis" (mantiene MP4 y HLS) |
+| `FREEPELIS_MP4` | `1` | `0` deja de emitir los MP4 directos (mantiene HLS y el enlace externo) |
 | `ADDON_EXPERIMENTAL` | `0` | `1` enciende las fuentes marcadas `experimental` (hoy ninguna: `an-yt` ya entra por defecto) |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
@@ -655,7 +665,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 282 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy, fpl)
+npm test    # 286 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy, fpl)
 ```
 
 Estructura:

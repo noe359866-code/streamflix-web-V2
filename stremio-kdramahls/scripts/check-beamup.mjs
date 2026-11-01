@@ -8,8 +8,9 @@
  *
  * No prueba las webs de origen (eso es /debug): verifica que el despliegue
  * responde con el manifiesto correcto, que /health está vivo y que los
- * endpoints de Stremio devuelven streams reproducibles (un `.m3u8` o un
- * `externalUrl` https: el iframe de FacilitoPlay o la ficha de FreePelis).
+ * endpoints de Stremio devuelven streams reproducibles (un `.m3u8`, un MP4
+ * directo de FreePelis o un `externalUrl` https: el iframe de FacilitoPlay o
+ * la ficha de FreePelis).
  */
 'use strict';
 
@@ -62,7 +63,7 @@ const checks = [
     run: () => get('/stream/movie/tt6751668.json'),
     validate: ({ status, body: j }) => status === 200
       && Array.isArray(j.streams) && j.streams.length > 0
-      && j.streams.every(s => /m3u8/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || '')),
+      && j.streams.every(s => /m3u8|mp4/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || '')),
     detail: r => `${r.body.streams?.length || 0} streams`,
   },
   {
@@ -70,7 +71,7 @@ const checks = [
     run: () => get('/stream/series/tt13433812:1:3.json'),
     validate: ({ status, body: j }) => status === 200
       && Array.isArray(j.streams) && j.streams.length > 0
-      && j.streams.every(s => /m3u8/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || '')),
+      && j.streams.every(s => /m3u8|mp4/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || '')),
     detail: r => `${r.body.streams?.length || 0} streams`,
   },
 ];

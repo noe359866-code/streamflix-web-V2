@@ -10,24 +10,26 @@
  *   película   /pelicula/<slug>_<id>/?vod=1080p
  *   episodio   /serie/<slug>_U<id>/temporada/<T>/capitulo/<E>/?vod=1080p
  *
- * IMPORTANTE: la página del reproductor NO publica HLS. Solo trae `<source>`
- * con un MP4 de muestra (`streamx.me/...` o `/videos/netflix.mp4`), un script
- * de anuncios y un muro de registro que pausa el vídeo a los 4-10 s
- * (`#mdlregister`). No hay `data-url`, ni iframes de servidores, ni `.m3u8`.
- * El addon es "solo HLS" y descarta MP4, así que FreePelis no puede aportar
- * streams reproducibles tal como está.
+ * La página del reproductor NO publica HLS: trae `<source>` con MP4
+ * (`streamx.me/...` o `/videos/netflix.mp4`), un script de anuncios y un muro
+ * de registro que pausa el vídeo a los 4-10 s (`#mdlregister`). No hay
+ * `data-url`, ni iframes de servidores, ni `.m3u8`.
  *
- * Por eso este módulo hace dos cosas, y las dos son honestas:
- *   1) Parsea igualmente la ficha del player (fuentes, `player.src`, iframes y
- *      `data-url`) y resuelve embeds con `resolveEmbedList`. Si el sitio llega
- *      a publicar `.m3u8`, el proveedor funcionará sin tocar el pipeline.
- *   2) Devuelve SIEMPRE un resultado `kind: 'external'` con `externalUrl`
- *      apuntando a la ficha del reproductor. Stremio lo abre en el navegador y
- *      la web lo muestra como enlace externo ("Abrir en FreePelis"). Se puede
- *      desactivar con `FREEPELIS_EXTERNAL=0`.
+ * Stremio reproduce sin problema un `url` MP4, así que el proveedor:
+ *   1) Emite esos MP4 como `kind: 'video'` (enlace directo reproducible), con
+ *      la calidad del `label` de cada `<source>` y dedupe por URL.
+ *   2) Parsea también `player.src`, iframes y `data-url`, y resuelve embeds con
+ *      `resolveEmbedList`: si el sitio publica `.m3u8` algún día, funcionará
+ *      sin tocar el pipeline.
+ *   3) Añade un resultado `kind: 'external'` con `externalUrl` a la ficha,
+ *      como respaldo para abrir el reproductor original en el navegador.
+ *      Se puede desactivar con `FREEPELIS_EXTERNAL=0`.
  *
- * No se recorre el catálogo, no se crean cuentas y no se intenta saltar el
- * muro de registro: el proveedor solo construye/enlaza la ficha pública.
+ * Aviso honesto: los MP4 que sirve hoy el sitio parecen clips de muestra
+ * (nombres `m3tr0g0ldw1n.mp4` / `netflix.mp4`) y su web interrumpe la
+ * reproducción con el modal de registro. El addon entrega la URL tal cual la
+ * publica; no la modifica, no crea cuentas ni intenta saltar ese muro, y no
+ * recorre el catálogo (solo la búsqueda del título pedido).
  */
 
 const { getPageFallback } = require('./http');
@@ -35,7 +37,7 @@ const { resolveEmbedList } = require('./resolvers');
 const { Cache } = require('./cache');
 const {
   decodeHtml, stripTags, absoluteUrl, hostOf, isHlsUrl,
-  qualityFromUrl, prettyServer, log, tagDiag,
+  qualityFromUrl, qualityRank, prettyServer, log, tagDiag,
 } = require('./util');
 
 const SOURCE = 'FreePelis';
@@ -49,6 +51,11 @@ function base() {
 /** El enlace externo se puede apagar sin quitar la fuente. */
 function externalEnabled() {
   return !/^(0|false|no|off)$/i.test(String(process.env.FREEPELIS_EXTERNAL ?? '1'));
+}
+
+/** Los MP4 directos se pueden apagar (por ejemplo, si el host bloquea el player). */
+function mp4Enabled() {
+  return !/^(0|false|no|off)$/i.test(String(process.env.FREEPELIS_MP4 ?? '1'));
 }
 
 /** Quita el boilerplate de los `alt` ("Ver X Online ... Pelisplus HD"). */
@@ -139,19 +146,20 @@ function detailUrl(ref, want = {}) {
 const SKIP_HOST = /(youtube|youtu\.be|facebook|twitter|whatsapp|telegram|doubleclick|google|histats|cloudflareinsights|interlinecustomroofingllc|zencdn|wp\.com|tmdb\.org|gravatar|gstatic)/i;
 
 /**
- * Fuentes de la página del player. Se ignoran explícitamente los scripts de
- * anuncios, las imágenes y los MP4 de muestra: el addon solo entrega HLS.
+ * Fuentes de la página del player. Se ignoran los scripts de anuncios y las
+ * imágenes; los MP4 se devuelven como objetos `{ url, quality }` porque son
+ * enlaces directos reproducibles en Stremio.
  */
 function parsePlayer(html, pageUrl = '') {
   const s = String(html || '').replace(/\\\//g, '/');
-  const urls = [];
-  const push = (raw) => {
+  const absUrl = (raw) => {
     const u = decodeHtml(String(raw || '')).trim().replace(/\\\//g, '/');
-    if (!u) return;
+    if (!u) return '';
     const abs = absoluteUrl(u, pageUrl || `${base()}/`);
-    if (!abs || !/^https?:\/\//i.test(abs) || SKIP_HOST.test(abs)) return;
-    urls.push(abs);
+    return abs && /^https?:\/\//i.test(abs) && !SKIP_HOST.test(abs) ? abs : '';
   };
+  const urls = [];
+  const push = (raw) => { const u = absUrl(raw); if (u) urls.push(u); };
   let m;
   const patterns = [
     /<source\b[^>]*\bsrc=["']?([^"'\s>]+)["']?/gi,
@@ -164,12 +172,33 @@ function parsePlayer(html, pageUrl = '') {
     // eslint-disable-next-line no-cond-assign
     while ((m = re.exec(s)) !== null) push(m[1]);
   }
+
+  // Los tres <source> suelen apuntar al MISMO MP4 con etiquetas 480p/720p/
+  // 1080p: se deduplica por URL y se conserva la mejor calidad declarada.
+  const videoMap = new Map();
+  const addVideo = (u, label) => {
+    if (!u || !/\.mp4(?:\?|$)/i.test(u)) return;
+    const quality = /^\d{3,4}p$/i.test(String(label || '')) ? String(label).toLowerCase() : 'Auto';
+    const prev = videoMap.get(u);
+    if (!prev || qualityRank(quality) > qualityRank(prev.quality)) {
+      videoMap.set(u, { url: u, quality });
+    }
+  };
+  for (const tag of s.matchAll(/<source\b([^>]*)>/gi)) {
+    const src = (/\bsrc=["']?([^"'\s>]+)["']?/i.exec(tag[1]) || [])[1];
+    const label = (/\blabel=["']?([^"'\s>]+)["']?/i.exec(tag[1]) || [])[1];
+    addVideo(absUrl(src), label);
+  }
+  for (const j of s.matchAll(/\bsrc\s*:\s*["']([^"']+\.mp4[^"']*)["']/gi)) {
+    addVideo(absUrl(j[1]), 'Auto');
+  }
+
   const uniq = [...new Set(urls)];
   return {
     hls: uniq.filter(isHlsUrl),
-    // Un MP4 de muestra no es un embed que haya que resolver.
+    // Un MP4 no es un embed que haya que resolver.
     embeds: uniq.filter((u) => !isHlsUrl(u) && !/\.mp4(?:\?|$)/i.test(u) && hostOf(u) !== hostOf(base())),
-    videos: uniq.filter((u) => /\.mp4(?:\?|$)/i.test(u)),
+    videos: [...videoMap.values()],
   };
 }
 
@@ -209,6 +238,23 @@ async function getStreams(ref, want = {}, opts = {}) {
   const parsed = parsePlayer(body, diag.finalUrl || url);
   diag.embeds = parsed.embeds.length;
   diag.videos = parsed.videos.length;
+
+  // MP4 directo: Stremio lo reproduce con su reproductor nativo. Se marca
+  // `kind: 'video'` para que el pipeline NO lo descarte (solo esta fuente
+  // puede emitir MP4; el resto del addon sigue siendo HLS).
+  if (mp4Enabled()) {
+    for (const v of parsed.videos) {
+      out.push({
+        kind: 'video',
+        url: v.url,
+        quality: v.quality,
+        audio: 'Latino',
+        source: SOURCE,
+        server: SOURCE,
+        headers: { Referer: `${base()}/` },
+      });
+    }
+  }
   const seen = new Set();
   const addHls = (r) => {
     if (!r || !isHlsUrl(r.url)) return;
@@ -255,7 +301,9 @@ async function getStreams(ref, want = {}, opts = {}) {
   }
   diag.note = diag.hls
     ? 'HLS público encontrado en la ficha'
-    : 'sin .m3u8 público (el sitio sirve MP4 de muestra con muro de registro)';
+    : (diag.videos
+      ? 'sin .m3u8 público; se emiten los MP4 directos de la ficha'
+      : 'sin .m3u8 ni MP4 en la ficha');
   tagDiag(out, diag);
   if (out.length) streamCache.set(cacheKey, out);
   return out;
@@ -266,6 +314,7 @@ module.exports = {
   KEY,
   base,
   externalEnabled,
+  mp4Enabled,
   cleanTitle,
   parseSearch,
   searchShows,

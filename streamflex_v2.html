@@ -452,6 +452,7 @@
     .source-badge.addon{background:rgba(224,64,251,.15);border-color:rgba(224,64,251,.45);color:#f4b8ff}
     .source-badge.embed{background:rgba(255,193,7,.15);border-color:rgba(255,193,7,.45);color:#ffd970}
     .source-badge.external{background:rgba(46,204,113,.15);border-color:rgba(46,204,113,.45);color:#9ff5c4}
+    .source-badge.mp4{background:rgba(255,107,107,.15);border-color:rgba(255,107,107,.45);color:#ffc0c0}
     .addon-status{font-size:.78rem;color:var(--text-muted);margin:-4px 0 10px;display:none}
     .addon-status.loading{display:block;color:#9fd0ff}
     .addon-status.ok{display:block;color:#7fe0a0}
@@ -1173,6 +1174,7 @@
         const mock = dedupeSources([
           { url: "https://test-streams.mux.dev/pts_shift/master.m3u8", label: "BeamUp · Servidor 1 · 720p", detail: "BeamUp · datos de ejemplo", addon: true },
           { url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", label: "BeamUp · Respaldo · MP4", detail: "BeamUp · datos de ejemplo", addon: true },
+          { url: "https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite", label: "BeamUp · FreePelis · 1080p MP4", detail: "BeamUp · MP4 directo de la ficha", addon: true, mp4: true },
           { url: "https://freepelis.com/pelicula/parasite_E434497/?vod=1080p", label: "BeamUp · FreePelis · Abrir en el navegador", detail: "BeamUp · ficha pública (puede pedir cuenta)", addon: true, external: true },
           { url: "https://facilitoplay.com/e/pelicula/27205", label: "BeamUp · FacilitoPlay · Demo", detail: "BeamUp · reproductor embebido", addon: true, embed: true },
         ]);
@@ -1215,6 +1217,9 @@
             label: `BeamUp · ${label}`,
             detail: extra ? `BeamUp · ${extra}` : `BeamUp · ${hostOf(st.url)}`,
             addon: true,
+            // FreePelis publica MP4 directos: Stremio y <video> los reproducen
+            // sin hls.js. Se etiquetan para que no parezcan HLS.
+            ...(/\.mp4/i.test(String(st.url)) ? { mp4: true } : {}),
           };
         });
         const sources = dedupeSources(list);
@@ -1897,7 +1902,7 @@
       btn.dataset.url = src.url;
       btn.innerHTML = `
         <span class="source-icon"><i class="ph ph-play-fill"></i></span>
-        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">BEAMUP</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.external ? '<span class="source-badge external">EXTERNO</span>' : ""}${src.hls && !src.embed && !src.external ? '<span class="source-badge">HLS</span>' : ""}</span>
+        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">BEAMUP</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.external ? '<span class="source-badge external">EXTERNO</span>' : ""}${src.mp4 ? '<span class="source-badge mp4">MP4</span>' : ""}${src.hls && !src.embed && !src.external && !src.mp4 ? '<span class="source-badge">HLS</span>' : ""}</span>
         <span class="source-detail">${escapeHtml(src.detail || hostOf(src.url))}</span></span>`;
       btn.addEventListener("click", () => {
         closeModal();
@@ -2004,7 +2009,7 @@
       if (added.length && !container.querySelector(".addon-note")) {
         const note = document.createElement("div");
         note.className = "sources-note addon-note";
-        note.innerHTML = "<strong>Enlaces del addon BeamUp.</strong> Algunos servidores exigen cabeceras Referer/Origin o el proxy de Stremio. Las fuentes EMBED (FacilitoPlay) abren un reproductor embebido aquí; las EXTERNO (FreePelis) se abren en una pestaña nueva y pueden pedir cuenta en esa web. Si no carga, prueba otro enlace o pega uno manual.";
+        note.innerHTML = "<strong>Enlaces del addon BeamUp.</strong> Los HLS pueden exigir cabeceras Referer/Origin o el proxy de Stremio; los MP4 de FreePelis se reproducen directamente. Las fuentes EMBED (FacilitoPlay) abren un reproductor embebido aquí; las EXTERNO se abren en una pestaña nueva y pueden pedir cuenta en esa web. Si no carga, prueba otro enlace o pega uno manual.";
         grid.after(note);
       }
       return added;

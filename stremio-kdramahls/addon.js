@@ -13,10 +13,10 @@
  *   VerPelículasUltra / Cuevana 3 / PelisJuanita / LaMovie -> episodio
  *   equivalente -> HLS (.m3u8)
  *
- * Excepciones documentadas: FacilitoPlay solo ofrece un iframe y FreePelis
- * solo una ficha pública con MP4 de muestra; ambos se emiten como
- * `externalUrl` (iframe embebido / enlace externo). Cualquier MP4/MKV se
- * descarta.
+ * Excepciones documentadas: FacilitoPlay ofrece un iframe (`externalUrl`) y
+ * FreePelis publica MP4 directos (`kind: 'video'`, reproducibles en Stremio)
+ * más una ficha de respaldo (`externalUrl`). Los MP4/MKV de cualquier otra
+ * fuente se descartan.
  */
 
 const { addonBuilder } = require('stremio-addon-sdk');
@@ -42,9 +42,9 @@ const manifest = {
     'en LACartoons y Danimados (animación clásica) y en VerPelículasUltra, Cuevana 3, ' +
     'PelisJuanita y LaMovie (cine en español), y en Embed69 (embeds en español ' +
     'por ID de IMDb), CineHax (por ID de TMDB), FacilitoPlay ' +
-    '(reproductor embebido por ID de TMDB) y FreePelis (enlace a su ficha ' +
-    'pública por título). ' +
-    'Sin catálogo: enlaces .m3u8, un embed de FacilitoPlay y enlaces externos.',
+    '(reproductor embebido por ID de TMDB) y FreePelis (MP4 directos y enlace ' +
+    'a su ficha pública por título). ' +
+    'Sin catálogo: enlaces .m3u8, MP4 de FreePelis, un embed y enlaces externos.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],
   types: ['movie', 'series'], // películas: DeTodoPelículas, AnimeJara, AnimeYT y las pv-*; series: el resto
@@ -61,10 +61,10 @@ const builder = new addonBuilder(manifest);
 
 /**
  * Convierte un resultado del pipeline en un stream de Stremio.
- * Los HLS llevan proxyHeaders para el Referer del servidor de origen; las
- * excepciones son FacilitoPlay (`kind: 'iframe'`) y FreePelis
- * (`kind: 'external'`), que se emiten como externalUrl porque no publican
- * enlaces directos.
+ * Los HLS llevan proxyHeaders para el Referer del servidor de origen. Los MP4
+ * de FreePelis (`kind: 'video'`) se entregan como URL directa sin proxy, para
+ * que el reproductor nativo de Stremio los abra; FacilitoPlay (`iframe`) y el
+ * respaldo de FreePelis (`external`) van como externalUrl.
  */
 function toStream(r) {
   const quality = r.quality || 'Auto';
@@ -78,7 +78,8 @@ function toStream(r) {
     epTag = Number.isFinite(season) && season > 1 ? `T${season}E${episode}` : `E${episode}`;
   }
 
-  const title = `${server} · ${quality}\n${[audio, source, epTag].filter(Boolean).join(' · ')}`;
+  const isVideo = r.kind === 'video';
+  const title = `${server} · ${quality}${isVideo ? ' · MP4' : ''}\n${[audio, source, epTag].filter(Boolean).join(' · ')}`;
   const description = r.matchTitle
     ? `${r.matchTitle}${epTag ? ` · ${epTag}` : ''} — ${server} · ${quality} · ${audio} · ${source}`
     : title;
@@ -109,20 +110,29 @@ function toStream(r) {
     };
   }
 
-  const hints = {
-    notWebReady: true, // necesario para que el proxy aplique proxyHeaders
-    bingeGroup: `kdramahls-${slugify(source)}-${slugify(server)}`,
-    proxyHeaders: { request: reqHeaders },
-  };
+  // Un MP4 se reproduce directamente: sin proxy y con notWebReady:false.
+  // Los HLS sí necesitan proxyHeaders para el Referer del servidor de origen.
+  const hints = isVideo
+    ? {
+      notWebReady: false,
+      bingeGroup: `kdramahls-${slugify(source)}-${slugify(server)}-mp4`,
+    }
+    : {
+      notWebReady: true, // necesario para que el proxy aplique proxyHeaders
+      bingeGroup: `kdramahls-${slugify(source)}-${slugify(server)}`,
+      proxyHeaders: { request: reqHeaders },
+    };
   if (r.url) {
-    hints.filename = `kdramahls-${slugify(r.matchTitle || 'dorama')}${epTag ? `-${epTag.toLowerCase()}` : ''}.m3u8`;
+    hints.filename = `kdramahls-${slugify(r.matchTitle || 'dorama')}${epTag ? `-${epTag.toLowerCase()}` : ''}.${isVideo ? 'mp4' : 'm3u8'}`;
   }
 
   const stream = {
     url: r.url,
     name: ADDON_NAME,
     title,
-    description,
+    description: isVideo
+      ? `${description} — MP4 directo publicado por FreePelis; su web puede pedir una cuenta al reproducir.`
+      : description,
     behaviorHints: hints,
   };
   if (Array.isArray(r.subtitles) && r.subtitles.length) {

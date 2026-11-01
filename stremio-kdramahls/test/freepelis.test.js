@@ -33,6 +33,7 @@ const PLAYER_MP4 = `
 <video id="my-video" class="video-js" controls poster="https://i2.wp.com/image.tmdb.org/t/p/w780/x.jpg">
 <source src="https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite" type="video/mp4" label="480p">
 <source src="https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite" type="video/mp4" label="720p">
+<source src="https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite" type="video/mp4" label="1080p">
 </video>
 <script src="https://vjs.zencdn.net/8.5.2/video.min.js"></script>
 <script data-src="//interlinecustomroofingllc.com/3987bd8e/invoke.js"></script>
@@ -68,12 +69,13 @@ test('freepelis: construye la ficha de película y de episodio', () => {
   );
 });
 
-test('freepelis: el player real no tiene HLS (solo MP4 de muestra)', () => {
+test('freepelis: el player real no tiene HLS, pero sí MP4 reproducibles', () => {
   const parsed = fpl.parsePlayer(PLAYER_MP4, MOVIE_REF);
   assert.deepEqual(parsed.hls, []);
   assert.deepEqual(parsed.embeds, [], 'los scripts de anuncios se descartan');
-  assert.ok(parsed.videos.length >= 1);
-  assert.ok(parsed.videos[0].includes('.mp4'));
+  assert.equal(parsed.videos.length, 1, 'los 3 <source> apuntan al mismo MP4: dedupe');
+  assert.match(parsed.videos[0].url, /\.mp4/);
+  assert.equal(parsed.videos[0].quality, '1080p', 'se conserva la mejor etiqueta');
 });
 
 test('freepelis: si el sitio publica .m3u8, el parser lo detecta', () => {
@@ -118,7 +120,41 @@ test('freepelis: getStreams emite HLS + enlace externo cuando hay .m3u8', async 
   fpl.streamCache.clear();
 });
 
-test('freepelis: FREEPELIS_EXTERNAL=0 apaga el enlace', async () => {
+test('freepelis: getStreams emite el MP4 directo como stream reproducible', async () => {
+  fpl.streamCache.clear();
+  const list = await fpl.getStreams(MOVIE_REF, { movie: true }, {
+    fetchPage: async () => ({ body: PLAYER_MP4, url: MOVIE_REF }),
+  });
+  const mp4 = list.filter((r) => r.kind === 'video');
+  const ext = list.filter((r) => r.kind === 'external');
+  assert.equal(mp4.length, 1, 'un solo MP4, sin duplicar los <source>');
+  assert.equal(mp4[0].url, 'https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite');
+  assert.equal(mp4[0].quality, '1080p');
+  assert.equal(mp4[0].source, 'FreePelis');
+  assert.ok(mp4[0].headers.Referer.includes('freepelis.com'));
+  assert.equal(ext.length, 1, 'el enlace externo sigue como respaldo');
+  fpl.streamCache.clear();
+});
+
+test('freepelis: FREEPELIS_MP4=0 apaga los MP4 sin quitar el enlace externo', async () => {
+  fpl.streamCache.clear();
+  const original = process.env.FREEPELIS_MP4;
+  process.env.FREEPELIS_MP4 = '0';
+  try {
+    assert.equal(fpl.mp4Enabled(), false);
+    const list = await fpl.getStreams(MOVIE_REF, { movie: true }, {
+      fetchPage: async () => ({ body: PLAYER_MP4, url: MOVIE_REF }),
+    });
+    assert.equal(list.some((r) => r.kind === 'video'), false);
+    assert.equal(list.filter((r) => r.kind === 'external').length, 1);
+  } finally {
+    if (original === undefined) delete process.env.FREEPELIS_MP4;
+    else process.env.FREEPELIS_MP4 = original;
+    fpl.streamCache.clear();
+  }
+});
+
+test('freepelis: FREEPELIS_EXTERNAL=0 apaga solo el enlace, no el MP4', async () => {
   fpl.streamCache.clear();
   const original = process.env.FREEPELIS_EXTERNAL;
   process.env.FREEPELIS_EXTERNAL = '0';
@@ -127,12 +163,58 @@ test('freepelis: FREEPELIS_EXTERNAL=0 apaga el enlace', async () => {
     const list = await fpl.getStreams(MOVIE_REF, { movie: true }, {
       fetchPage: async () => ({ body: PLAYER_MP4, url: MOVIE_REF }),
     });
-    assert.deepEqual(list, [], 'sin HLS y sin enlace externo no hay streams');
+    assert.equal(list.length, 1);
+    assert.equal(list[0].kind, 'video');
+    assert.equal(list.some((r) => r.kind === 'external'), false);
   } finally {
     if (original === undefined) delete process.env.FREEPELIS_EXTERNAL;
     else process.env.FREEPELIS_EXTERNAL = original;
     fpl.streamCache.clear();
   }
+});
+
+test('pipeline: un MP4 sin marcar se descarta, el de FreePelis pasa', async () => {
+  pipeline.resultCache.clear();
+  const INFO = {
+    imdbId: 'tt6751668', name: 'Parasite', names: ['Parasite'], aliases: [],
+    year: 2019, tmdbId: '496243', type: 'movie', videos: [], source: 'cinemeta',
+  };
+  const fake = (mp4List) => ({
+    key: 'fake', label: 'Fake', supportsMovies: true,
+    search: async () => [{ title: 'Parasite', year: 2019, ref: 'x' }],
+    resolve: async () => mp4List,
+  });
+  try {
+    const a = await pipeline.resolveStreams({
+      id: 'tt6751668', type: 'movie', fresh: true, budgetMs: 20000,
+      infoProvider: async () => INFO,
+      sources: [fake([{ url: 'https://otro.test/video.mp4', quality: '720p' }])],
+    });
+    assert.equal(a.streams.length, 0, 'otras fuentes no pueden colar MP4');
+    const b = await pipeline.resolveStreams({
+      id: 'tt6751668', type: 'movie', fresh: true, budgetMs: 20000,
+      infoProvider: async () => INFO,
+      sources: [fake([{ kind: 'video', url: 'https://streamx.me/x.mp4', quality: '720p', source: 'FreePelis' }])],
+    });
+    assert.equal(b.streams.length, 1);
+    assert.equal(b.streams[0].kind, 'video');
+  } finally {
+    pipeline.resultCache.clear();
+  }
+});
+
+test('addon: toStream entrega el MP4 como url directa, sin proxy', () => {
+  const st = toStream({
+    kind: 'video', url: 'https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite',
+    source: 'FreePelis', server: 'FreePelis', audio: 'Latino', quality: '1080p',
+    matchTitle: 'Parasite',
+  });
+  assert.equal(st.url, 'https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite');
+  assert.equal(st.externalUrl, undefined);
+  assert.match(st.title, /MP4/);
+  assert.equal(st.behaviorHints.notWebReady, false);
+  assert.equal(st.behaviorHints.proxyHeaders, undefined);
+  assert.match(st.behaviorHints.filename, /\.mp4$/);
 });
 
 test('pipeline: FreePelis está registrada como fuente con buscador', () => {
