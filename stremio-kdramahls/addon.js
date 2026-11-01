@@ -37,7 +37,8 @@ const manifest = {
     'DoramasPrincess y DoramasLat (doramas), en DeTodoPelículas (películas y series ' +
     'en español latino), en Latanime, AnimeJara, InfinityAnime y AnimeYT (anime), ' +
     'en LACartoons y Danimados (animación clásica) y en VerPelículasUltra, Cuevana 3, ' +
-    'PelisJuanita y LaMovie (cine en español). ' +
+    'PelisJuanita y LaMovie (cine en español), y en Embed69 (embeds en español ' +
+    'por ID de IMDb). ' +
     'Sin catálogo: únicamente enlaces .m3u8.',
   logo: 'https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/stremio-kdramahls/logo.png',
   resources: ['stream'],

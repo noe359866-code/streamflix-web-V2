@@ -17,6 +17,7 @@
  *                    VerPelículasUltra, Cuevana 3, PelisJuanita y LaMovie
  *   an-yt            AnimeYT (API propia + Mytsumi; pasa por lector público)
  *   dr-prs/dr-lat    DoramasPrincess y DoramasLat
+ *   e69              Embed69 (directo por IMDb, sin búsqueda por título)
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -31,6 +32,7 @@ const pelis = require('./pelis');
 const animeyt = require('./animeyt');
 const princess = require('./princess');
 const doramaslat = require('./doramaslat');
+const embed69 = require('./embed69');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
@@ -543,6 +545,34 @@ const DORAMASLAT = makeLibraryAdapter({
   getStreams: doramaslat.getStreams,
 });
 
+/**
+ * Embed69 no busca por título: indexa por ID de IMDb. Se registra como fuente
+ * `resolveById` para que el pipeline la lance EN PARALELO con las búsquedas y
+ * sus streams se mezclen con los de las demás webs.
+ */
+const EMBED69 = {
+  key: embed69.KEY,
+  label: embed69.SOURCE,
+  supportsMovies: true,
+  skipSearch: true,
+  async search() { return []; },
+  async resolve() { return []; },
+  async resolveById(imdbId, want, ctx = {}) {
+    const list = await embed69.getStreams({
+      imdbId,
+      movie: !!want.movie,
+      season: want.season,
+      episode: want.episode,
+      probe: !!ctx.deepDiag,
+    });
+    return decorate(list, { title: ctx.title || '' }, {
+      season: want.season,
+      episode: want.movie ? null : want.episode,
+      exact: true,
+    }, embed69.SOURCE);
+  },
+};
+
 const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
 const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
 const ANIME_SOURCES = anime.ACTIVE_SITES.map(makeAnimeAdapter);
@@ -553,7 +583,7 @@ const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
 const ALL_SOURCES = [
   DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
-  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES,
+  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69,
 ];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
@@ -669,37 +699,53 @@ async function resolveStreams({
   // 2) Búsqueda + 3) resolución, consulta por consulta.
   //    Si una consulta encuentra la ficha pero no da HLS, se prueba la siguiente.
   const activeSources = sources.filter((s) => !want.movie || s.supportsMovies !== false);
+  // Fuentes directas por ID (embed69): no tienen buscador y no deben aparecer
+  // como "0 resultados" en el diagnóstico de búsqueda.
+  const searchSources = activeSources.filter((s) => !s.skipSearch);
   const searchLog = [];
   const settled = [];
   let streams = [];
   let anyPick = false;
 
-  // Atajo independiente del título para fuentes que indexan por id de TMDB
-  // (hoy ninguna lo implementa, pero el hueco sigue disponible).
+  // Fuentes que indexan por ID (IMDb o TMDB) no necesitan título ni búsqueda:
+  // se lanzan aquí, en paralelo, y sus streams se recogen al final.
   const tmdbId = String((info && info.tmdbId) || '').replace(/\D/g, '');
-  const directSources = (!want.movie && tmdbId)
-    ? activeSources.filter((s) => typeof s.resolveByTmdbId === 'function')
+  const byImdbId = activeSources.filter((s) => typeof s.resolveById === 'function');
+  // El atajo por TMDB sigue siendo un PLAN B (solo si las búsquedas fallan):
+  // así se conserva el comportamiento original y no añade latencia.
+  const byTmdbId = (!want.movie && tmdbId)
+    ? activeSources.filter((s) => typeof s.resolveByTmdbId === 'function' && !byImdbId.includes(s))
     : [];
-  const directPromise = directSources.length ? Promise.all(directSources.map(async (source) => {
+  const runDirect = async (source, byId) => {
     const started = Date.now();
     const diag = [];
+    const query = byId ? `imdb:${parsed.imdbId}` : `tmdb:${tmdbId}`;
     try {
+      const call = byId
+        ? source.resolveById(parsed.imdbId, want, { ...ctx, diag })
+        : source.resolveByTmdbId(tmdbId, want, { ...ctx, diag });
       const list = await withTimeout(
-        source.resolveByTmdbId(tmdbId, want, { ...ctx, diag }),
+        call,
         Math.max(12000, Math.min(DIRECT_TIMEOUT, deadline - Date.now())),
         `direct ${source.key}`
       );
       return {
         source: source.key, label: source.label, direct: true,
-        query: `tmdb:${tmdbId}`, ms: Date.now() - started, streams: list || [], diag,
+        query, ms: Date.now() - started, streams: list || [], diag,
       };
     } catch (e) {
       return {
         source: source.key, label: source.label, direct: true,
-        query: `tmdb:${tmdbId}`, ms: Date.now() - started, error: e.message, streams: [], diag,
+        query, ms: Date.now() - started, error: e.message, streams: [], diag,
       };
     }
-  })).catch(() => []) : null;
+  };
+  const idPromise = byImdbId.length
+    ? Promise.all(byImdbId.map((s) => runDirect(s, true))).catch(() => [])
+    : null;
+  const tmdbPromise = byTmdbId.length
+    ? Promise.all(byTmdbId.map((s) => runDirect(s, false))).catch(() => [])
+    : null;
 
   for (let qi = 0; qi < Math.min(queries.length, MAX_QUERIES); qi++) {
     const q = queries[qi];
@@ -708,7 +754,7 @@ async function resolveStreams({
     if (qi > 0 && Date.now() > deadline - 18000) break;
 
     // eslint-disable-next-line no-await-in-loop
-    const round = await Promise.all(activeSources.map((s) => searchSource(s, q, info, want)));
+    const round = await Promise.all(searchSources.map((s) => searchSource(s, q, info, want)));
     searchLog.push(...round.map((r) => ({
       source: r.source.key,
       query: r.query,
@@ -758,20 +804,30 @@ async function resolveStreams({
     if (streams.length) break;
   }
 
-  // Si las búsquedas no dieron HLS, recoger el atajo por TMDB (ya lanzado).
-  if (!streams.length && directPromise) {
-    const waitMs = Math.max(8000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    const directSettled = await Promise.race([
-      directPromise,
+  const collectDirect = async (promise, waitMs) => {
+    const done = await Promise.race([
+      promise,
       new Promise((resolve) => {
         const t = setTimeout(() => resolve([]), waitMs);
         if (t && typeof t.unref === 'function') t.unref();
       }),
     ]).catch(() => []);
-    if (Array.isArray(directSettled) && directSettled.length) {
-      settled.push(...directSettled);
+    if (Array.isArray(done) && done.length) {
+      settled.push(...done);
       streams = settled.flatMap((x) => x.streams || []).filter((r) => r && isHlsUrl(r.url));
     }
+  };
+
+  // Embed69 se recoge SIEMPRE: aporta servidores alternativos aunque las webs
+  // ya hayan encontrado HLS. Se le da un margen corto si ya hay resultados.
+  if (idPromise) {
+    const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    await collectDirect(idPromise, streams.length ? Math.min(room, 1500) : room);
+  }
+  // Plan B histórico: solo cuando las búsquedas y el directo por IMDb fallaron.
+  if (!streams.length && tmdbPromise) {
+    const waitMs = Math.max(8000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    await collectDirect(tmdbPromise, waitMs);
   }
 
   if (!settled.length) {
@@ -841,6 +897,7 @@ module.exports = {
   DTP,
   ANIME_SOURCES,
   CARTOON_SOURCES,
+  EMBED69,
   decorate,
   resultCache,
   SEARCH_TIMEOUT,

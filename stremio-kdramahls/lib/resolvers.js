@@ -455,9 +455,9 @@ async function verifyAndLabel(r, timeoutMs = 7000) {
 /** Hosts que solo sirven MP4/descarga: ni se intentan (ahorra tiempo). */
 const SKIP_MP4_HOSTS = /(dood(?:stream)?\.|dood\.|mixdrop|mxdrop|streamtape|strtape|stape\.|mp4upload|uqload|sendvid|pixeldrain|1fichier|mediafire|mega\.|krakenfiles|bowfile|katfile|rapidgator|nitroflare)/i;
 
-const VIDHIDE_HOSTS = /(vidhide|vhide|streamhide|guccihide|do7go|ds2play)/i;
-const STREAMWISH_HOSTS = /(streamwish|strwish|wishfast|wishembed|flaswish|sfastwish|kswish|atwish|ajmidyad)/i;
-const PACKED_HOSTS = /(filelions|vidguard|vguard)/i;
+const VIDHIDE_HOSTS = /(vidhide|vhide|streamhide|guccihide|do7go|ds2play|minochinos|dintezuvio)/i;
+const STREAMWISH_HOSTS = /(streamwish|strwish|wishfast|wishembed|flaswish|sfastwish|kswish|atwish|ajmidyad|hglink)/i;
+const PACKED_HOSTS = /(filelions|vidguard|vguard|vibuxer)/i;
 const FILEMOON_HOSTS = /filemoon/i;
 const LULU_HOSTS = /(lulu| lulustream|luluvdo)/i;
 const VOE_HOSTS = /voe/i;

@@ -7,8 +7,8 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > el ID de IMDb (`tt1234567` o `tt1234567:1:3`) → resuelve el título real
 > (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix**
 > (`.co` y `.in`), **Doramasia**, **TuDorama**, **DoramaExpress** y
-> **DoramasFlix.beer** → devuelve
-> únicamente enlaces **HLS (`.m3u8`)** del episodio que estás viendo.
+> **DoramasFlix.beer**, y consulta **Embed69** directamente por el ID de IMDb →
+> devuelve únicamente enlaces **HLS (`.m3u8`)** del episodio que estás viendo.
 > Cualquier MP4/MKV se descarta.
 
 ## Qué hace exactamente
@@ -145,6 +145,7 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `pv-cv3` | Cuevana 3 | `/explorar?s=` | `/pelicula/<slug>` · `/serie/<slug>` | `li[data-server]` → `/?token=` → XOR(atob) → filemoon/dood/player propio |
 | `pv-pj` | PelisJuanita | `/api/rest/v1/search?q=` | `/api/rest/v1/content/<kind>/<slug>` | `/api/rest/v1/episodes?item_id=` → `videoapp.mov` → Vimeos |
 | `pv-lm` | LaMovie | `/wp-api/v1/search?q=` | `/peliculas/<slug>` · `/series/<slug>` | `/wp-api/v1/player?postId=` → Vimeos |
+| `e69` | **Embed69** | *sin búsqueda*: va por ID de IMDb | `/video/<tt…>` · `/f/<tt…>` | `/video/<tt…>-<S>x<EE>` · `/f/<tt…>-<S>x<EE>` |
 
 Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
 API GraphQL); las tres siguientes usan el adaptador WordPress genérico
@@ -244,6 +245,28 @@ adaptador del pipeline filtra por `kind` igual que DeTodoPelículas.
 | **Cuevana 3** | `/explorar?s=` → `/pelicula/<slug>` · `/serie/<slug>` → `/serie/<slug>/temporada-N` → `episodio-SxE` → `li[data-server="…/?token="]` | ✅ películas y series. El player va **cifrado**: la página del token trae `servers` y `key`; el embed es `servers[token[0]] + XOR(atob(token.slice(1)), key)`. Verificado: *Venom: El último baile* → 5 HLS 720p y *La casa del dragón* T3E1 → 4 HLS 720p |
 | **PelisJuanita** | `/api/rest/v1/search?q=` → `/content/<movie\|series>/<slug>` → `/episodes?item_id=` → `videoapp.mov/e/…` → iframe `vimeos.net` con el master en el HTML | ✅ película y serie (*WandaVision* T1E1 → Vimeos 720p) |
 | **LaMovie** | `/wp-api/v1/search?q=` → `/wp-api/v1/player?postId=<_id>` → embed Vimeos (el parámetro es **`postId`**, no `_id`) | ✅ película (*Animales*, 2026 → Vimeos 720p). Su buscador no devuelve series |
+
+### Embed69 (`e69`) · proveedor directo por ID de IMDb
+
+Es la única fuente que **no busca por título**: `lib/embed69.js` construye la
+ruta con el `tt…` que Stremio ya envió (`tt6751668` para películas,
+`tt13433812-1x03` para T1E3) y pide `/video/<slug>` (que redirige a `/f/`) con
+`/f/<slug>` como respaldo. El pipeline la lanza **en paralelo** a las búsquedas
+mediante el hook `resolveById`, así que sus streams se suman a los de las demás
+webs; en `/debug` aparece con `direct: true` y `query: "imdb:tt…"`.
+
+La página puede traer tres formatos, y el módulo acepta todos:
+
+| Layout | Cómo se extrae |
+|---|---|
+| `/f/` con puzzle PoW | `POW_CHALLENGE` / `POW_DIFFICULTY` / `POW_SALT`; se fuerza el nonce hasta que `SHA256(challenge+nonce)` empieza con `difficulty` ceros, la clave AES es `SHA256(challenge+nonce+salt)` y cada `link` se descifra como `base64(IV[16] + AES-256-CBC)`. Sin dependencias: usa `node:crypto` |
+| `/f/` con `link` tipo JWT | payload `base64url` con `{link: "https://…"}` |
+| `/video/` plano | pestañas `data-lang` (`LAT`/`ESP`/`SUB`) + `playServerVast('<embed>')` |
+
+Se descartan las opciones de descarga, los embeds se agrupan por idioma
+(Latino → Castellano → Sub Español) y se resuelven con `resolveEmbedList` igual
+que el resto de fuentes. El proveedor se puede apagar con `ADDON_SOURCES` y su
+dominio se cambia con `EMBED69_BASE`. No se ejecuta JavaScript del sitio.
 
 **CompucaliTV** (`compucalitv.lol`) se evaluó y **no se registró**: es una web de
 **descargas**, no de streaming. Sus fichas solo tienen «Área de descargas»
@@ -358,6 +381,7 @@ ADDON_SOURCES=dtp,pv-vpu,pv-cv3,pv-pj,pv-lm                         # solo cine 
 PELIS_SITES=pv-vpu,pv-cv3,pv-pj,pv-lm                               # cine en español explícito
 ADDON_SOURCES=dyt,ct-lc,ct-dm                                      # solo caricaturas
 ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres fuentes
+ADDON_SOURCES=e69                                                     # solo Embed69 (útil para probar)
 ```
 
 ## Variables de entorno
@@ -367,7 +391,8 @@ ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres 
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
 | `PUBLIC_BASE_URL` | vacío | URL pública completa para la landing (`https://…`). Tiene prioridad sobre las cabeceras del proxy |
 | `BEAMUP_PUBLIC_SUFFIX` | `baby-beamup.club` | sufijo para reconstruir el dominio público cuando BeamUp solo entrega el nombre interno en `x-forwarded-host` |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm` |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm,e69` |
+| `EMBED69_BASE` | `https://embed69.org` | dominio del proveedor (por si cambia de espejo) |
 | `ADDON_EXPERIMENTAL` | `0` | `1` enciende las fuentes marcadas `experimental` (hoy ninguna: `an-yt` ya entra por defecto) |
 | `DFX_MIRRORS` | `dfx,dfi,dsa` | espejos de la familia DoramasFlix/Doramasia |
 | `WP_SITES` | `tdr,dex,dfb` | sitios WordPress (TuDorama, DoramaExpress, DoramasFlix.beer) |
@@ -521,6 +546,7 @@ stremio-kdramahls/
 │   ├── imdb.js           # ID de IMDb -> títulos (Cinemeta, IMDb, TMDB)
 │   ├── match.js          # similitud de títulos + mapeo de temporada/episodio
 │   ├── pipeline.js       # IMDb -> búsqueda -> ficha -> embeds -> HLS
+│   ├── embed69.js        # proveedor directo por IMDb (PoW/AES, JWT, /video/)
 │   ├── doramasyt.js      # ficha, caplist, players, /reproductor
 │   ├── doramasflix.js    # familia Next.js: .co / .in / Doramasia (espejos)
 │   ├── wordpress.js      # adaptador WP: TuDorama, DoramaExpress y .beer

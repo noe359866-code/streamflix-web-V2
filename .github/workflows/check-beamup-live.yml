@@ -7,7 +7,10 @@ on:
   # rama de trabajo se ejecuta al pushear este mismo archivo.
   push:
     branches: [arena/5e3415bb-streamflix-web-v2]
-    paths: ['.github/workflows/check-beamup-live.yml']
+    paths:
+      - '.github/workflows/check-beamup-live.yml'
+      - 'stremio-kdramahls/scripts/probe-embed69.mjs'
+      - 'stremio-kdramahls/lib/embed69.js'
   workflow_dispatch:
     inputs:
       beamup_url:
@@ -36,3 +39,9 @@ jobs:
         # bloquea el resto de comprobaciones.
         continue-on-error: true
         run: npm --prefix stremio-kdramahls run check:live
+
+      - name: Sonda del proveedor Embed69 contra el sitio real
+        # Informativo: el sitio puede estar detrás de Cloudflare para las IP
+        # del runner; el resultado se lee en el log, no bloquea el workflow.
+        continue-on-error: true
+        run: npm --prefix stremio-kdramahls run probe:embed69
