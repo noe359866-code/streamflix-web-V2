@@ -75,6 +75,15 @@ test('baseUrl: un PUBLIC_BASE_URL con host interno de BeamUp se normaliza', () =
   });
 });
 
+test('baseUrl: sin x-forwarded-host, el host interno también se normaliza', () => {
+  withEnv({ PUBLIC_BASE_URL: undefined, ADDON_BASE_URL: undefined, BEAMUP_PUBLIC_SUFFIX: undefined }, () => {
+    assert.equal(baseUrl({ headers: {
+      host: '7e2a912be9c9-kdrama-hls',
+      'x-forwarded-proto': 'https',
+    } }), PUBLIC);
+  });
+});
+
 test('baseUrl: ADDON_BASE_URL interno también se normaliza', () => {
   withEnv({
     PUBLIC_BASE_URL: undefined, ADDON_BASE_URL: 'https://7e2a912be9c9-kdrama-hls/',

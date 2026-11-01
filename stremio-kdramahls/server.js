@@ -89,34 +89,45 @@ function isPublicHost(host) {
 /**
  * URL pública del addon.
  *
- * BeamUp/Dokku pone en `x-forwarded-host` el nombre INTERNO del contenedor
- * (`<hash>-<proyecto>`), no el dominio público. Antes la landing generaba
- * `https://<hash>-<proyecto>/manifest.json`, un enlace que no resuelve y que
- * Stremio no puede instalar. Ahora se prefiere un host con dominio público,
- * se reconstruye el sufijo de BeamUp cuando solo llega el nombre interno y
- * se permite fijar la URL con PUBLIC_BASE_URL.
+ * BeamUp/Dokku suele entregar el nombre INTERNO del contenedor
+ * (`<hash>-<proyecto>`) en `host` o en `x-forwarded-host`, SIN el dominio.
+ * Ese enlace no resuelve y Stremio no puede instalar el addon, así que:
+ *   - se prefiere un host con dominio público,
+ *   - a cualquier host interno (sin punto y no local) se le añade el sufijo
+ *     de BeamUp, venga de `x-forwarded-host`, de `host` o de PUBLIC_BASE_URL,
+ *   - PUBLIC_BASE_URL / ADDON_BASE_URL permiten fijar la URL completa.
  */
-/**
- * Normaliza la URL configurada. Algunos despliegues de BeamUp exportan
- * PUBLIC_BASE_URL/ADDON_BASE_URL con el nombre INTERNO del contenedor
- * (`<hash>-<proyecto>`, sin dominio): ese enlace no resuelve y Stremio no
- * puede instalar el addon. Si no hay punto en el host, se le añade el sufijo
- * público, igual que cuando solo llega `x-forwarded-host`.
- */
+function beamupSuffix() {
+  return String(process.env.BEAMUP_PUBLIC_SUFFIX || 'baby-beamup.club')
+    .trim().replace(/^\.+/, '');
+}
+
+function isLocalHost(h) {
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(String(h || ''));
+}
+
+/** A `<hash>-<proyecto>` (y a su puerto, si trae) le añade el dominio público. */
+function withPublicSuffix(host) {
+  const h = String(host || '');
+  const suffix = beamupSuffix();
+  if (!h || isLocalHost(h) || h.includes('.') || !suffix) return h;
+  const m = /^(.+?)(:\d+)$/.exec(h);
+  return m ? `${m[1]}.${suffix}${m[2]}` : `${h}.${suffix}`;
+}
+
+/** Normaliza PUBLIC_BASE_URL / ADDON_BASE_URL si traen el host interno. */
 function configuredBase() {
   const raw = String(process.env.PUBLIC_BASE_URL || process.env.ADDON_BASE_URL || '')
     .trim().replace(/\/+$/, '');
   if (!raw) return '';
   try {
     const u = new URL(raw);
-    const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(u.hostname);
-    if (!isLocal && !u.hostname.includes('.')) {
-      const suffix = String(process.env.BEAMUP_PUBLIC_SUFFIX || 'baby-beamup.club')
-        .trim().replace(/^\.+/, '');
-      u.hostname = `${u.hostname}.${suffix}`;
+    if (!isLocalHost(u.hostname) && !u.hostname.includes('.')) {
+      u.hostname = withPublicSuffix(u.hostname);
     }
     return u.toString().replace(/\/$/, '');
   } catch (_) {
+    if (!raw.includes('://') && !raw.includes('.')) return `https://${withPublicSuffix(raw)}`;
     return raw;
   }
 }
@@ -127,18 +138,10 @@ function baseUrl(req) {
 
   const forwardedHost = firstHeader(req.headers['x-forwarded-host']);
   const directHost = firstHeader(req.headers.host);
-  const isLocal = (h) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(h);
-
   let host;
   if (isPublicHost(forwardedHost)) host = forwardedHost;
   else if (isPublicHost(directHost)) host = directHost;
-  else if (forwardedHost && !isLocal(forwardedHost)) {
-    const suffix = String(process.env.BEAMUP_PUBLIC_SUFFIX || 'baby-beamup.club')
-      .trim().replace(/^\.+/, '');
-    host = `${forwardedHost}.${suffix}`;
-  } else {
-    host = forwardedHost || directHost || `127.0.0.1:${PORT}`;
-  }
+  else host = withPublicSuffix(forwardedHost || directHost || `127.0.0.1:${PORT}`);
 
   const proto = firstHeader(req.headers['x-forwarded-proto'])
     || (isPublicHost(host) ? 'https' : 'http');

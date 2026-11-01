@@ -45,7 +45,7 @@ jobs:
           node-version: 22
       - name: Instalar dependencias
         run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
-      - name: Tests unitarios (294, incluye la marca Hydra)
+      - name: Tests unitarios (295, incluye la marca Hydra)
         run: npm --prefix stremio-kdramahls test
 
       - name: Comprobar endpoints en vivo
