@@ -4,82 +4,70 @@
  *
  *   node scripts/probe-freepelis.js
  *
- * El HTML del sitio va minificado en UNA sola línea, así que en vez de
- * imprimir líneas se extraen atributos, scripts inline y ventanas de contexto
- * alrededor de las palabras del reproductor. Es informativo: no bloquea CI.
+ * Comprueba cabeceras, todos los enlaces de la ficha, las variantes del
+ * reproductor y la API de autocompletado. Es informativo: no bloquea CI.
  */
 'use strict';
 
 const BASE = process.env.FREEPELIS_BASE || 'https://freepelis.com';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-const URLS = [
+const PAGES = [
+  `${BASE}/pelicula/parasite_E434497/`,
   `${BASE}/pelicula/parasite_E434497/?vod=1080p`,
+  `${BASE}/pelicula/parasite_E434497/?vod=720p`,
+  `${BASE}/pelicula/parasite_E434497/?vod=`,
   `${BASE}/serie/breaking-bad_U1396/temporada/1/capitulo/1/?vod=1080p`,
-  `${BASE}/serie/breaking-bad_U1396/?vod=1080p`,
-  `${BASE}/pelicula/una-historia-de-derry_EaE4499/`,
-  `${BASE}/?s=parasite`,
-  `${BASE}/pelisplus/js/app.min.page.js`,
+  `${BASE}/searching/?q=parasite&limit=5&offset=0`,
 ];
 
-const CONTEXT = /(player|videojs|video-js|<video|<source|m3u8|hls|iframe|data-url|data-id|data-tipo|ajax|fetch\(|\/api\/|vod|episodio|capitulo|temporada|tmdb|imdb|embed|stream|\.php)/i;
-
-async function get(url) {
+async function get(url, extra = {}) {
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(20000),
       headers: {
         'User-Agent': UA,
         'Accept-Language': 'es-MX,es;q=0.9,en;q=0.8',
-        Accept: 'text/html,application/xhtml+xml,*/*',
+        Accept: 'text/html,application/xhtml+xml,application/json,*/*',
         Referer: `${BASE}/`,
+        ...extra,
       },
     });
-    return { status: res.status, url: res.url, text: await res.text() };
+    return {
+      status: res.status, url: res.url, text: await res.text(),
+      headers: {
+        ct: res.headers.get('content-type'),
+        xfo: res.headers.get('x-frame-options'),
+        csp: (res.headers.get('content-security-policy') || '').slice(0, 160),
+      },
+    };
   } catch (e) {
-    return { status: 0, url, text: '', error: e.message };
+    return { status: 0, url, text: '', error: e.message, headers: {} };
   }
-}
-
-/** Ventanas de texto alrededor de cada coincidencia, sin repetir solapes. */
-function windows(text, re, max = 18, span = 110) {
-  const out = [];
-  let last = -1;
-  const rx = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
-  let m;
-  while ((m = rx.exec(text)) !== null && out.length < max) {
-    if (m.index < last + 40) continue;
-    last = m.index;
-    out.push(text.slice(Math.max(0, m.index - span), m.index + span).replace(/\s+/g, ' '));
-  }
-  return out;
 }
 
 (async () => {
-  console.log(`FreePelis · reconocimiento HTML (contexto) · ${BASE}\n`);
-  for (const url of URLS) {
-    const r = await get(url);
-    console.log(`\n===== ${url}\n  -> ${r.status} ${r.url} (${r.text.length} bytes) ${r.error || ''}`);
+  console.log(`FreePelis · reconocimiento de enlaces y cabeceras · ${BASE}\n`);
+  for (const url of PAGES) {
+    const r = await get(url, url.includes('/searching/') ? { Accept: 'application/json' } : {});
+    console.log(`\n===== ${url}\n  -> ${r.status} ${r.url} (${r.text.length} bytes) ${r.error || ''} ${JSON.stringify(r.headers)}`);
     if (!r.text) continue;
-    const title = (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(r.text) || [])[1];
-    console.log(`  title: ${String(title || '').replace(/\s+/g, ' ').trim().slice(0, 130)}`);
-    // Atributos con URLs o IDs interesantes.
-    const attrs = [...r.text.matchAll(/([a-z-]+)\s*=\s*["']([^"']{1,220})["']/gi)]
-      .map(m => `${m[1]}=${m[2]}`)
-      .filter(a => /(https?:|\/\/|\/ajax|\/api|\.php|\?vod|m3u8|embed|player|data-id|data-tipo|data-url|data-name)/i.test(a));
-    console.log(`  atributos (${attrs.length}):`);
-    [...new Set(attrs)].slice(0, 18).forEach(a => console.log('    · ' + a.slice(0, 200)));
-    // Scripts inline con lógica de reproductor.
+    if (url.includes('/searching/')) {
+      console.log('  JSON/HTML: ' + r.text.replace(/\s+/g, ' ').slice(0, 500));
+      continue;
+    }
+    const hrefs = [...new Set([...r.text.matchAll(/href\s*=\s*["']?([^"'\s>]+)/gi)].map(m => m[1]))]
+      .filter(h => !/^#|^data:|\.css|\.png|\.jpg|\.ico|\.svg|\.js|image\.tmdb/i.test(h));
+    console.log(`  hrefs (${hrefs.length}): ` + hrefs.slice(0, 30).join(' , '));
+    const sources = [...new Set([...r.text.matchAll(/(?:src|data-url|data-src)\s*=\s*["']([^"']+)["']/gi)].map(m => m[1]))]
+      .filter(u => /https?:|\/\/|\/videos\/|\.mp4|\.m3u8|embed|player/i.test(u));
+    console.log(`  sources (${sources.length}): ` + sources.slice(0, 14).map(u => u.slice(0, 130)).join(' , '));
     const inline = [...r.text.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
       .map(m => m[1].trim())
-      .filter(s => s.length > 20 && CONTEXT.test(s));
-    console.log(`  scripts inline relevantes (${inline.length}):`);
-    inline.slice(0, 4).forEach(s => console.log('    · ' + s.replace(/\s+/g, ' ').slice(0, 700)));
-    // Contexto de las palabras clave.
-    console.log('  contexto:');
-    windows(r.text, CONTEXT, 16).forEach(w => console.log('    ~ ' + w.slice(0, 240)));
-    const m3u8 = [...new Set([...r.text.matchAll(/https?:\/\/[^\s"'<>]+?\.m3u8[^\s"'<>]*/gi)].map(m => m[0]))];
-    console.log('  m3u8: ' + m3u8.slice(0, 5).join(' , '));
+      .filter(s => /player\.src|videojs|m3u8|mp4|mdlregister|pausetime/i.test(s));
+    inline.slice(0, 3).forEach(s => console.log('  script: ' + s.replace(/\s+/g, ' ').slice(0, 400)));
+    console.log('  m3u8: ' + [...new Set([...r.text.matchAll(/https?:\/\/[^\s"'<>]+?\.m3u8[^\s"'<>]*/gi)].map(m => m[0]))].slice(0, 5).join(' , '));
+    console.log('  data-url: ' + [...new Set([...r.text.matchAll(/data-url\s*=\s*["']([^"']+)["']/gi)].map(m => m[1]))].slice(0, 6).join(' , '));
   }
   console.log('\nFin del reconocimiento.');
 })();
