@@ -94,7 +94,7 @@ Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 ---
 
-## Hydra (v3.6.1)
+## Hydra (v3.6.2)
 
 El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 24
 fuentes activas por defecto**, sin exclusiones experimentales ni filtros
@@ -112,6 +112,6 @@ verifica, sobre el addon publicado, el nombre/ID, que no haya nombres de
 proveedores en manifiesto/landing/streams y el número de fuentes activas.
 
 ```
-npm --prefix stremio-kdramahls test        # 294 tests
+npm --prefix stremio-kdramahls test        # 295 tests
 npm --prefix stremio-kdramahls run check:live
 ```
