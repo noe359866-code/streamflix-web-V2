@@ -46,15 +46,15 @@ jobs:
           } > .probe/deploy.txt 2>&1
           cat .probe/deploy.txt
       - name: Matriz por fuente
-        run: node .probe/matrix2.js 2>&1 | tee .probe/matrix2.txt
+        run: node .probe/matrix3.js 2>&1 | tee .probe/matrix3.txt
       - name: Publicar resultados
         if: always()
         run: |
           git config user.name probe-bot
           git config user.email probe@example.invalid
           for i in 1 2 3 4 5; do
-            git add .probe/deploy.txt .probe/matrix2.txt 2>/dev/null || true
-            git commit -m "chore(probe): matriz individual [skip ci]" || true
+            git add .probe/deploy.txt .probe/matrix3.txt 2>/dev/null || true
+            git commit -m "chore(probe): diagnostico de eleccion de ficha [skip ci]" || true
             git pull --rebase --autostash origin arena/3a4f0c3c-streamflix-web-v2 >/dev/null 2>&1 || true
             if git push origin HEAD:arena/3a4f0c3c-streamflix-web-v2; then break; fi
             sleep 5
