@@ -42,6 +42,10 @@ const doramaslat = require('./doramaslat');
 const embed69 = require('./embed69');
 const cinehax = require('./cinehax');
 const facilitoplay = require('./facilitoplay');
+const tukiplay = require('./tukiplay');
+const videoapi = require('./videoapi');
+const vimeus = require('./vimeus');
+const tonplayer = require('./tonplayer');
 const freepelis = require('./freepelis');
 const mundodonghua = require('./mundodonghua');
 const pelispedia = require('./pelispedia');
@@ -72,13 +76,15 @@ const DIRECT_VIDEO_RE = /\.(?:mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i;
 /**
  * Reproductores embebidos (`kind: 'iframe'`).
  *
- * Están **apagados por defecto**: la lista del addon solo lleva enlaces que
- * Stremio reproduce de verdad (HLS o archivo directo). Un embed obliga a abrir
- * el reproductor de otra web, casi nunca funciona en Stremio y no se puede
- * adelantar ni cachear. Se reactivan solo para depurar con `HYDRA_EMBEDS=1`.
+ * Los embeds se permiten por defecto para los proveedores configurados; se
+ * pueden desactivar con `HYDRA_EMBEDS=0`. El reproductor se abre dentro de la
+ * web del proveedor, sin las funciones nativas de reproducción de Stremio.
  */
 function embedsEnabled() {
-  return /^(1|true|si|sí|yes|on)$/i.test(String(process.env.HYDRA_EMBEDS || '').trim());
+  const setting = String(process.env.HYDRA_EMBEDS || '').trim();
+  // Los proveedores predeterminados son embeds. Solo se desactivan de forma
+  // explícita con HYDRA_EMBEDS=0/false/off.
+  return !setting || /^(1|true|si|sí|yes|on)$/i.test(setting);
 }
 
 function isPlayableResult(r) {
@@ -693,6 +699,39 @@ const CINEHAX = {
  * FacilitoPlay: mismas señas que CineHax (directo por TMDB, también en
  * películas y siempre recogido), pero devuelve un embed en lugar de HLS.
  */
+function makeEmbedProvider(provider) {
+  return {
+    key: provider.KEY,
+    label: provider.SOURCE,
+    supportsMovies: true,
+    skipSearch: true,
+    directMovies: true,
+    directAlways: true,
+    embedsOnly: true,
+    async search() { return []; },
+    async resolve() { return []; },
+    async resolveByTmdbId(tmdbId, want, ctx = {}) {
+      const list = provider.getStreams({
+        tmdbId,
+        movie: !!want.movie,
+        season: want.season,
+        episode: want.episode,
+        anime: !!(ctx && ctx.type === 'anime'),
+      });
+      return decorate(list, {}, {
+        season: want.season,
+        episode: want.movie ? null : want.episode,
+        exact: true,
+      }, provider.SOURCE);
+    },
+  };
+}
+
+const TUKIPLAY = makeEmbedProvider(tukiplay);
+const VIDEOAPI = makeEmbedProvider(videoapi);
+const VIMEUS = makeEmbedProvider(vimeus);
+const TONPLAYER = makeEmbedProvider(tonplayer);
+
 const FACILITOPLAY = {
   key: facilitoplay.KEY,
   label: facilitoplay.SOURCE,
@@ -901,11 +940,9 @@ function effectiveSources(sources = DEFAULT_SOURCES) {
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
 // Es un filtro EXPLÍCITO y opcional: por defecto Hydra usa TODAS las fuentes,
 // sin exclusiones experimentales ni desactivaciones implícitas.
-const ALL_SOURCES = [
-  DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
-  ANIMEYT, MUNDODONGHUA, PELISPEDIA, ANIMED23, ...CARTOON_SOURCES, ...PELIS_SOURCES,
-  EMBED69, CINEHAX, FACILITOPLAY, FREEPELIS,
-];
+// Por defecto solo proveedores de embed públicos, sin scraping de páginas de terceros.
+// Se puede cambiar explícitamente con ADDON_SOURCES para instalaciones avanzadas.
+const ALL_SOURCES = [TUKIPLAY, VIDEOAPI, VIMEUS, TONPLAYER, FACILITOPLAY];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
@@ -1252,6 +1289,10 @@ module.exports = {
   CARTOON_SOURCES,
   EMBED69,
   CINEHAX,
+  TUKIPLAY,
+  VIDEOAPI,
+  VIMEUS,
+  TONPLAYER,
   FACILITOPLAY,
   FREEPELIS,
   MUNDODONGHUA,
