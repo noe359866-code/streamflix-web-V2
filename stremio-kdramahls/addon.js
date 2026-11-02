@@ -6,8 +6,9 @@
  * Stremio llama al addon cuando abres cualquier película o serie y le pasa el
  * ID de IMDb (`tt1234567` o `tt1234567:1:3`). Hydra resuelve el título,
  * consulta TODAS sus fuentes en paralelo y devuelve una lista neutral de
- * enlaces reproducibles: HLS (.m3u8), archivos directos (MP4/MKV/WebM) y, como
- * último recurso, el enlace a la ficha original. Los embeds no se envían.
+ * enlaces reproducibles: HLS (.m3u8) a través del relay firmado, archivos
+ * directos (MP4/MKV/WebM) y, como último recurso, el enlace a la ficha original.
+ * Los embeds no se envían.
  *
  * Regla de marca: los nombres de las fuentes son internos (pipeline, logs y
  * /debug con `reveal=1`). Nunca aparecen en el manifiesto, en la landing, en
@@ -20,7 +21,10 @@ const { toStremioSubs } = require('./lib/resolvers');
 const { resolveStreams, MAX_STREAMS } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
 const { normalizeId } = require('./lib/stremioIds');
-const { slugify, log } = require('./lib/util');
+const { isSafeUrl } = require('./lib/safeUrl');
+const { currentBase } = require('./lib/publicBase');
+const mediaRelay = require('./lib/mediaRelay');
+const { slugify, log, mediaExt } = require('./lib/util');
 
 const PKG = require('./package.json');
 
@@ -68,18 +72,13 @@ const builder = new addonBuilder(manifest);
 // Streams
 // ---------------------------------------------------------------------------
 
-/** Extensión del archivo de vídeo de un enlace directo ('' si es HLS/web). */
-function mediaExt(url) {
-  const m = /\.(mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i.exec(String(url || ''));
-  return m ? m[1].toLowerCase() : '';
-}
-
 /**
  * Convierte un resultado del pipeline en un stream de Stremio con marca neutra.
- * Los HLS llevan proxyHeaders para el Referer del servidor de origen; los
- * archivos directos (`kind: 'video'`: MP4/MKV/WebM…) van como URL y sin proxy,
- * para que los abra el reproductor nativo; `iframe` y `external` van como
- * externalUrl.
+ * Los HLS se entregan por el relay firmado de Hydra (con `HYDRA_RELAY=0` vuelven
+ * a `proxyHeaders` para el Referer del origen); los archivos directos
+ * (`kind: 'video'`: MP4/MKV/WebM…) van como URL y sin proxy, para que los abra
+ * el reproductor nativo, salvo `HYDRA_RELAY_VIDEO=1`; `iframe` y `external` van
+ * como externalUrl.
  *
  * `index` solo numera los enlaces: permite distinguir opciones sin revelar de
  * dónde viene cada una.
@@ -135,26 +134,42 @@ function toStream(r, index = 0) {
     };
   }
 
-  // Un archivo directo se reproduce sin proxy y con notWebReady:false.
-  // Los HLS sí necesitan proxyHeaders para el Referer del servidor de origen.
+  // v3.11.0: los HLS se entregan a través del relay firmado de Hydra. Así el
+  // manifiesto y los segmentos salen por el proxy saliente con el Referer/Origin
+  // que pide el CDN, sin depender de `proxyHeaders` de Stremio. Los archivos
+  // directos siguen nativos salvo HYDRA_RELAY_VIDEO=1.
+  const target = String(r.url || '');
+  const alreadyRelay = mediaRelay.isRelayUrl(target);
+  const relayable = mediaRelay.relayEnabled() && !!target && isSafeUrl(target) && !alreadyRelay;
+  const relayHls = relayable && !isVideo;
+  const relayVideo = relayable && isVideo && mediaRelay.videoRelayEnabled();
+  const usingRelay = alreadyRelay || relayHls || relayVideo;
+  const outUrl = (relayHls || relayVideo)
+    ? mediaRelay.relayUrl(target, reqHeaders, currentBase())
+    : target;
+
+  // Con relay la URL ya es "web ready": Stremio la abre directamente y el
+  // addon aplica las cabeceras. Sin relay, HLS mantiene proxyHeaders.
   const hints = isVideo
     ? { notWebReady: false, bingeGroup: `hydra-${ext || 'mp4'}` }
-    : {
-      notWebReady: true, // necesario para que el proxy aplique proxyHeaders
-      bingeGroup: 'hydra-hls',
-      proxyHeaders: { request: reqHeaders },
-    };
-  if (r.url) {
+    : usingRelay
+      ? { notWebReady: false, bingeGroup: 'hydra-hls' }
+      : {
+        notWebReady: true, // necesario para que el proxy aplique proxyHeaders
+        bingeGroup: 'hydra-hls',
+        proxyHeaders: { request: reqHeaders },
+      };
+  if (target) {
     hints.filename = `hydra-${slugify(r.matchTitle || 'video')}${epTag ? `-${epTag.toLowerCase()}` : ''}.${isVideo ? (ext || 'mp4') : 'm3u8'}`;
   }
 
   const stream = {
-    url: r.url,
+    url: outUrl,
     name: ADDON_NAME,
     title,
     description: isVideo
       ? `${description} — ${fileKind} directo; se reproduce sin proxy (el sitio de origen puede pedir una cuenta).`
-      : description,
+      : usingRelay ? `${description} — HLS servido por el relay de ${ADDON_NAME}.` : description,
     behaviorHints: hints,
   };
   if (Array.isArray(r.subtitles) && r.subtitles.length) {

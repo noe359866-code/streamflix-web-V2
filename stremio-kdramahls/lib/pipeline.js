@@ -25,6 +25,8 @@
  *   mdh              Mundo Donghua (donghua: series, películas, OVAs)
  *   ppd              PelisPedia (películas y series; trembed/fastream)
  *   ad23             AnimeD23 (anime; contenedor de idiomas -> Byse)
+ *   tuk/vap/vim/ton  Players embebidos: v3.10.0 el scraper estático (activo
+ *                    por defecto) intenta HLS antes de devolver el iframe
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -50,12 +52,15 @@ const freepelis = require('./freepelis');
 const mundodonghua = require('./mundodonghua');
 const pelispedia = require('./pelispedia');
 const animed23 = require('./animed23');
+const embedScraper = require('./embedScraper');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
-const { withTimeout, isHlsUrl, qualityRank, dedupeBy, log } = require('./util');
+const { withTimeout, isHlsUrl, qualityRank, dedupeBy, redactSecrets, log } = require('./util');
 
 const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
+// HLS ya resuelto por embed: 5 min para no golpear a los players en cada episodio.
+const scrapeCache = new Cache(5 * 60 * 1000, 120);
 
 /**
  * Qué se entrega: **todo lo que Stremio pueda reproducir**.
@@ -76,24 +81,31 @@ const DIRECT_VIDEO_RE = /\.(?:mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i;
 /**
  * Reproductores embebidos (`kind: 'iframe'`).
  *
- * Los embeds se permiten por defecto para los proveedores configurados; se
- * pueden desactivar con `HYDRA_EMBEDS=0`. El reproductor se abre dentro de la
- * web del proveedor, sin las funciones nativas de reproducción de Stremio.
+ * Siguen APAGADOS por defecto: Stremio no abre un iframe de otra web dentro de
+ * su reproductor. v3.10.0 activa TODAS las fuentes, pero FacilitoPlay se
+ * entrega como `kind: 'external'` (se abre en el navegador), no como iframe.
+ * `HYDRA_EMBEDS=1` es solo para depurar y vuelve a emitir `kind: 'iframe'`.
  */
 function embedsEnabled() {
-  const setting = String(process.env.HYDRA_EMBEDS || '').trim();
-  // Los proveedores predeterminados son embeds. Solo se desactivan de forma
-  // explícita con HYDRA_EMBEDS=0/false/off.
-  return !setting || /^(1|true|si|sí|yes|on)$/i.test(setting);
+  return /^(1|true|si|sí|yes|on)$/i.test(String(process.env.HYDRA_EMBEDS || '').trim());
 }
+
+/** Scraper HLS de los 4 players nuevos: ACTIVO por defecto en v3.10.0. */
+function scraperEnabled() {
+  return embedScraper.scraperEnabled();
+}
+
+const SCRAPE_KEYS = new Set(['tuk', 'vap', 'vim', 'ton']);
+/** Fuentes que, sin HLS, se entregan como enlace externo y no como iframe. */
+const EXTERNAL_KEYS = new Set(['fpy']);
 
 function isPlayableResult(r) {
   if (!r) return false;
   const url = String(r.url || '');
   if (isHlsUrl(url)) return true;
   if (/^https?:\/\//i.test(url) && DIRECT_VIDEO_RE.test(url)) return true;
-  // Un embed es un iframe que hay que abrir fuera del reproductor: no se envía
-  // salvo que se pida explícitamente con HYDRA_EMBEDS=1.
+  // Un iframe solo se envía con HYDRA_EMBEDS=1 (depuración). El enlace
+  // externo de FacilitoPlay SÍ pasa por defecto: `kind: 'external'`.
   if (r.kind === 'iframe' && !embedsEnabled()) return false;
   if ((r.kind === 'iframe' || r.kind === 'external')
     && /^https?:\/\//i.test(r.externalUrl || '')) return true;
@@ -118,9 +130,11 @@ function normalizeStream(r) {
  * los demás títulos/consultas y darles tiempo a las fuentes directas por ID.
  */
 function hasDirectStream(list) {
+  // Un iframe/enlace externo NO cuenta como stream directo: si FacilitoPlay
+  // responde primero, el pipeline debe seguir buscando HLS en las demás webs.
   return (list || []).some((r) => isHlsUrl(r.url)
-    || (r.kind !== 'external' && /^https?:\/\//i.test(r.url || '') && DIRECT_VIDEO_RE.test(r.url || ''))
-    || (r.kind === 'iframe' && embedsEnabled()));
+    || (r.kind !== 'external' && r.kind !== 'iframe'
+      && /^https?:\/\//i.test(r.url || '') && DIRECT_VIDEO_RE.test(r.url || '')));
 }
 
 // Presupuestos pensados para el timeout real de Stremio/Cloudflare (~30 s):
@@ -132,7 +146,7 @@ const MAX_QUERIES = 3;
 const MAX_PER_SOURCE = 2;
 // Hydra muestra hasta 30 enlaces: hay 27 fuentes activas y algunas devuelven
 // dos calidades, así que el tope tiene hueco para todas (antes 24).
-const MAX_STREAMS = 30;
+const MAX_STREAMS = 32; // 31 fuentes activas + hueco para calidades/fallbacks
 
 /** Añade datos del match a cada stream para poder mostrarlos/etiquetarlos. */
 function decorate(list, cand, ep, label) {
@@ -699,6 +713,45 @@ const CINEHAX = {
  * FacilitoPlay: mismas señas que CineHax (directo por TMDB, también en
  * películas y siempre recogido), pero devuelve un embed en lugar de HLS.
  */
+/**
+ * Intenta convertir el iframe de un proveedor nuevo en HLS/MP4 directo.
+ * Si no lo consigue devuelve [] y el pipeline conserva el iframe original.
+ * Se cachea por URL (5 min); con `fetchPage` inyectado (tests) no se cachea.
+ */
+async function scrapeEmbedUrl(url, ctx, sourceKey) {
+  const key = `${sourceKey}:${url}`;
+  const run = async () => {
+    const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+    try {
+      const res = await withTimeout(
+        embedScraper.scrape(url, {
+          fetchPage: ctx.fetchPage,
+          deepBudget: ctx.scrapeDeepBudget || 6,
+          timeoutMs: ctx.scrapeTimeoutMs || 8000,
+          formats: ['hls', 'video'],
+          audio: ctx.audio || undefined,
+        }),
+        Math.max(9000, Number(ctx.scrapeTimeoutMs) || 8000),
+        `scrape ${sourceKey}`
+      );
+      diag.push({
+        ref: redactSecrets(url),
+        scrape: true,
+        streams: res.streams.length,
+        pages: res.diag.pages,
+        config: res.diag.config,
+        reason: res.diag.reason || null,
+      });
+      return res.ok ? res.streams : [];
+    } catch (e) {
+      diag.push({ ref: redactSecrets(url), scrape: true, error: redactSecrets(e.message) });
+      return [];
+    }
+  };
+  if (typeof ctx.fetchPage === 'function') return run();
+  return scrapeCache.getOrSet(key, run);
+}
+
 function makeEmbedProvider(provider) {
   return {
     key: provider.KEY,
@@ -718,11 +771,24 @@ function makeEmbedProvider(provider) {
         episode: want.episode,
         anime: !!(ctx && ctx.type === 'anime'),
       });
-      return decorate(list, {}, {
+      const ep = {
         season: want.season,
         episode: want.movie ? null : want.episode,
         exact: true,
-      }, provider.SOURCE);
+      };
+      const scrapeOn = ctx.scrapeEmbeds === true
+        || (ctx.scrapeEmbeds == null && scraperEnabled());
+      if (scrapeOn) {
+        const scraped = [];
+        for (const r of list) {
+          const url = r.externalUrl || r.embedUrl || r.url;
+          if (!url) continue;
+          // eslint-disable-next-line no-await-in-loop
+          scraped.push(...await scrapeEmbedUrl(url, ctx, provider.KEY));
+        }
+        if (scraped.length) return decorate(scraped, { title: ctx.title || '' }, ep, provider.SOURCE);
+      }
+      return decorate(list, {}, ep, provider.SOURCE);
     },
   };
 }
@@ -751,7 +817,18 @@ const FACILITOPLAY = {
       episode: want.episode,
       anime: !!(ctx && ctx.type === 'anime'),
     });
-    return decorate(list, { title: ctx.title || '' }, {
+    // v3.10.0: activa por defecto como "Abrir en el navegador". No hacemos
+    // red ni HLS (su documentación lo prohíbe) y no metemos un iframe en la
+    // lista de Stremio salvo depuración explícita con HYDRA_EMBEDS=1.
+    const kind = embedsEnabled() ? 'iframe' : 'external';
+    const asExternal = list.map((r) => ({
+      ...r,
+      kind,
+      note: kind === 'external'
+        ? 'Enlace al reproductor original: se abre en el navegador, sin HLS directo'
+        : r.note,
+    }));
+    return decorate(asExternal, { title: ctx.title || '' }, {
       season: want.season,
       episode: want.movie ? null : want.episode,
       exact: true,
@@ -928,26 +1005,45 @@ const CARTOON_SOURCES = cartoons.ACTIVE_SITES.map((s) => makeSeriesAdapter(carto
 const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
 
 /**
- * Fuentes que participan en una petición: las activas menos las que solo
- * producen embeds (FacilitoPlay) cuando `HYDRA_EMBEDS` no está activo. La usan
- * el pipeline y `/health`, para que `activeSources` diga la verdad.
+ * Fuentes que participan en una petición. En v3.10.0 las 31 están activas por
+ * defecto: FacilitoPlay como enlace externo y los 4 players con scraper HLS.
+ * `HYDRA_EMBEDS=1` solo cambia el `kind` de FacilitoPlay a iframe (depuración);
+ * `HYDRA_SCRAPE_EMBEDS=0` vuelve a dejar fuera los 4 players. La usan el
+ * pipeline y `/health`, para que `activeSources` diga la verdad.
  */
-function effectiveSources(sources = DEFAULT_SOURCES) {
+function effectiveSources(sources = DEFAULT_SOURCES, scrapeOn = scraperEnabled()) {
   const list = Array.isArray(sources) ? sources : DEFAULT_SOURCES;
-  return embedsEnabled() ? list.slice() : list.filter((s) => !s.embedsOnly);
+  // v3.10.0: DEFAULT_SOURCES ya son las 31. Sin HYDRA_EMBEDS=1 solo se caen
+  // los 4 players si el scraper está explícitamente apagado (entonces solo
+  // darían iframes). FacilitoPlay entra SIEMPRE como enlace externo.
+  return embedsEnabled()
+    ? list.slice()
+    : list.filter((s) => !s.embedsOnly
+      || EXTERNAL_KEYS.has(s.key)
+      || (scrapeOn && SCRAPE_KEYS.has(s.key)));
 }
 
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
-// Es un filtro EXPLÍCITO y opcional: por defecto Hydra usa TODAS las fuentes,
-// sin exclusiones experimentales ni desactivaciones implícitas.
-// Por defecto solo proveedores de embed públicos, sin scraping de páginas de terceros.
-// Se puede cambiar explícitamente con ADDON_SOURCES para instalaciones avanzadas.
-const ALL_SOURCES = [TUKIPLAY, VIDEOAPI, VIMEUS, TONPLAYER, FACILITOPLAY];
+// Es un filtro EXPLÍCITO y opcional: por defecto Hydra usa TODAS las 31 fuentes
+// registradas, sin exclusiones experimentales ni desactivaciones implícitas.
+//
+// CORE_SOURCES son las 27 históricas; EXTRA_EMBED_SOURCES son los 4 players
+// documentados después (TukiPlay, VideoAPI, Vimeus y TONPlayer). En v3.10.0
+// TODAS entran: el scraper HLS está activo por defecto y FacilitoPlay se
+// entrega como enlace externo, sin iframe ni petición a su reproductor.
+const CORE_SOURCES = [
+  DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
+  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69, CINEHAX, FACILITOPLAY,
+  FREEPELIS, MUNDODONGHUA, PELISPEDIA, ANIMED23,
+];
+const EXTRA_EMBED_SOURCES = [TUKIPLAY, VIDEOAPI, VIMEUS, TONPLAYER];
+const ALL_SOURCES = [...CORE_SOURCES, ...EXTRA_EMBED_SOURCES]; // 31
+const SELECTABLE_SOURCES = ALL_SOURCES.slice();
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
 const DEFAULT_SOURCES = ONLY
-  ? ALL_SOURCES.filter((s) => ONLY.includes(s.key) || ONLY.includes(s.label))
+  ? SELECTABLE_SOURCES.filter((s) => ONLY.includes(s.key) || ONLY.includes(s.label))
   : ALL_SOURCES.slice();
 
 
@@ -987,6 +1083,8 @@ async function searchSource(source, query, info, want) {
  * @param {boolean} [opts.fresh]      ignora la caché de resultados
  * @param {Function} [opts.infoProvider]
  * @param {Array} [opts.sources]
+ * @param {Function} [opts.fetchPage]   inyección de red (tests/depuración)
+ * @param {boolean} [opts.scrapeEmbeds] fuerza el scraper HLS de embeds (por título)
  * @returns {Promise<object>} resultado detallado (streams + diagnóstico)
  */
 async function resolveStreams({
@@ -997,6 +1095,8 @@ async function resolveStreams({
   deepDiag = false,
   infoProvider = imdb.getTitleInfo,
   sources = DEFAULT_SOURCES,
+  fetchPage = null,
+  scrapeEmbeds = null,
 } = {}) {
   const t0 = Date.now();
   const parsed = imdb.parseImdbId(id);
@@ -1043,7 +1143,15 @@ async function resolveStreams({
   const absolute = info.videos && info.videos.length
     ? imdb.absoluteEpisode(info, want.season, want.episode)
     : null;
-  const ctx = { absolute, deepDiag: !!deepDiag, title: (info.names && info.names[0]) || '', type: info.type || '' };
+  const scrapeOn = scrapeEmbeds === true || (scrapeEmbeds !== false && scraperEnabled());
+  const ctx = {
+    absolute,
+    deepDiag: !!deepDiag,
+    title: (info.names && info.names[0]) || '',
+    type: info.type || '',
+    scrapeEmbeds: scrapeOn,
+    ...(typeof fetchPage === 'function' ? { fetchPage } : {}),
+  };
 
   const infoOut = {
     imdbId: parsed.imdbId,
@@ -1059,7 +1167,7 @@ async function resolveStreams({
 
   // 2) Búsqueda + 3) resolución, consulta por consulta.
   //    Si una consulta encuentra la ficha pero no da HLS, se prueba la siguiente.
-  const activeSources = effectiveSources(sources)
+  const activeSources = effectiveSources(sources, scrapeOn)
     .filter((s) => !want.movie || s.supportsMovies !== false);
   // Fuentes directas por ID (embed69): no tienen buscador y no deben aparecer
   // como "0 resultados" en el diagnóstico de búsqueda.
@@ -1280,6 +1388,8 @@ module.exports = {
   resolveStreams,
   DEFAULT_SOURCES,
   ALL_SOURCES,
+  SELECTABLE_SOURCES,
+  EXTRA_EMBED_SOURCES,
   MAX_STREAMS,
   makeSeriesAdapter,
   makeAnimeAdapter,
@@ -1300,6 +1410,9 @@ module.exports = {
   ANIMED23,
   decorate,
   resultCache,
+  scrapeCache,
+  scrapeEmbedUrl,
+  scraperEnabled,
   SEARCH_TIMEOUT,
   INFO_TIMEOUT,
   DIRECT_TIMEOUT,

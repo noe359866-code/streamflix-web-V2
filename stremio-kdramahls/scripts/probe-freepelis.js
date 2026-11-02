@@ -16,6 +16,9 @@
  */
 'use strict';
 
+// Mismo proxy saliente que el addon (si HYDRA_PROXY_URL está configurado).
+require('../lib/proxy').installProxy();
+
 const fpl = require('../lib/freepelis');
 
 // El buscador del sitio es irregular (a veces devuelve solo series o un

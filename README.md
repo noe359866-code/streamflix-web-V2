@@ -34,9 +34,10 @@ Los enlaces se buscan en dos sitios, y **todos** aparecen juntos en el selector:
   `season_number`, `episode_number`) o agrupados por número de temporada.
 
 - **Addon Hydra en vivo (BeamUp):** `https://7e2a912be9c9-kdrama-hls.baby-beamup.club`
-  con **las 27 fuentes activas** (26 en cada búsqueda: la que solo da embeds
-  queda fuera). La interfaz pública no muestra nombres de proveedores: solo una
-  lista neutra ordenada por calidad (HLS, MP4/MKV/WebM y EXTERNO).
+  con **las 31 fuentes activas por defecto** (v3.10.0: también los 4 players
+  con scraper HLS y FacilitoPlay como enlace externo). La interfaz pública no
+  muestra nombres de proveedores: solo una lista neutra ordenada por calidad
+  (HLS, MP4/MKV/WebM y EXTERNO).
   Para películas se pide `/stream/movie/<tt…>.json`; para series,
   `/stream/series/<tt…>:<T>:<E>.json` por cada episodio. Si el catálogo no trae
   `imdb_id`, se resuelve el título/año con Cinemeta (igual que Stremio). Los
@@ -94,19 +95,31 @@ Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 ---
 
-## Hydra (v3.8.2)
+## Hydra (v3.11.0)
 
 > Esta versión absorbe también la PR #16 (misma idea de las tres fuentes, con
 > implementación más corta y sin `/diagnostico`): se conserva la de esta rama,
-> que trae los parsers con sus propios tests, la retirada de los embeds y el
-> diagnóstico en vivo.
+> que trae los parsers con sus propios tests y el diagnóstico en vivo.
+> **v3.8.3** añadió el extractor compartido de HLS/MP4 y corrigió el registro
+> de fuentes que el merge #17 había dejado en 5 activas. **v3.9.0** revisó las
+> cinco webs de reproductores embebidos y añadió el scraper HLS/MP4 estático.
+> **v3.10.0 activa TODO por defecto**: las **31 fuentes** (27 históricas +
+> Vimeus, TukiPlay, VideoAPI y TONPlayer), el scraper y FacilitoPlay como
+> **enlace externo** que se abre en el navegador. No se envían iframes a
+> Stremio: la lista sigue siendo HLS/MP4 + enlaces externos. Además incorpora
+> un **proxy HTTP/SOCKS5** para cuando el datacenter de BeamUp esté bloqueado.
+> **v3.10.1** deja usuario, contraseña, host y puertos reales del proxy en
+> `stremio-kdramahls/proxy.config.json`, por petición explícita, para que
+> BeamUp lo use sin configurar secrets; `/health` y los logs los redactan.
+> **v3.11.0** añade el **relay firmado de streams**: Stremio recibe URLs de
+> Hydra y el addon reenvía manifiestos/segmentos por el proxy con las
+> cabeceras del origen, sin depender de `proxyHeaders` ni de readers ajenos.
 
-El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 27
+El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 31
 fuentes activas por defecto**, sin exclusiones experimentales ni filtros
-implícitos. El tope de streams subió a **30** para que cada fuente tenga hueco.
-
-En cada búsqueda participan **26**: FacilitoPlay solo produce embebidos y los
-embebidos ya no se envían.
+implícitos. El tope de streams subió a **32** para que cada fuente tenga hueco.
+En cada búsqueda participan **31**; `HYDRA_EMBEDS=1` sigue siendo solo una
+palanca de depuración para volver a emitir iframes.
 
 ### Sin embebidos (v3.8.1)
 
@@ -127,17 +140,18 @@ que separa los dos problemas que se confunden siempre.
 una serie (con tiempos), y permite probar cualquier ID de IMDb.
 
 
-La lista de streams ya **no incluye reproductores embebidos** (`EMBED`): era un
-iframe de otra web que Stremio no puede abrir sin salir del reproductor y que
-casi nunca funcionaba. Ahora:
+La lista de streams **no incluye iframes** (`EMBED`): era un reproductor de otra
+web que Stremio no puede abrir dentro de su player. v3.10.0 activa todas las
+fuentes sin reintroducirlos:
 
-- El pipeline descarta los resultados `kind: 'iframe'` (`isPlayableResult`) y no
-  consulta las fuentes que solo dan embeds (`effectiveSources`), así que
-  FacilitoPlay no gasta peticiones: `/health` muestra **27 fuentes, 26 activas**.
-- La web ya no pinta la insignia `EMBED`, no abre iframes dentro del reproductor
-  y, si un addon antiguo manda uno, lo ignora (`externalUrl` solo se acepta con
-  `external: true`, es decir, la ficha externa → pestaña nueva).
-- Se puede volver atrás para depurar con `HYDRA_EMBEDS=1`.
+- El pipeline descarta `kind: 'iframe'` (`isPlayableResult`) salvo depuración,
+  pero **sí consulta** FacilitoPlay y la entrega como `kind: 'external'`
+  (pestaña nueva en el navegador). Los otros 4 players se consultan con el
+  scraper HLS activo por defecto. `/health` muestra **31 fuentes, 31 activas**.
+- La web no pinta la insignia `EMBED`, no abre iframes dentro del reproductor
+  y solo acepta `externalUrl` con `external: true` (enlace externo → pestaña).
+- `HYDRA_SCRAPE_EMBEDS=0` deja la búsqueda en 27 fuentes; `HYDRA_EMBEDS=1`
+  vuelve a emitir iframes solo para depurar.
 
 ### Nuevas fuentes (v3.8.0)
 
@@ -147,20 +161,161 @@ casi nunca funcionaba. Ahora:
 | **PelisPedia** (`pelispedia.is`) | películas y series en latino, castellano y VOSE | `/?s=`, `/pelicula/<slug>/` · `/serie/<slug>/`, capítulos `/capitulo/<slug>-temporada-<S>-capitulo-<E>/`; pestañas "OPCIÓN N" con iframes **trembed → fastream** (`.m3u8`) |
 | **AnimeD23** | anime sub/lat/cast, películas y OVAs | `/?s=`, `/anime/<slug>/`, `/capitulo/<slug>-ep-<n>/` → contenedor `animed23.online/container.php` por idioma (**SUB/LAT/CAST**) → **Byse** (`.m3u8`) |
 
+### Extractor de HLS y MP4 (v3.8.3, ampliado en v3.9.0)
+
+`stremio-kdramahls/lib/directMedia.js` centraliza la extracción para esas tres
+fuentes: normaliza entidades y escapes JS, desempaca bloques de Dean Edwards,
+decodifica `atob`/Base64 y encuentra tanto **`.m3u8`** como **archivos
+directos** (`.mp4`, `.m4v`, `.mkv`, `.webm`, `.mov`) en `<source>`, `file:`,
+`data-player-url`, JSON del reproductor y enlaces sueltos. Los hosts de anuncios
+y de descarga (MEGA, Gofile, Fireload…) se descartan. Los tres módulos lo usan
+en su ficha/capítulo/contenedor, así que un MP4 escondido en un iframe ya no se
+pierde.
+
+Además hay una fachada por URL (`lib/extractor.js`) que **no necesita ID de
+IMDb**: pegas la URL de una ficha, capítulo, contenedor o reproductor y devuelve
+`hls[]` + `mp4[]`:
+
+```bash
+npm --prefix stremio-kdramahls run extract -- "https://…/capitulo/…" --format mp4 --json
+npm --prefix stremio-kdramahls run extract -- --provider mdh --query "renegade immortal" --episode 164
+```
+
+En el addon desplegado:
+
+| Ruta | Uso |
+|---|---|
+| `/extractor` | formulario web para pegar la URL y copiar/abrir los enlaces |
+| `/extract?url=…&format=hls\|mp4\|all&season=1&episode=2` | API JSON (marca neutra; `?reveal=1` muestra el diagnóstico interno) |
+| `/extract?url=https://…/master.m3u8` | devuelve el enlace directo sin descargar nada |
+
+La API solo acepta URLs HTTP(S) públicas (bloquea localhost, IPs privadas y
+metadatos de cloud) y no expone nombres de proveedores ni cabeceras de origen
+salvo `reveal=1`. `deep=1` abre hasta 4 páginas de reproductor para buscar MP4
+que el resolver HLS no entrega; el pipeline normal no paga ese coste.
+
+### Scraper de reproductores embebidos (v3.9.0, activo por defecto en v3.10.0)
+
+Se abrieron y documentaron las cinco webs del bloque de embeds (no solo sus
+constructores de URL):
+
+| Proveedor | Qué se confirmó en su web/docs | Decisión |
+|---|---|---|
+| **Vimeus** | `/e/movie?tmdb=…&view_key=…`, `/e/serie?tmdb=…&se=…&ep=…`, `referrerpolicy="origin"`, rotación de dominios y términos que prohíben ingeniería inversa y scraping agresivo | Scraper **por título, activo por defecto**, sin crawls de catálogo, con `view_key` redactado |
+| **TukiPlay** | `/embed/movie/{id}`, `/embed/tv/{id}/{T}/{E}`, alias `/movie/…`, selector de servidores y `/api/v1/resolve` (hoy `api_key_not_configured`) | Scraper del HTML/JS del embed; el iframe queda de plan B |
+| **VideoAPI** | `/e/movie|tv|anime|wwe/…`, generador `/api/v1/public/embed`, valida `Origin`/`Referer` y exige `referrerpolicy="origin"` | Scraper con cabeceras de iframe y normalización del generador |
+| **TONPlayer** | `/play/movie/{id}`, `/play/tv/{id}[/{T}/{E}]`, sin API key, «convierte iframes a HLS cuando puede» | Scraper del player y de sus páginas de configuración |
+| **FacilitoPlay** | `/e/pelicula|serie|anime/…`; documentación: «no tiene enlaces directos», no robots, no precarga, no ocultar el iframe | **Activa como enlace externo**, sin red nueva, sin HLS y sin iframe por defecto |
+
+`lib/embedScraper.js` no ejecuta JavaScript: abre el embed con cabeceras
+reales de navegador (`Referer`, `Origin`, `Sec-Fetch-Dest: iframe`), escanea
+todas las capas del HTML/JS con `lib/directMedia.js` (`%XX`, cadenas
+invertidas, concatenaciones, packer, `atob`/Base64, HLS camuflado
+`?format=m3u8` y Azure `manifest(format=m3u8-aapl)`), sigue como máximo **6**
+iframes/endpoints de configuración y verifica que el resultado sea reproducible.
+Aplica el `Referer`/`Origin` de la página donde apareció el `.m3u8`, deduplica,
+cachea 5 minutos y bloquea SSRF (localhost, IPs privadas, metadatos de cloud).
+Si no encuentra HLS/MP4 devuelve el iframe original.
+
+- **Pipeline de Stremio:** v3.10.0 activa el scraper **por defecto** y mete los
+  4 players en la búsqueda por título/ID aunque `HYDRA_EMBEDS` siga apagado.
+  Es por título, acotado y con fallback: nunca sustituye un iframe por una
+  suposición. `HYDRA_SCRAPE_EMBEDS=0` lo apaga; con eso los 4 players salen de
+  la búsqueda (quedan 27). FacilitoPlay entra siempre como `externalUrl`.
+- **Extractor por URL:** `/extract`, `/extractor` y `npm run extract` usan el
+  scraper automáticamente al pegar la URL de uno de esos players. FacilitoPlay
+  responde con el motivo documentado y no hace ninguna petición.
+- **Bases configurables:** `VIMEUS_ORIGIN`, `VIMEUS_REFERER`,
+  `VIMEUS_VIEW_KEY`/`VIEW_KEY`, `TUKIPLAY_BASE`, `VIDEOAPI_BASE`,
+  `TONPLAYER_BASE` y `FACILITOPLAY_BASE`.
+
+```bash
+npm --prefix stremio-kdramahls run extract -- "https://vimeus.com/e/movie?tmdb=550&view_key=…" --reveal
+npm --prefix stremio-kdramahls test        # 402 tests
+```
+
+### Proxy saliente para BeamUp (v3.10.0, config en repo desde v3.10.1)
+
+Si algunas webs bloquean la IP del datacenter, `lib/proxy.js` saca **todos**
+los `fetch()` del addon por un proxy residencial. Se instala como dispatcher
+global de `undici`, así que beneficia a IMDb, `getPage`, los resolvers, los
+readers y el scraper sin tocar cada módulo.
+
+**v3.10.1:** por petición explícita, los valores reales están en
+`stremio-kdramahls/proxy.config.json` (`host`, `httpPort: 6969`,
+`socksPort: 9696`, `username`, `password`, `defaultScheme: http`). BeamUp
+**no necesita `beamup secrets`**: el addon lo lee por defecto al arrancar.
+
+> ⚠️ Ese archivo queda **en el repo**. Cualquier `commit`/`push` de esta rama
+> expone usuario y contraseña a quien pueda verla. Si prefieres no versionarlos,
+> borra `proxy.config.json` (o pon `HYDRA_PROXY_NO_CONFIG=1`) y usa
+> `HYDRA_PROXY_URL` como secreto de entorno.
+
+```bash
+# Sobrescribir la config del repo sin editar archivos:
+beamup secrets HYDRA_PROXY_URL 'http://USUARIO:PASSWORD@host:6969'
+# o usar el puerto SOCKS5 con la misma config del repo:
+beamup secrets HYDRA_PROXY_SCHEME socks5
+# apagar / ignorar:
+beamup secrets HYDRA_PROXY_DISABLE 1
+beamup secrets HYDRA_PROXY_NO_CONFIG 1
+```
+
+- `/health` y los logs muestran `***:***`; `check:live` verifica que el JSON
+  público **no contenga** el usuario ni la contraseña en claro.
+- Prioridad: `HYDRA_PROXY_URL` > `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` (con
+  `HYDRA_PROXY_USE_ENV=1`) > `proxy.config.json`.
+- `HYDRA_PROXY_SCHEME=socks5` / `HYDRA_PROXY_PORT` cambian esquema/puerto;
+  `NO_PROXY` / `HYDRA_PROXY_NO_PROXY` eximen hosts (localhost y `127.0.0.1`
+  siempre). Soporta Basic en HTTP y usuario/contraseña en SOCKS5, con túnel
+  `CONNECT` para HTTPS. `PROXY_TEMPLATE` se ignora para no encadenar proxies.
+- `/health` publica `proxy: { enabled, kind, target, noProxy, source, reason }`.
+  Los tests de red usan servidores locales y credenciales ficticias; los de
+  configuración solo comprueban la redacción y no conectan al proxy real.
+
+### Relay de streams HLS/MP4 (v3.11.0)
+
+El proxy anterior resuelve **por dónde sale la petición**, pero Stremio seguía
+recibiendo la URL del CDN con `proxyHeaders`. El relay da un paso más: Hydra
+entrega una **URL firmada de sí mismo** (`/relay.m3u8?t=…`) y hace de
+retransmisor entre Stremio y el origen:
+
+```
+Stremio ──> BeamUp /relay.m3u8?t=… ──> flashproxy ──> CDN (.m3u8 / .ts / .mp4)
+                  ▲                         │
+                  └── reescribe el playlist ─┘
+```
+
+- `lib/mediaRelay.js` reescribe **todas** las URIs del playlist: variantes,
+  segmentos, `#EXT-X-KEY:URI=…`, `#EXT-X-MAP:URI=…` y URLs absolutas, para que
+  cada una vuelva a entrar por el relay con el mismo `Referer`/`Origin`/UA.
+- Los segmentos y MP4 se **pipean** sin guardar el vídeo en memoria; se respetan
+  `Range` y las respuestas `206`. Los `.m3u8` sí se leen para reescribirlos.
+- No es un proxy abierto: el token va firmado con HMAC, caduca, solo acepta
+  hosts públicos (anti-SSRF) y limita redirecciones. Sin token válido: `400`.
+- Activo por defecto para HLS. `HYDRA_RELAY=0` vuelve a `proxyHeaders`;
+  `HYDRA_RELAY_VIDEO=1` también relay de MP4/MKV/WebM; `HYDRA_RELAY_SECRET`
+  hace el token estable entre reinicios; `HYDRA_RELAY_TTL` y
+  `HYDRA_RELAY_TIMEOUT` ajustan caducidad y tiempo por petición.
+- `check:live` comprueba que `/relay.m3u8?t=bad` devuelve `400` y que `/health`
+  publica `relay: { enabled, video, ttlMs, secret }`.
+
 ### Todo lo que Stremio reproduce
 
 El pipeline ya no es "solo HLS". Ahora entrega **cualquier enlace compatible con
 Stremio**:
 
-- HLS (`.m3u8`) con `proxyHeaders` para el `Referer` del origen.
+- HLS (`.m3u8`) a través del **relay firmado** de Hydra, que aplica el
+  `Referer`/`Origin` del origen y sale por el proxy. Con `HYDRA_RELAY=0` vuelve
+  al formato clásico con `proxyHeaders`.
 - **Archivos directos**: `.mp4`, `.m4v`, `.mkv`, `.webm`, `.mov`. Se entregan
   como `url` sin proxy (`notWebReady: false`) porque los abre el reproductor
   nativo. La marca `kind: 'video'` se pone automáticamente por extensión, así
   que **cualquier fuente** puede aportar un MP4 (antes solo FreePelis).
 - Fichas externas (`externalUrl` → pestaña nueva).
-- **Nada de embeds**: los reproductores embebidos (`EMBED`/iframe) están
-  apagados por defecto (`HYDRA_EMBEDS=1` los reactiva solo para depurar), así
-  que FacilitoPlay —la única fuente que solo produce iframes— no se consulta.
+- **Nada de iframes**: `HYDRA_EMBEDS=0` por defecto (con `1` vuelven solo para
+  depurar). FacilitoPlay **sí se consulta**, pero se entrega como ficha externa
+  (`externalUrl` → pestaña nueva), no como `EMBED`/iframe.
 - Lo que **no** es vídeo (una web, un `.zip`, un enlace de descarga tipo MEGA o
   Gofile) se sigue descartando.
 
@@ -175,11 +330,14 @@ probar una fuente suelta; si no se define, se usan todas. El logo y la URL de
 instalación se sirven desde el propio addon (`/logo.png` y `/manifest.json`):
 el repo es privado, así que un enlace a `raw.githubusercontent.com` daría 404.
 `npm run check:live` verifica, sobre el addon publicado, el nombre/ID, el logo,
-la ausencia de nombres de proveedores en manifiesto/landing/streams y el número
-de fuentes activas.
+la ausencia de nombres de proveedores en manifiesto/landing/`/extractor`/
+`/health`/streams, el extractor directo sin red, el caso sin red de
+FacilitoPlay, el estado del proxy **sin credenciales en claro**, el rechazo de
+tokens inválidos en `/relay` y las **31 fuentes activas por defecto** (27 si se
+apaga el scraper a mano).
 
 ```
-npm --prefix stremio-kdramahls test        # 345 tests
+npm --prefix stremio-kdramahls test        # 402 tests
 npm --prefix stremio-kdramahls run check:live
 ```
 

@@ -1,5 +1,8 @@
 'use strict';
 
+// Estos tests comprueban el formato clásico con proxyHeaders de Stremio.
+process.env.HYDRA_RELAY = '0';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {

@@ -1,0 +1,9 @@
+{
+  "_warning": "Credenciales reales en el repo por petición explícita del usuario. Cualquier commit/push las expone a quien vea esta rama. Sobrescribir con HYDRA_PROXY_URL o desactivar con HYDRA_PROXY_DISABLE=1 / HYDRA_PROXY_NO_CONFIG=1.",
+  "defaultScheme": "http",
+  "host": "lite.flashproxy.io",
+  "httpPort": 6969,
+  "socksPort": 9696,
+  "username": "flashproxy_yws2i7",
+  "password": "flashproxy_fo4t4i6j"
+}

@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 
+// Mismo proxy saliente que el addon (si HYDRA_PROXY_URL está configurado).
+require('../lib/proxy').installProxy();
+
 /**
  * Sonda en vivo del proveedor Embed69 (no se ejecuta en los tests unitarios).
  *

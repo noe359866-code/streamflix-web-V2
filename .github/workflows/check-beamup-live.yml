@@ -1,14 +1,37 @@
 name: Comprobar addon publicado (BeamUp)
 
 # Verificación bajo demanda del despliegue REAL. No despliega nada:
-# consulta /manifest.json, /health, la landing y dos endpoints de streams.
+# consulta /manifest.json, /health, la landing, /extractor, /extract y dos
+# endpoints de streams y /relay. Los 402 tests unitarios corren siempre en CI.
 on:
   # GitHub solo registra `workflow_dispatch` desde la rama por defecto; en la
   # rama de trabajo se ejecuta al pushear este mismo archivo.
   push:
-    branches: [arena/65d41b09-streamflix-web-v2]
+    branches: [arena/49a0855b-streamflix-web-v2]
     paths:
       - '.github/workflows/check-beamup-live.yml'
+      - 'stremio-kdramahls/lib/directMedia.js'
+      - 'stremio-kdramahls/lib/extractor.js'
+      - 'stremio-kdramahls/lib/extractorPage.js'
+      - 'stremio-kdramahls/lib/util.js'
+      - 'stremio-kdramahls/lib/safeUrl.js'
+      - 'stremio-kdramahls/lib/proxy.js'
+      - 'stremio-kdramahls/lib/publicBase.js'
+      - 'stremio-kdramahls/lib/mediaRelay.js'
+      - 'stremio-kdramahls/lib/http.js'
+      - 'stremio-kdramahls/lib/embedScraper.js'
+      - 'stremio-kdramahls/lib/vimeus.js'
+      - 'stremio-kdramahls/lib/tukiplay.js'
+      - 'stremio-kdramahls/lib/videoapi.js'
+      - 'stremio-kdramahls/lib/tonplayer.js'
+      - 'stremio-kdramahls/scripts/extract.js'
+      - 'stremio-kdramahls/test/directMedia.test.js'
+      - 'stremio-kdramahls/test/extractor.test.js'
+      - 'stremio-kdramahls/test/embedScraper.test.js'
+      - 'stremio-kdramahls/test/proxy.test.js'
+      - 'stremio-kdramahls/test/mediaRelay.test.js'
+      - 'stremio-kdramahls/test/facilitoplay.test.js'
+      - 'stremio-kdramahls/test/provider-embeds.test.js'
       - 'stremio-kdramahls/scripts/probe-embed69.js'
       - 'stremio-kdramahls/lib/embed69.js'
       - 'stremio-kdramahls/scripts/probe-cinehax.js'
@@ -18,6 +41,8 @@ on:
       - 'stremio-kdramahls/addon.js'
       - 'stremio-kdramahls/server.js'
       - 'stremio-kdramahls/package.json'
+      - 'stremio-kdramahls/proxy.config.json'
+      - 'stremio-kdramahls/package-lock.json'
       - 'stremio-kdramahls/logo.png'
       - 'stremio-kdramahls/test/hydra.test.js'
       - 'stremio-kdramahls/lib/stremioIds.js'
@@ -54,7 +79,7 @@ jobs:
           node-version: 22
       - name: Instalar dependencias
         run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
-      - name: Tests unitarios (326, incluye los 3 proveedores nuevos)
+      - name: Tests unitarios (402, incluye extractor, scraper de embeds, proxy y relay)
         run: npm --prefix stremio-kdramahls test
 
       - name: Comprobar endpoints en vivo

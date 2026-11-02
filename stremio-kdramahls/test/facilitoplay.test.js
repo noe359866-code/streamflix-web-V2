@@ -1,12 +1,15 @@
 'use strict';
 
+// Estos tests comprueban el formato clásico con proxyHeaders de Stremio.
+process.env.HYDRA_RELAY = '0';
+
 /**
  * FacilitoPlay: proveedor de reproductor embebido (sin HLS). Según su
  * documentación no hay enlaces directos, así que el módulo NO debe hacer red.
  *
- * Los embeds están APAGADOS por defecto (`HYDRA_EMBEDS`), así que los tests que
- * comprueban el recorrido completo del pipeline los activan y los apagan al
- * terminar; el módulo, en cambio, se puede usar siempre directamente.
+ * v3.10.0: está ACTIVA por defecto, pero el pipeline la entrega como
+ * `kind: 'external'` (se abre en el navegador), no como iframe. Los tests que
+ * comprueban el iframe activan `HYDRA_EMBEDS=1` solo para depurar.
  */
 
 const test = require('node:test');
@@ -85,7 +88,7 @@ test('facilitoplay: getStreams devuelve un embed y NO hace peticiones de red', (
   }
 });
 
-test('pipeline: por defecto NO se envían embeds ni se llama a FacilitoPlay', async () => {
+test('pipeline: por defecto FacilitoPlay se entrega como enlace externo, sin iframe', async () => {
   pipeline.resultCache.clear();
   let called = 0;
   const spy = {
@@ -101,9 +104,12 @@ test('pipeline: por defecto NO se envían embeds ni se llama a FacilitoPlay', as
       infoProvider: async () => INFO, sources: [spy],
     });
     assert.equal(pipeline.embedsEnabled(), false);
-    assert.equal(called, 0, 'la fuente que solo da embeds no se consulta');
-    assert.deepEqual(out.streams, [], 'el iframe no llega a la lista');
-    assert.equal(out.ok, false);
+    assert.equal(called, 1, 'v3.10.0: todas las fuentes se consultan');
+    assert.equal(out.ok, true);
+    assert.equal(out.streams.length, 1);
+    assert.equal(out.streams[0].kind, 'external');
+    assert.match(out.streams[0].externalUrl, /\/e\/pelicula\/496243$/);
+    assert.equal(out.streams[0].url, undefined, 'no finge ser un .m3u8');
   } finally {
     pipeline.resultCache.clear();
   }
@@ -202,6 +208,25 @@ test('addon: toStream emite externalUrl y no url para el embed', () => {
   assert.match(st.title, /Reproductor embebido/);
   assert.doesNotMatch(st.title, /FacilitoPlay/);
   assert.equal(st.behaviorHints.proxyHeaders, undefined, 'no hay .m3u8 que proxear');
+  assert.equal(st.behaviorHints.notWebReady, true);
+});
+
+test('addon: el enlace externo por defecto se abre en el navegador, no en iframe', () => {
+  const st = toStream({
+    kind: 'external',
+    externalUrl: 'https://facilitoplay.com/e/serie/1396/1/1',
+    source: 'FacilitoPlay',
+    server: 'FacilitoPlay',
+    audio: 'Latino',
+    quality: 'Auto',
+    matchTitle: 'Breaking Bad',
+  });
+  assert.equal(st.url, undefined);
+  assert.equal(st.externalUrl, 'https://facilitoplay.com/e/serie/1396/1/1');
+  assert.equal(st.external, true, 'pista para la web: abrir pestaña, no iframe');
+  assert.match(st.title, /Abrir en el navegador/);
+  assert.doesNotMatch(st.title, /FacilitoPlay/);
+  assert.equal(st.behaviorHints.proxyHeaders, undefined);
   assert.equal(st.behaviorHints.notWebReady, true);
 });
 

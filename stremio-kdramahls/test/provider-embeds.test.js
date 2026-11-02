@@ -9,6 +9,8 @@ test('VideoAPI uses documented TMDb iframe routes', () => {
   assert.equal(videoapi.embedUrl({ tmdbId: '1399', season: 2, episode: 3 }), 'https://videoapi.la/e/tv/1399/2/3');
   assert.equal(videoapi.embedUrl({ tmdbId: '85937', season: 1, episode: 1, anime: true }), 'https://videoapi.la/e/anime/85937/1/1');
   assert.equal(videoapi.embedUrl({ tmdbId: 'x', movie: true }), '');
+  assert.equal(videoapi.embedUrl({ tmdbId: '550', type: 'wwe' }), 'https://videoapi.la/e/wwe/550');
+  assert.equal(videoapi.embedUrl({ tmdbId: '1399', type: 'novel', season: 2, episode: 3 }), 'https://videoapi.la/e/novel/1399/2/3');
 });
 
 test('Vimeus uses documented iframe query and optional server-side view key', () => {

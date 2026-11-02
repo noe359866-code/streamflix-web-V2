@@ -6,10 +6,13 @@
  * - redirecciones manuales (para NO descargar vídeos si un embed redirige a .mp4)
  * - cortocircuito si el destino es un .m3u8 directo
  * - límite de tamaño y timeouts
+ * - proxy saliente global (`lib/proxy.js`) cuando HYDRA_PROXY_URL está definido;
+ *   en ese caso `PROXY_TEMPLATE` se ignora para no encadenar dos proxies.
  */
 
 const { absoluteUrl, hostOf, isHlsUrl, DESKTOP_UA, log } = require('./util');
 const { isBlocked, blockHost, detectChallenge } = require('./blocklist');
+const { proxyInstalled } = require('./proxy');
 
 /**
  * Proxy opcional para redes donde el hosting está bloqueado por Cloudflare.
@@ -24,7 +27,9 @@ const PROXY_TEMPLATE = String(process.env.PROXY_TEMPLATE || '').trim();
 const PROXY_RAW = process.env.PROXY_TEMPLATE_RAW === '1';
 
 function viaProxy(u) {
-  if (!PROXY_TEMPLATE) return u;
+  // Con HYDRA_PROXY_URL activo el dispatcher global ya proxyiza la petición:
+  // reescribirla además con PROXY_TEMPLATE aplicaría dos proxies seguidos.
+  if (proxyInstalled() || !PROXY_TEMPLATE) return u;
   const target = PROXY_RAW ? u : encodeURIComponent(u);
   return PROXY_TEMPLATE.includes('{url}')
     ? PROXY_TEMPLATE.replace('{url}', target)

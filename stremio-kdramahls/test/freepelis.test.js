@@ -1,5 +1,8 @@
 'use strict';
 
+// Estos tests comprueban el formato clásico con proxyHeaders de Stremio.
+process.env.HYDRA_RELAY = '0';
+
 /**
  * FreePelis: buscador, URL de ficha/episodio, parser del player y enlace
  * externo. El sitio NO publica HLS hoy; los tests usan HTML inyectado, sin red.

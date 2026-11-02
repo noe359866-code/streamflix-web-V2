@@ -7,12 +7,16 @@
  *   node scripts/check-beamup.mjs --url=http://127.0.0.1:7000
  *
  * No prueba las webs de origen (eso es /debug): verifica que el despliegue
- * responde con el manifiesto correcto, que /health está vivo y que los
- * endpoints de Stremio devuelven streams reproducibles (un `.m3u8`, un MP4
- * directo de FreePelis o un `externalUrl` https: el iframe de FacilitoPlay o
- * la ficha de FreePelis).
+ * responde con el manifiesto correcto, que /health está vivo, que /extractor
+ * y /extract siguen siendo neutros (incluido el caso sin red de FacilitoPlay)
+ * y que los endpoints de Stremio devuelven streams reproducibles (un `.m3u8`,
+ * un MP4 directo de FreePelis o un `externalUrl` https: el iframe de
+ * FacilitoPlay o la ficha de FreePelis). También comprueba que `/relay`
+ * rechaza tokens inválidos: el relay firmado no debe ser un proxy abierto.
  */
 'use strict';
+
+import { readFileSync } from 'node:fs';
 
 const DEFAULT_URL = 'https://7e2a912be9c9-kdrama-hls.baby-beamup.club';
 const arg = process.argv.slice(2).find(a => a.startsWith('--url='));
@@ -27,9 +31,19 @@ const PROVIDER_NAMES = [
   'InfinityAnime', 'AnimeYT', 'LACartoons', 'Danimados', 'VerPelículasUltra',
   'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
   'FacilitoPlay', 'FreePelis', 'MundoDonghua', 'Pelispedia', 'AnimeD23',
+  'Vimeus', 'TukiPlay', 'VideoAPI', 'TONPlayer',
 ];
 const leaks = text => PROVIDER_NAMES.filter(
   n => String(text || '').toLowerCase().includes(n.toLowerCase()));
+// v3.10.1: el repo trae la configuración del proxy. Se usa SOLO para exigir
+// que /health NO devuelva usuario/contraseña en claro; nunca se imprime aquí.
+const PROXY_CONFIG = (() => {
+  try {
+    return JSON.parse(readFileSync(new URL('../proxy.config.json', import.meta.url), 'utf8'));
+  } catch (_) {
+    return null;
+  }
+})();
 // Stremio acepta cualquier archivo de vídeo directo, no solo MP4.
 const MEDIA_URL = /\.(?:m3u8|mp4|m4v|mkv|webm|avi|mov|mpg|mpeg|wmv|flv|3gp|ogv|m2ts)(?:[?#]|$)/i;
 
@@ -83,10 +97,24 @@ const checks = [
   {
     name: 'health',
     run: () => get(`/health?v=${Date.now()}`, { timeout: 15000 }),
-    validate: ({ status, body: h }) => status === 200 && h.ok === true
-      && h.sources === 27 && h.activeSources === 27,
+    validate: ({ status, body: h }) => {
+      const raw = JSON.stringify(h);
+      return status === 200 && h.ok === true
+        // v3.10.0: 31 fuentes registradas y activas por defecto. Si el scraper
+        // se apaga a mano, los 4 players que solo darían iframes salen (27).
+        // Con HYDRA_EMBEDS=1 también vuelven a contar (31).
+        && h.sources === 31
+        && h.availableSources === 31
+        && h.activeSources === (h.scrapeEmbeds || h.embedsEnabled ? 31 : 27)
+        && h.proxy && typeof h.proxy.enabled === 'boolean'
+        && (!h.proxy.enabled || /\*\*\*:\*\*\*/.test(h.proxy.target || ''))
+        && h.relay && typeof h.relay.enabled === 'boolean'
+        && (!PROXY_CONFIG || (!raw.includes(PROXY_CONFIG.username)
+          && !raw.includes(PROXY_CONFIG.password)))
+        && leaks(raw).length === 0;
+    },
     detail: r => `v${r.body.version} · uptime ${r.body.uptime}s · ${
-      Array.isArray(r.body.sources) ? r.body.sources.length : (r.body.sources || 0)} fuentes (${r.body.activeSources ?? '?'} activas) · base ${r.body.publicBase || '?'}`,
+      Array.isArray(r.body.sources) ? r.body.sources.length : (r.body.sources || 0)} fuentes (${r.body.activeSources ?? '?'} activas) · scraper ${r.body.scrapeEmbeds ? 'ON' : 'OFF'} · embeds ${r.body.embedsEnabled ? 'ON' : 'OFF'} · proxy ${r.body.proxy?.enabled ? `${r.body.proxy.kind}/${r.body.proxy.source}` : 'OFF'} · relay ${r.body.relay?.enabled ? 'ON' : 'OFF'} · base ${r.body.publicBase || '?'}`,
   },
   {
     name: 'normalización de IDs externos',
@@ -113,6 +141,41 @@ const checks = [
       && html.includes('/health')
       && leaks(html).length === 0,
     detail: r => `HTML ${r.body.length} bytes`,
+  },
+  {
+    name: 'página /extractor',
+    run: () => get('/extractor', { timeout: 15000, text: true }),
+    validate: ({ status, body: html }) => status === 200
+      && html.includes('id="url"')
+      && html.includes('HLS / MP4')
+      && leaks(html).length === 0,
+    detail: r => `HTML ${r.body.length} bytes`,
+  },
+  {
+    name: 'extractor: enlace directo sin descargar nada',
+    run: () => get(`/extract?url=${encodeURIComponent('https://cdn.test/hls/master.m3u8')}`),
+    validate: ({ status, body: j }) => status === 200 && j.ok === true
+      && j.hls?.length === 1
+      && j.streams?.[0]?.url === 'https://cdn.test/hls/master.m3u8'
+      && leaks(JSON.stringify(j)).length === 0,
+    detail: r => `${r.body.hls?.length || 0} HLS`,
+  },
+  {
+    name: 'extractor: FacilitoPlay no hace red y sigue neutro',
+    run: () => get(`/extract?url=${encodeURIComponent('https://facilitoplay.com/e/pelicula/550')}`),
+    validate: ({ status, body: j }) => status === 200 && j.ok === false
+      && Array.isArray(j.streams) && j.streams.length === 0
+      && JSON.stringify(j).includes('una fuente')
+      && leaks(JSON.stringify(j)).length === 0,
+    detail: r => `${(r.body.error || r.body.diag?.reason || 'sin enlaces').slice(0, 90)}`,
+  },
+  {
+    name: 'relay: rechaza token inválido (no es proxy abierto)',
+    run: () => get('/relay.m3u8?t=bad', { timeout: 15000, text: true }),
+    validate: ({ status, body }) => status === 400
+      && /token/i.test(String(body))
+      && leaks(String(body)).length === 0,
+    detail: r => `HTTP ${r.status} · ${String(r.body).slice(0, 40)}`,
   },
   {
     name: 'streams de película (tt6751668)',

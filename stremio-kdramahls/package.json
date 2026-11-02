@@ -1,7 +1,7 @@
 {
   "name": "hydra-addon",
-  "version": "3.8.2",
-  "description": "Addon Stremio Hydra: streams HLS, archivos directos (MP4/MKV/WebM), reproductores embebidos y enlaces externos por ID de IMDb. 27 fuentes activas, sin catálogo y sin mostrar nombres de proveedores.",
+  "version": "3.11.0",
+  "description": "Addon Stremio Hydra: streams HLS y archivos directos (MP4/MKV/WebM) por ID de IMDb o por URL, extractor compartido, scraper de embeds, proxy HTTP/SOCKS5 y relay firmado de manifiestos/segmentos. 31 fuentes activas por defecto, sin catálogo y sin mostrar nombres de proveedores.",
   "type": "commonjs",
   "main": "server.js",
   "scripts": {
@@ -12,15 +12,22 @@
     "probe:cinehax": "node scripts/probe-cinehax.js",
     "probe:freepelis": "node scripts/probe-freepelis.js",
     "probe:nuevas": "node scripts/probe-nuevas-fuentes.js",
+    "probe:new-sources": "node scripts/probe-nuevas-fuentes.js",
     "probe:mundodonghua": "node scripts/probe-nuevas-fuentes.js mdh",
     "probe:pelispedia": "node scripts/probe-nuevas-fuentes.js ppd",
-    "probe:animed23": "node scripts/probe-nuevas-fuentes.js ad23"
+    "probe:animed23": "node scripts/probe-nuevas-fuentes.js ad23",
+    "extract": "node scripts/extract.js",
+    "extract:mdh": "node scripts/extract.js --provider mdh",
+    "extract:ppd": "node scripts/extract.js --provider ppd",
+    "extract:ad23": "node scripts/extract.js --provider ad23"
   },
   "engines": {
     "node": ">=18"
   },
   "license": "MIT",
   "dependencies": {
-    "stremio-addon-sdk": "^1.6.0"
+    "socks": "^2.8.10",
+    "stremio-addon-sdk": "^1.6.0",
+    "undici": "^6.29.1"
   }
 }
