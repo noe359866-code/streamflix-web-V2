@@ -718,7 +718,10 @@ beamup               # despliega; imprime la URL pública
 ```
 
 - Actualizar: `beamup deploy` (o `git push beamup HEAD:master --force`).
-- Logs: `beamup logs` · Variables: `beamup secrets VERIFY_HLS 0` · Borrar: `beamup delete`.
+- Logs: `beamup logs` · Variables secretas: `beamup secrets NOMBRE valor` · Borrar: `beamup delete`.
+- El addon usa por defecto los embeds de TukiPlay, VideoAPI.la, Vimeus, TONPlayer y FacilitoPlay; no requiere activar scrapers.
+- TONPlayer: integra los endpoints documentados `/play/movie/{id}` y `/play/tv/{id}/{season}/{episode}`; no requiere API key.
+- Para Vimeus, configura en BeamUp el **view key** (no la API key de cuenta): `beamup secrets VIMEUS_VIEW_KEY '<tu-view-key>'`.
 - Manifiesto para Stremio: `https://<id>-kdrama-hls.baby-beamup.club/manifest.json`.
 
 **Enlaces de la landing:** BeamUp pone en `x-forwarded-host` el nombre interno
