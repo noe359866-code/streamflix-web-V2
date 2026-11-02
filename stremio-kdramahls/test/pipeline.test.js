@@ -36,19 +36,22 @@ function fakeSource(overrides = {}) {
 
 const infoProvider = async () => INFO;
 
-test('resolveStreams: coincide, solo HLS, sin duplicados, mejor calidad primero', async () => {
+test('resolveStreams: HLS y MP4 reproducibles, sin duplicados, mejor calidad primero', async () => {
   resultCache.clear();
   const res = await resolveStreams({
     id: 'tt1342967:1:3', type: 'series', fresh: true, budgetMs: 20000,
     infoProvider, sources: [fakeSource()],
   });
   assert.equal(res.ok, true);
-  assert.equal(res.streams.length, 2);
-  assert.equal(res.streams[0].quality, '720p');
-  assert.equal(res.streams[0].server, 'Filemoon');
-  assert.equal(res.streams[1].quality, '480p');
-  assert.equal(res.streams[0].matchedEpisode, 3);
-  assert.equal(res.streams[0].matchTitle, 'Vincenzo');
+  // 720p HLS + 480p HLS + el MP4 1080p (Stremio lo reproduce nativamente).
+  assert.equal(res.streams.length, 3);
+  assert.equal(res.streams[0].quality, '1080p');
+  assert.equal(res.streams[0].kind, 'video', 'el MP4 se marca como video');
+  assert.equal(res.streams[1].quality, '720p');
+  assert.equal(res.streams[1].server, 'Filemoon');
+  assert.equal(res.streams[2].quality, '480p');
+  assert.equal(res.streams[1].matchedEpisode, 3);
+  assert.equal(res.streams[1].matchTitle, 'Vincenzo');
   assert.equal(res.info.name, 'Vincenzo');
   assert.ok(res.ms >= 0);
 });
@@ -255,7 +258,7 @@ test('resolveStreams: pasa el episodio absoluto a las fuentes', async () => {
   assert.equal(seen.cands, 1);
 });
 
-test('resolveStreams: solo MP4 ⇒ []', async () => {
+test('resolveStreams: solo MP4 ⇒ se entrega (compatible con Stremio)', async () => {
   const source = fakeSource({
     resolve: async () => [{ url: 'https://x.com/a.mp4', quality: '1080p' }],
   });
@@ -263,8 +266,41 @@ test('resolveStreams: solo MP4 ⇒ []', async () => {
     id: 'tt1342967:1:1', type: 'series', fresh: true, budgetMs: 20000,
     infoProvider, sources: [source],
   });
+  assert.equal(res.ok, true);
+  assert.equal(res.streams.length, 1);
+  assert.equal(res.streams[0].kind, 'video');
+  assert.equal(res.streams[0].url, 'https://x.com/a.mp4');
+});
+
+test('resolveStreams: lo que no es vídeo se sigue descartando', async () => {
+  const source = fakeSource({
+    resolve: async () => [
+      { url: 'https://x.com/una-web.html', quality: 'Auto' },
+      { url: 'https://x.com/pelicula.zip', quality: 'Auto' },
+    ],
+  });
+  const res = await resolveStreams({
+    id: 'tt1342967:1:1', type: 'series', fresh: true, budgetMs: 20000,
+    infoProvider, sources: [source],
+  });
   assert.equal(res.ok, false);
   assert.deepEqual(res.streams, []);
+});
+
+test('resolveStreams: MKV/WebM directos también valen', async () => {
+  const source = fakeSource({
+    resolve: async () => [
+      { url: 'https://x.com/a.mkv', quality: '1080p' },
+      { url: 'https://x.com/b.webm?token=1', quality: '720p' },
+    ],
+  });
+  const res = await resolveStreams({
+    id: 'tt1342967:1:1', type: 'series', fresh: true, budgetMs: 20000,
+    infoProvider, sources: [source],
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.streams.length, 2);
+  assert.ok(res.streams.every((r) => r.kind === 'video'));
 });
 
 test('resolveStreams: ID inválido no toca la red', async () => {

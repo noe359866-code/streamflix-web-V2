@@ -7,23 +7,23 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > el ID de IMDb (`tt1234567` o `tt1234567:1:3`) → resuelve el título real
 > (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix**
 > (`.co` y `.in`), **Doramasia**, **TuDorama**, **DoramaExpress** y
-> **DoramasFlix.beer**, y consulta **Embed69** (IMDb), **CineHax** y
-> **FacilitoPlay** y **FreePelis** (TMDB/título) → devuelve enlaces
-> **HLS (`.m3u8`)** del episodio que estás viendo, los **MP4 directos** que
-> publica FreePelis (Stremio los reproduce nativamente) y, como plan B, el
-> reproductor embebido de FacilitoPlay o la ficha pública de FreePelis en
-> `externalUrl`.
-> Solo FreePelis puede emitir MP4 (van marcados con `kind: 'video'`); el
-> MP4/MKV de cualquier otra fuente se sigue descartando.
+> **DoramasFlix.beer**, y consulta **Embed69** (IMDb), **CineHax**,
+> **FacilitoPlay**, **FreePelis**, **Mundo Donghua**, **PelisPedia** y
+> **AnimeD23** → devuelve **todo lo que Stremio pueda reproducir**: **HLS
+> (`.m3u8`)**, **archivos directos** (`.mp4`, `.m4v`, `.mkv`, `.webm`, `.mov`,
+> que el reproductor nativo abre sin proxy), el **reproductor embebido** de
+> FacilitoPlay y, como plan B, la ficha pública de FreePelis en `externalUrl`.
+> El addon ya no es "solo HLS": la extensión del enlace manda. Lo que no es
+> vídeo (una web, un `.zip`) se sigue descartando.
 
-## Hydra: marca neutra y todas las fuentes activas (v3.7.1)
+## Hydra: marca neutra y todas las fuentes activas (v3.8.0)
 
 - El manifiesto se llama **Hydra** (`id: com.streamflix.hydra`) y su descripción
   es genérica. El logo es el de la hidra de cinco cabezas.
-- **Las 24 fuentes están activas por defecto**: ya no hay exclusiones
+- **Las 27 fuentes están activas por defecto**: ya no hay exclusiones
   experimentales ni desactivaciones implícitas. `ADDON_SOURCES` queda como
-  filtro explícito y opcional solo para depurar. El tope de streams es **24**
-  (`MAX_STREAMS`), uno por fuente.
+  filtro explícito y opcional solo para depurar. El tope de streams es **30**
+  (`MAX_STREAMS`), con hueco para todas las fuentes y sus calidades.
 - Los nombres de los proveedores **no se muestran** en el manifiesto, la
   landing, `/health`, la web ni en `name`/`title`/`description` de los streams
   que ve Stremio. Siguen en el código, los logs y esta documentación técnica.
@@ -172,6 +172,9 @@ Los logs del servidor (`[pipeline]`, `[DoramasYT]`, `[DoramasFlix]`,
 | `chx` | **CineHax** | *sin búsqueda*: va por ID de TMDB (plan B `/buscar/?q=`) | `/watch/?type=movie&id=<tmdb>` | `/watch/?type=tv&id=<tmdb>&season=<S>&episode=<E>` |
 | `fpy` | **FacilitoPlay** | *sin búsqueda*: va por ID de TMDB | `/e/pelicula/<tmdb>` (iframe) | `/e/serie/<tmdb>/<T>/<E>` · `/e/anime/<tmdb>/<T>/<E>` (iframe) |
 | `fpl` | **FreePelis** | `/?s=<título>` | `/pelicula/<slug>_<id>/?vod=1080p` | `/serie/<slug>_U<id>/temporada/<T>/capitulo/<E>/?vod=1080p` |
+| `mdh` | **Mundo Donghua** | `/busquedas/?donghua=` (catálogo completo, filtrado en memoria) | `/donghua/<slug>` | `/ver/<slug>/<n>` (servidores empaquetados) |
+| `ppd` | **PelisPedia** | `/?s=<título>` | `/pelicula/<slug>/` · `/serie/<slug>/` | `/capitulo/<slug>-temporada-<S>-capitulo-<E>/` (`trembed` → `fastream`) |
+| `ad23` | **AnimeD23** | `/?s=<título>` | `/anime/<slug>/` | `/capitulo/<slug>-ep-<n>/` → `animed23.online/container.php` (SUB/LAT/CAST → Byse) |
 
 Las tres primeras comparten motor (`lib/doramasflix.js`, plantilla Next.js +
 API GraphQL); las tres siguientes usan el adaptador WordPress genérico
@@ -381,8 +384,8 @@ proveedor entrega esas URL tal cual las publica el sitio.
    En `streamflex_v2.html` se etiquetan con la insignia **MP4**.
 2. Parsea también `player.src`, iframes y `data-url`, y resuelve embeds con
    `resolveEmbedList`: si el sitio publica `.m3u8` algún día, funcionará sin
-   tocar el pipeline. El pipeline solo admite MP4 marcados con `kind: 'video'`;
-   los de otras fuentes siguen descartándose.
+   tocar el pipeline. Cualquier enlace directo (`.mp4`, `.mkv`, `.webm`…) de
+   cualquier fuente pasa el filtro del pipeline y se marca como `kind: 'video'`.
 3. Añade un `kind: 'external'` con `externalUrl` a la ficha como respaldo.
    En Stremio se abre en el navegador; en la web se muestra como **EXTERNO** y
    abre una pestaña nueva. Va al final de la lista y no frena la búsqueda de
@@ -398,6 +401,77 @@ Variables: `FREEPELIS_BASE` (dominio), `FREEPELIS_MP4=0` (apaga los MP4),
 `FREEPELIS_EXTERNAL=0` (apaga solo el enlace externo) y `ADDON_SOURCES` sin
 `fpl` (quita la fuente entera). Sonda: `npm run probe:freepelis`. Resultado
 esperado hoy: **0 HLS + MP4 directos + enlaces externos**.
+
+### Mundo Donghua (`mdh`) · donghua en español
+
+`lib/mundodonghua.js`. Series, películas, OVAs y especiales de animación china
+subtitulada al español.
+
+- El buscador del sitio **ignora el texto** (`/busquedas/?donghua=<q>` devuelve
+  el catálogo entero, ~648 fichas y ~550 KB). Se descarga una vez (caché de
+  15 min) y se filtra en memoria por tokens del título: sale más barato que
+  tres búsquedas y acierta con los títulos que el buscador no encuentra.
+- La ficha `/donghua/<slug>` lista los capítulos en
+  `li.md-episode-item[data-ep]` (`/ver/<slug>/<n>`). Si el capítulo pedido aún
+  no está pintado, se compone por URL (es determinista).
+- Los reproductores vienen en **bloques empaquetados** (packer de Dean
+  Edwards): cada pestaña `button#<nombre>_tab` inyecta un `<iframe>`. Se
+  desempacan con `unpackAll()` y se saca el `src` **sin ejecutar nada**, y se
+  ignoran los anuncios. Los hosts son de la familia StreamWish y VOE, que
+  `resolvers.js` convierte en `.m3u8`. El reproductor por defecto del sitio
+  ("Asura") es un player propio sin URL: no aparece.
+
+### PelisPedia (`ppd`) · películas y series en español
+
+`lib/pelispedia.js`. WordPress con tema propio; opciones en **latino**,
+**castellano** y **VOSE**.
+
+- Buscador `/?s=<título>`: `<article>` con `a.lnk-blk` a `/pelicula/<slug>/` o
+  `/serie/<slug>/`. El título viene de `.entry-title` (y se limpia el
+  "Temporadas Completas en HD" del `og:title`).
+- La ficha de serie lista los capítulos como
+  `/capitulo/<slug>-temporada-<S>-capitulo-<E>/` (también se acepta el formato
+  antiguo `/temporada/<S>/capitulo/<E>/` y el AJAX `action_select_season` del
+  tema). En películas se abre la ficha directamente.
+- Reproductores: cada pestaña `OPCIÓN N -Latino/Castellano/VOSE` inyecta un
+  `<iframe>` de la familia **`trembed`**. El resolver sigue el wrapper, entra en
+  el iframe de **`fastream.to`**, desempaca su bloque y saca el `file:"…m3u8"`
+  (con `Referer` de `fastream.to`). El idioma de la pestaña se conserva en el
+  stream (`Latino`/`Castellano`/`Sub Español`).
+- Los botones de descarga (`?trdownload=` → `pastea.me` → 1fichier/Uptobox) se
+  ignoran: no son reproducibles.
+
+### AnimeD23 (`ad23`) · anime sub/lat/cast
+
+`lib/animed23.js`. WordPress con tema "D23": series, películas y OVAs.
+
+- Buscador `/?s=<título>` (se corta el bloque de recomendaciones "Quizás te
+  interese"). La ficha `/anime/<slug>/` enlaza los capítulos
+  `/capitulo/<slug>-ep-<n>/` (también `-episodio-<n>` y `-<S>x<E>`).
+- El capítulo no publica HLS: enlaza al **contenedor** del reproductor
+  (`animed23.online/container.php?id=D23-…`). Ese contenedor pregunta el idioma
+  (**SUB/LAT/CAST**) y después lista un servidor de vídeo por calidad. El
+  servidor real es **Byse** (`bysesukior.com/d/<id>`), cuya API entrega HLS y
+  `lib/resolvers.js` ya resuelve (acepta `/e/`, `/d/` y `/v/`).
+- MEGA, Gofile y Fireload aparecen en la misma página, pero son **descargas**
+  (Fireload responde "File is not publicly available"): se descartan aunque la
+  URL acabe en `.mp4`.
+- Las películas y OVAs son fichas con un solo capítulo, así que el adaptador del
+  pipeline usa el primer capítulo cuando Stremio pide una película.
+
+### Sondas en vivo de las fuentes nuevas
+
+```bash
+npm run probe:nuevas              # las tres
+npm run probe:mundodonghua        # solo Mundo Donghua
+npm run probe:pelispedia          # solo PelisPedia
+npm run probe:animed23            # solo AnimeD23
+```
+
+Cada sonda hace lo mismo que el addon (búsqueda → ficha → episodio →
+reproductores) e imprime el diagnóstico de cada paso. **0 enlaces no es un
+fallo del addon**: puede ser el sitio caído, un reto de Cloudflare desde esa IP
+o un cambio de HTML; el diagnóstico dice en qué paso se quedó.
 
 ### Webs evaluadas y descartadas
 
@@ -507,13 +581,16 @@ La vía real es el proxy o self-hosting en una IP doméstica.
 que sí responden desde el hosting:
 
 ```bash
-ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,ct-lc,ct-dm   # todas
+ADDON_SOURCES=dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,mdh,ppd,ad23,ct-lc,ct-dm   # todas
 ADDON_SOURCES=dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp      # sin DoramasYT
 ADDON_SOURCES=an-lat,an-aj,an-ia,an-yt                            # solo anime
 ADDON_SOURCES=dtp,pv-vpu,pv-cv3,pv-pj,pv-lm                         # solo cine en español
 PELIS_SITES=pv-vpu,pv-cv3,pv-pj,pv-lm                               # cine en español explícito
 ADDON_SOURCES=dyt,ct-lc,ct-dm                                      # solo caricaturas
 ADDON_SOURCES=dyt,dfx-dfx,dtp                                       # solo tres fuentes
+ADDON_SOURCES=mdh                                                     # solo Mundo Donghua
+ADDON_SOURCES=ppd                                                     # solo PelisPedia
+ADDON_SOURCES=ad23                                                    # solo AnimeD23
 ADDON_SOURCES=e69                                                     # solo Embed69 (útil para probar)
 ADDON_SOURCES=chx                                                     # solo CineHax
 ADDON_SOURCES=fpy                                                     # solo FacilitoPlay (embed)
@@ -527,7 +604,11 @@ ADDON_SOURCES=fpl                                                     # solo Fre
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
 | `PUBLIC_BASE_URL` | vacío | URL pública completa para la landing (`https://…`). Tiene prioridad sobre las cabeceras del proxy |
 | `BEAMUP_PUBLIC_SUFFIX` | `baby-beamup.club` | sufijo para reconstruir el dominio público cuando BeamUp solo entrega el nombre interno en `x-forwarded-host` |
-| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm,e69,chx,fpy,fpl` |
+| `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,mdh,ppd,ad23,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm,e69,chx,fpy,fpl` |
+| `MUNDODONGHUA_BASE` | `https://www.mundodonghua.com` | dominio de Mundo Donghua |
+| `PELISPEDIA_BASE` | `https://pelispedia.is` | dominio de PelisPedia |
+| `ANIMED23_BASE` | `https://animed23.com` | dominio del catálogo de AnimeD23 |
+| `ANIMED23_PLAYER` | `https://animed23.online` | dominio del contenedor/reproductor de AnimeD23 |
 | `EMBED69_BASE` | `https://embed69.org` | dominio de Embed69 (por si cambia de espejo) |
 | `CINEHAX_BASE` | `https://cinehax.com` | dominio de CineHax (por si cambia de espejo) |
 | `FACILITOPLAY_BASE` | `https://facilitoplay.com` | dominio del reproductor embebido |
@@ -683,7 +764,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 307 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy, fpl, Hydra)
+npm test    # 342 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy, fpl, mdh, ppd, ad23, Hydra)
 ```
 
 Estructura:

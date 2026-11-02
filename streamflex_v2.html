@@ -1216,9 +1216,9 @@
             label,
             detail: extra ? `Hydra · ${extra}` : "Hydra · enlace directo",
             addon: true,
-            // Los MP4 se reproducen en Stremio y en <video> sin hls.js.
-            // Se etiquetan para que no parezcan HLS.
-            ...(/\.mp4/i.test(String(st.url)) ? { mp4: true } : {}),
+            // Los archivos directos (MP4/MKV/WebM) se reproducen en Stremio y
+            // en <video> sin hls.js. Se etiquetan para que no parezcan HLS.
+            ...(/\.(?:mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i.test(String(st.url)) ? { mp4: true } : {}),
           };
         });
         const sources = dedupeSources(list);
@@ -1964,7 +1964,7 @@
       wrap.appendChild(summary);
       const form = document.createElement("div");
       form.className = "source-manual";
-      form.innerHTML = `<input type="text" inputmode="url" placeholder="https://servidor/video.m3u8 o .mp4" aria-label="Enlace de video"><button type="button" class="btn-secondary">Reproducir</button>`;
+      form.innerHTML = `<input type="text" inputmode="url" placeholder="https://servidor/video.m3u8, .mp4, .mkv…" aria-label="Enlace de video"><button type="button" class="btn-secondary">Reproducir</button>`;
       const playManual = () => {
         const v = form.querySelector("input").value.trim();
         if (!isPlayable(v)) { showToast("Pega un enlace http(s) válido", "error"); return; }

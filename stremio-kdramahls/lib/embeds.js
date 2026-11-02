@@ -18,6 +18,7 @@ const PLAYER_HOSTS = new RegExp([
   'streamsilk', 'listeamed', 'playerwish', 'sbembed', 'embedshortener', 'dailymotion',
   'vimeo', 'yourupload', 'mp4upload', 'upstream', 'vidmoly', 'streamsb', 'streamhide',
   'vinovo', 'mojav', 'do7go', 'cybervynx', 'hgcloud', 'embedwish', 'swish', 'ds2play',
+  'bysesukior', 'trembed', 'fastream', 'vidara',
   'hglink', 'vibuxer', 'minochinos', 'dintezuvio',
   'dsembed', 'streamplay', 'filelions', 'mixdrp', 'vidsrc', 'supervideo', 'waaw',
 ].join('|'), 'i');

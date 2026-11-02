@@ -35,11 +35,12 @@ const manifest = {
   version: PKG.version,
   name: ADDON_NAME,
   description:
-    'Hydra reúne en un solo addon los enlaces de vídeo de cualquier película o ' +
-    'serie de Stremio: HLS (.m3u8), MP4 directos, reproductores embebidos y ' +
-    'enlaces externos. Sin catálogo, sin ajustes y sin nombres de proveedores: ' +
-    'muchas cabezas, una sola lista de streams. Compatible con catálogos de IMDb, ' +
-    'anime (Kitsu/MAL/AniList) y TMDB. Abre un título y elige un enlace.',
+    'Hydra reúne en un solo addon todo lo que Stremio puede reproducir de ' +
+    'cualquier película o serie: HLS (.m3u8), archivos directos (MP4/MKV/WebM), ' +
+    'reproductores embebidos y enlaces externos. Sin catálogo, sin ajustes y sin ' +
+    'nombres de proveedores: muchas cabezas, una sola lista de streams. ' +
+    'Compatible con catálogos de IMDb, anime (Kitsu/MAL/AniList) y TMDB. ' +
+    'Abre un título y elige un enlace.',
   // Ruta relativa: server.js la convierte en URL pública en /manifest.json.
   // (El repo es privado, así que raw.githubusercontent.com devuelve 404.)
   logo: '/logo.png',
@@ -59,11 +60,18 @@ const builder = new addonBuilder(manifest);
 // Streams
 // ---------------------------------------------------------------------------
 
+/** Extensión del archivo de vídeo de un enlace directo ('' si es HLS/web). */
+function mediaExt(url) {
+  const m = /\.(mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i.exec(String(url || ''));
+  return m ? m[1].toLowerCase() : '';
+}
+
 /**
  * Convierte un resultado del pipeline en un stream de Stremio con marca neutra.
- * Los HLS llevan proxyHeaders para el Referer del servidor de origen; los MP4
- * (`kind: 'video'`) van como URL directa y sin proxy, para que los abra el
- * reproductor nativo; `iframe` y `external` van como externalUrl.
+ * Los HLS llevan proxyHeaders para el Referer del servidor de origen; los
+ * archivos directos (`kind: 'video'`: MP4/MKV/WebM…) van como URL y sin proxy,
+ * para que los abra el reproductor nativo; `iframe` y `external` van como
+ * externalUrl.
  *
  * `index` solo numera los enlaces: permite distinguir opciones sin revelar de
  * dónde viene cada una.
@@ -78,12 +86,16 @@ function toStream(r, index = 0) {
     epTag = Number.isFinite(season) && season > 1 ? `T${season}E${episode}` : `E${episode}`;
   }
 
-  const isVideo = r.kind === 'video';
+  // Un enlace directo se reconoce por la extensión aunque la fuente no marque
+  // `kind`: así un .mp4/.mkv nunca se anuncia como HLS ni acaba con proxy.
+  const ext = mediaExt(r.url);
+  const isVideo = r.kind === 'video' || !!ext;
   const isExternal = r.kind === 'external';
   const isEmbed = r.kind === 'iframe';
+  const fileKind = ext ? ext.toUpperCase() : 'MP4';
   const label = isEmbed ? 'Reproductor embebido'
     : isExternal ? 'Abrir en el navegador'
-      : `Hydra · ${quality} · ${isVideo ? 'MP4' : 'HLS'}`;
+      : `Hydra · ${quality} · ${isVideo ? fileKind : 'HLS'}`;
   const line2 = [audio, epTag, `Enlace ${index + 1}`].filter(Boolean).join(' · ');
   const title = isEmbed || isExternal
     ? `${ADDON_NAME} · ${label}\n${[audio, epTag, `Enlace ${index + 1}`].filter(Boolean).join(' · ')}`
@@ -115,17 +127,17 @@ function toStream(r, index = 0) {
     };
   }
 
-  // Un MP4 se reproduce directamente: sin proxy y con notWebReady:false.
+  // Un archivo directo se reproduce sin proxy y con notWebReady:false.
   // Los HLS sí necesitan proxyHeaders para el Referer del servidor de origen.
   const hints = isVideo
-    ? { notWebReady: false, bingeGroup: 'hydra-mp4' }
+    ? { notWebReady: false, bingeGroup: `hydra-${ext || 'mp4'}` }
     : {
       notWebReady: true, // necesario para que el proxy aplique proxyHeaders
       bingeGroup: 'hydra-hls',
       proxyHeaders: { request: reqHeaders },
     };
   if (r.url) {
-    hints.filename = `hydra-${slugify(r.matchTitle || 'video')}${epTag ? `-${epTag.toLowerCase()}` : ''}.${isVideo ? 'mp4' : 'm3u8'}`;
+    hints.filename = `hydra-${slugify(r.matchTitle || 'video')}${epTag ? `-${epTag.toLowerCase()}` : ''}.${isVideo ? (ext || 'mp4') : 'm3u8'}`;
   }
 
   const stream = {
@@ -133,7 +145,7 @@ function toStream(r, index = 0) {
     name: ADDON_NAME,
     title,
     description: isVideo
-      ? `${description} — MP4 directo; el sitio de origen puede pedir una cuenta al reproducir.`
+      ? `${description} — ${fileKind} directo; se reproduce sin proxy (el sitio de origen puede pedir una cuenta).`
       : description,
     behaviorHints: hints,
   };
@@ -177,4 +189,6 @@ builder.defineStreamHandler(async (args) => {
   }
 });
 
-module.exports = { builder, manifest, toStream, parseImdbId, ADDON_ID, DEFAULT_BUDGET_MS };
+module.exports = {
+  builder, manifest, toStream, mediaExt, parseImdbId, ADDON_ID, DEFAULT_BUDGET_MS,
+};

@@ -192,11 +192,12 @@ function landingPage(req) {
   <div class="card">
     <div class="tag">Hydra · streams sin catálogo</div>
     <h1>${manifest.name}</h1>
-    <p><strong>Hydra</strong> reúne en un solo addon los enlaces de vídeo de
-       películas y series: HLS <code>.m3u8</code>, MP4 directos, reproductores
-       embebidos y enlaces externos. Todas las fuentes están activas y sus
-       nombres no se muestran: solo verás una lista limpia, ordenada por
-       calidad.</p>
+    <p><strong>Hydra</strong> reúne en un solo addon todo lo que Stremio puede
+       reproducir de una película o serie: HLS <code>.m3u8</code>, archivos
+       directos (<code>.mp4</code>, <code>.mkv</code>, <code>.webm</code>…),
+       reproductores embebidos y enlaces externos. Todas las fuentes están
+       activas y sus nombres no se muestran: solo verás una lista limpia,
+       ordenada por calidad.</p>
     <p>Este addon <strong>no añade catálogos</strong>: no verás listas ni fichas
        nuevas. Abre cualquier película o serie en Stremio y Hydra resolverá su
        título de IMDb y devolverá los enlaces disponibles.</p>

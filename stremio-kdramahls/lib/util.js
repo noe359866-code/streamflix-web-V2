@@ -68,6 +68,27 @@ function originOf(u) {
   try { return new URL(u).origin; } catch (_) { return ''; }
 }
 
+/**
+ * ¿Es un anuncio/analítica? Los iframes de publicidad aparecen mezclados con
+ * los reproductores (`ads.example.com/banner`), así que se descartan por host
+ * y por ruta antes de intentar resolverlos.
+ */
+const AD_HOST = /(^|\.)(ads?|adserv\w*|banners?|popads|propellerads|adservice|adnxs|outbrain|taboola|mgid|revcontent)\./i;
+const AD_PATH = /\/(?:ads?|banners?|publicidad|anuncios)(?:\/|[?#]|$)/i;
+
+function isAdUrl(u) {
+  const s = String(u || '');
+  if (!s) return false;
+  const h = hostOf(s);
+  if (h && AD_HOST.test(h)) return true;
+  try {
+    const { pathname, search } = new URL(s);
+    return AD_PATH.test(pathname) || /(?:^|[?&])ad(?:s|unit|slot)=/i.test(search);
+  } catch (_) {
+    return false;
+  }
+}
+
 /** Filtro estricto HLS: solo acepta URLs .m3u8 (con o sin query). */
 function isHlsUrl(u) {
   if (!u || typeof u !== 'string') return false;
@@ -238,6 +259,7 @@ module.exports = {
   originOf,
   isHlsUrl,
   isHttpUrl,
+  isAdUrl,
   qualityFromUrl,
   qualityRank,
   prettyServer,

@@ -20,20 +20,21 @@ const PROVIDER_NAMES = [
   'DeTodoPelículas', 'DoramasPrincess', 'DoramasLat', 'Latanime', 'AnimeJara',
   'InfinityAnime', 'AnimeYT', 'LACartoons', 'Danimados', 'VerPelículasUltra',
   'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
-  'FacilitoPlay', 'FreePelis',
+  'FacilitoPlay', 'FreePelis', 'MundoDonghua', 'PelisPedia', 'AnimeD23',
+  'Mundo Donghua', 'PelisPedia', 'AnimeD23',
 ];
 const leaks = text => PROVIDER_NAMES.filter(
   n => String(text || '').toLowerCase().includes(n.toLowerCase()));
 
-test('Hydra: las 24 fuentes están activas por defecto', () => {
-  assert.equal(ALL_SOURCES.length, 24);
+test('Hydra: las 27 fuentes están activas por defecto', () => {
+  assert.equal(ALL_SOURCES.length, 27);
   assert.equal(DEFAULT_SOURCES.length, ALL_SOURCES.length,
     'ninguna fuente queda fuera por experimental o desactivada');
   assert.equal(new Set(DEFAULT_SOURCES.map(s => s.key)).size, ALL_SOURCES.length,
     'no hay fuentes duplicadas');
-  assert.equal(MAX_STREAMS, ALL_SOURCES.length,
+  assert.ok(MAX_STREAMS >= ALL_SOURCES.length,
     'hay hueco para un enlace de cada fuente');
-  for (const key of ['e69', 'chx', 'fpy', 'fpl']) {
+  for (const key of ['e69', 'chx', 'fpy', 'fpl', 'mdh', 'ppd', 'ad23']) {
     assert.ok(DEFAULT_SOURCES.some(s => s.key === key), `falta ${key}`);
   }
 });

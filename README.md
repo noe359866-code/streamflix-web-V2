@@ -34,9 +34,9 @@ Los enlaces se buscan en dos sitios, y **todos** aparecen juntos en el selector:
   `season_number`, `episode_number`) o agrupados por número de temporada.
 
 - **Addon Hydra en vivo (BeamUp):** `https://7e2a912be9c9-kdrama-hls.baby-beamup.club`
-  con **las 24 fuentes activas**. La interfaz pública no muestra nombres de
-  proveedores: solo una lista neutra ordenada por calidad (HLS, MP4, EMBED y
-  EXTERNO).
+  con **las 27 fuentes activas**. La interfaz pública no muestra nombres de
+  proveedores: solo una lista neutra ordenada por calidad (HLS, MP4/MKV/WebM,
+  EMBED y EXTERNO).
   Para películas se pide `/stream/movie/<tt…>.json`; para series,
   `/stream/series/<tt…>:<T>:<E>.json` por cada episodio. Si el catálogo no trae
   `imdb_id`, se resuelve el título/año con Cinemeta (igual que Stremio). Los
@@ -94,11 +94,33 @@ Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 ---
 
-## Hydra (v3.7.1)
+## Hydra (v3.8.0)
 
-El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 24
+El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 27
 fuentes activas por defecto**, sin exclusiones experimentales ni filtros
-implícitos. El tope de streams subió a **24** para que cada fuente tenga hueco.
+implícitos. El tope de streams subió a **30** para que cada fuente tenga hueco.
+
+### Nuevas fuentes (v3.8.0)
+
+| Fuente | Qué aporta | Cómo se resuelve |
+|---|---|---|
+| **Mundo Donghua** | donghua en español: series, películas, OVAs y especiales | buscador = catálogo completo filtrado en memoria; capítulos en `li.md-episode-item`; servidores en bloques **empaquetados** (packer) → StreamWish/VOE → `.m3u8` |
+| **PelisPedia** (`pelispedia.is`) | películas y series en latino, castellano y VOSE | `/?s=`, `/pelicula/<slug>/` · `/serie/<slug>/`, capítulos `/capitulo/<slug>-temporada-<S>-capitulo-<E>/`; pestañas "OPCIÓN N" con iframes **trembed → fastream** (`.m3u8`) |
+| **AnimeD23** | anime sub/lat/cast, películas y OVAs | `/?s=`, `/anime/<slug>/`, `/capitulo/<slug>-ep-<n>/` → contenedor `animed23.online/container.php` por idioma (**SUB/LAT/CAST**) → **Byse** (`.m3u8`) |
+
+### Todo lo que Stremio reproduce
+
+El pipeline ya no es "solo HLS". Ahora entrega **cualquier enlace compatible con
+Stremio**:
+
+- HLS (`.m3u8`) con `proxyHeaders` para el `Referer` del origen.
+- **Archivos directos**: `.mp4`, `.m4v`, `.mkv`, `.webm`, `.mov`. Se entregan
+  como `url` sin proxy (`notWebReady: false`) porque los abre el reproductor
+  nativo. La marca `kind: 'video'` se pone automáticamente por extensión, así
+  que **cualquier fuente** puede aportar un MP4 (antes solo FreePelis).
+- Embeds (`externalUrl` en iframe visible) y fichas externas (pestaña nueva).
+- Lo que **no** es vídeo (una web, un `.zip`, un enlace de descarga tipo MEGA o
+  Gofile) se sigue descartando.
 
 Regla de marca neutra: los nombres de los proveedores **no se muestran** en el
 manifiesto, la landing, `/health`, la web ni en los títulos/descripciones de los
@@ -115,7 +137,7 @@ la ausencia de nombres de proveedores en manifiesto/landing/streams y el número
 de fuentes activas.
 
 ```
-npm --prefix stremio-kdramahls test        # 307 tests
+npm --prefix stremio-kdramahls test        # 342 tests
 npm --prefix stremio-kdramahls run check:live
 ```
 

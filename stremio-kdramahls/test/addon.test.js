@@ -10,7 +10,8 @@ const PROVIDER_NAMES = [
   'DeTodoPelículas', 'DoramasPrincess', 'DoramasLat', 'Latanime', 'AnimeJara',
   'InfinityAnime', 'AnimeYT', 'LACartoons', 'Danimados', 'VerPelículasUltra',
   'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
-  'FacilitoPlay', 'FreePelis', 'Filemoon', 'Vimeos',
+  'FacilitoPlay', 'FreePelis', 'MundoDonghua', 'PelisPedia', 'AnimeD23',
+  'Mundo Donghua', 'Filemoon', 'Vimeos',
 ];
 const leaks = text => PROVIDER_NAMES.filter(
   n => String(text || '').toLowerCase().includes(n.toLowerCase()));
@@ -114,6 +115,33 @@ test('toStream: MP4, iframe y externo usan solo la marca Hydra', () => {
   assert.equal(ext.name, 'Hydra');
   assert.ok(ext.title.includes('Abrir en el navegador'));
   assert.deepEqual(leaks(`${ext.title} ${ext.description}`), []);
+});
+
+test('toStream: MKV/WebM directos se anuncian con su formato y sin proxy', () => {
+  const mkv = toStream({
+    kind: 'video', url: 'https://cdn.example.com/peli.mkv',
+    audio: 'Latino', quality: '1080p', matchTitle: 'Parasite',
+  });
+  assert.ok(mkv.title.includes('MKV'), mkv.title);
+  assert.equal(mkv.behaviorHints.notWebReady, false);
+  assert.equal(mkv.behaviorHints.proxyHeaders, undefined);
+  assert.ok(mkv.behaviorHints.filename.endsWith('.mkv'));
+
+  const webm = toStream({
+    kind: 'video', url: 'https://cdn.example.com/peli.webm?token=1',
+    audio: 'Sub Español', quality: '720p', matchTitle: 'Anime',
+  });
+  assert.ok(webm.title.includes('WEBM'), webm.title);
+  assert.ok(webm.behaviorHints.filename.endsWith('.webm'));
+  assert.deepEqual(leaks(`${mkv.title} ${webm.title}`), []);
+});
+
+test('toStream: un enlace directo sin `kind` tampoco se anuncia como HLS', () => {
+  const s = toStream({
+    url: 'https://cdn.example.com/peli.mp4', audio: 'Latino', quality: '720p', matchTitle: 'Matrix',
+  });
+  assert.ok(s.title.includes('MP4'), s.title);
+  assert.equal(s.behaviorHints.notWebReady, false);
 });
 
 test('Hydra: el presupuesto frío cabe en el timeout de Stremio/Cloudflare', () => {

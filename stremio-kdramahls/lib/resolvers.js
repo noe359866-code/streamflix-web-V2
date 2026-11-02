@@ -453,11 +453,12 @@ async function verifyAndLabel(r, timeoutMs = 7000) {
 // ---------------------------------------------------------------------------
 
 /** Hosts que solo sirven MP4/descarga: ni se intentan (ahorra tiempo). */
-const SKIP_MP4_HOSTS = /(dood(?:stream)?\.|dood\.|mixdrop|mxdrop|streamtape|strtape|stape\.|mp4upload|uqload|sendvid|pixeldrain|1fichier|mediafire|mega\.|krakenfiles|bowfile|katfile|rapidgator|nitroflare)/i;
+const SKIP_MP4_HOSTS = /(dood(?:stream)?\.|dood\.|mixdrop|mxdrop|streamtape|strtape|stape\.|mp4upload|uqload|sendvid|pixeldrain|1fichier|mediafire|mega\.|mega\.nz|gofile|fireload|uptobox|pastea\.|buzzheavier|krakenfiles|bowfile|katfile|rapidgator|nitroflare)/i;
 
 const VIDHIDE_HOSTS = /(vidhide|vhide|streamhide|guccihide|do7go|ds2play|minochinos|dintezuvio)/i;
 const STREAMWISH_HOSTS = /(streamwish|strwish|wishfast|wishembed|flaswish|sfastwish|kswish|atwish|ajmidyad|hglink)/i;
-const PACKED_HOSTS = /(filelions|vidguard|vguard|vibuxer)/i;
+// fastream.to es el host final de los wrappers "trembed" de PelisPedia.
+const PACKED_HOSTS = /(filelions|vidguard|vguard|vibuxer|fastream)/i;
 const FILEMOON_HOSTS = /filemoon/i;
 const LULU_HOSTS = /(lulu| lulustream|luluvdo)/i;
 const VOE_HOSTS = /voe/i;
@@ -779,8 +780,12 @@ function decryptBysePlayback(playback) {
   }
 }
 
+/**
+ * Id de vídeo de Byse. El reproductor usa `/e/<id>` y las webs que lo incrustan
+ * sueltan también `/d/<id>` (la ficha del archivo, mismo backend) y `/v/<id>`.
+ */
 function byseVideoId(u) {
-  const m = String(u || '').match(/^https?:\/\/[^/?#]+\/e\/([A-Za-z0-9_-]{4,128})(?:[/?#]|$)/i);
+  const m = String(u || '').match(/^https?:\/\/[^/?#]+\/(?:e|d|v)\/([A-Za-z0-9_-]{4,128})(?:[/?#]|$)/i);
   return m ? m[1] : null;
 }
 
@@ -1050,7 +1055,9 @@ async function resolveEmbedList(embeds, opts = {}) {
           serverHint: (serverHintFn && serverHintFn(item)) || item.server || '',
           trace,
         }), 12000, 'embed').catch(() => null);
-        if (r) out.push(r);
+        // El idioma (Latino/Castellano/Sub) lo declara la web de origen: viaja
+        // con el embed y se conserva al resolverlo.
+        if (r) out.push(item.audio && !r.audio ? { ...r, audio: item.audio } : r);
       } catch (_) {}
       trace.ms = Date.now() - tItem;
       if (!trace.ok && !trace.error) trace.error = trace.reason || 'timeout o sin resultado';
