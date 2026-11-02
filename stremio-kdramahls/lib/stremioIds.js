@@ -32,7 +32,8 @@ const TMDB_META = String(process.env.HYDRA_TMDB_META || 'https://94c8cb9f702d-tm
 const CINEMETA = String(process.env.HYDRA_CINEMETA || 'https://v3-cinemeta.strem.io').replace(/\/+$/, '');
 const ANIME_PREFIXES = new Set(['kitsu', 'mal', 'anilist', 'anidb']);
 const EXTERNAL_PREFIXES = new Set([...ANIME_PREFIXES, 'tmdb', 'tvdb']);
-const TIMEOUT_MS = Number(process.env.HYDRA_META_TIMEOUT_MS) || 6000;
+// Varios metadatos en paralelo: el peor caso es UN timeout, no cuatro.
+const TIMEOUT_MS = Number(process.env.HYDRA_META_TIMEOUT_MS) || 5000;
 const cache = new Cache(24 * 60 * 60 * 1000, 1000);
 
 /** `tt123:1:3`, `kitsu:1:5`, `tmdb:1396:1:2`, … */
@@ -167,25 +168,27 @@ async function normalizeId(rawId, type, opts = {}) {
   const fetchFn = opts.fetchFn || fetch;
   let fallbackName = '';
   let fallbackType = hint;
-  for (const url of metaUrls(parsed, type)) {
-    try {
-      const json = await getJson(url, fetchFn);
-      const meta = json && json.meta;
-      if (!meta) continue;
-      fallbackName = fallbackName || String(meta.name || '');
-      fallbackType = kindOf(meta, fallbackType);
-      const imdb = imdbFromMeta(meta, parsed);
-      if (imdb) {
-        const out = {
-          id: imdb,
-          type: parsed.isEpisode ? 'series' : fallbackType,
-          provider: parsed.provider,
-          name: fallbackName,
-        };
-        return cache.set(key, out);
-      }
-    } catch (e) {
-      log('ids', `${parsed.provider}:${parsed.key}`, e.message);
+  const urls = metaUrls(parsed, type);
+  const settled = await Promise.allSettled(urls.map((url) => getJson(url, fetchFn)));
+  for (let i = 0; i < settled.length; i++) {
+    const result = settled[i];
+    if (result.status !== 'fulfilled') {
+      log('ids', `${parsed.provider}:${parsed.key}`, result.reason?.message || 'sin meta');
+      continue;
+    }
+    const meta = result.value && result.value.meta;
+    if (!meta) continue;
+    fallbackName = fallbackName || String(meta.name || '');
+    fallbackType = kindOf(meta, fallbackType);
+    const imdb = imdbFromMeta(meta, parsed);
+    if (imdb) {
+      const out = {
+        id: imdb,
+        type: parsed.isEpisode ? 'series' : fallbackType,
+        provider: parsed.provider,
+        name: fallbackName,
+      };
+      return cache.set(key, out);
     }
   }
 

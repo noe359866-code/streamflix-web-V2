@@ -69,9 +69,11 @@ function hasDirectStream(list) {
   return (list || []).some((r) => isHlsUrl(r.url) || r.kind === 'iframe' || r.kind === 'video');
 }
 
-const SEARCH_TIMEOUT = 15000;
-const INFO_TIMEOUT = 15000;
-const DIRECT_TIMEOUT = 25000;
+// Presupuestos pensados para el timeout real de Stremio/Cloudflare (~30 s):
+// una petición fría no puede agotar 40 s antes de devolver la primera lista.
+const SEARCH_TIMEOUT = 7000;
+const INFO_TIMEOUT = 7000;
+const DIRECT_TIMEOUT = 9000;
 const MAX_QUERIES = 3;
 const MAX_PER_SOURCE = 2;
 // Hydra muestra hasta un enlace por fuente activa: 24 fuentes, 24 enlaces.
@@ -815,7 +817,7 @@ async function resolveStreams({
     if (hit) return { ...hit, cached: true };
   }
 
-  const deadline = t0 + Math.max(15000, Number(budgetMs) || 45000);
+  const deadline = t0 + Math.max(10000, Number(budgetMs) || 16000);
 
   // 1) Título desde IMDb
   let info = null;
@@ -912,7 +914,7 @@ async function resolveStreams({
     const q = queries[qi];
     if (!q) continue;
     // Deja tiempo suficiente para resolver embeds
-    if (qi > 0 && Date.now() > deadline - 18000) break;
+    if (qi > 0 && Date.now() > deadline - 9000) break;
 
     // eslint-disable-next-line no-await-in-loop
     const round = await Promise.all(searchSources.map((s) => searchSource(s, q, info, want)));
@@ -929,7 +931,7 @@ async function resolveStreams({
     if (!chosen.length) continue;
     anyPick = true;
 
-    const remaining = Math.max(12000, deadline - Date.now());
+    const remaining = Math.max(4000, deadline - Date.now());
     // eslint-disable-next-line no-await-in-loop
     const resolvedRound = await Promise.all(chosen.map(async (pick) => {
       const started = Date.now();
@@ -993,7 +995,7 @@ async function resolveStreams({
   }
   // Plan B histórico: solo cuando las búsquedas y los directos fallaron.
   if (!hasDirectStream(streams) && tmdbPromise) {
-    const waitMs = Math.max(8000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    const waitMs = Math.max(4000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
     await collectDirect(tmdbPromise, waitMs);
   }
 
@@ -1083,4 +1085,5 @@ module.exports = {
   resultCache,
   SEARCH_TIMEOUT,
   INFO_TIMEOUT,
+  DIRECT_TIMEOUT,
 };

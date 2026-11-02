@@ -1,6 +1,6 @@
 {
   "name": "hydra-addon",
-  "version": "3.7.0",
+  "version": "3.7.1",
   "description": "Addon Stremio Hydra: streams HLS, MP4 directos, reproductores embebidos y enlaces externos por ID de IMDb. Todas las fuentes activas, sin catálogo y sin mostrar nombres de proveedores.",
   "type": "commonjs",
   "main": "server.js",

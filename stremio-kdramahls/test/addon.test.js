@@ -2,7 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { manifest, parseImdbId, toStream, ADDON_ID } = require('../addon');
+const { manifest, parseImdbId, toStream, ADDON_ID, DEFAULT_BUDGET_MS } = require('../addon');
+const pipeline = require('../lib/pipeline');
 
 const PROVIDER_NAMES = [
   'DoramasYT', 'DoramasFlix', 'Doramasia', 'TuDorama', 'DoramaExpress',
@@ -113,4 +114,12 @@ test('toStream: MP4, iframe y externo usan solo la marca Hydra', () => {
   assert.equal(ext.name, 'Hydra');
   assert.ok(ext.title.includes('Abrir en el navegador'));
   assert.deepEqual(leaks(`${ext.title} ${ext.description}`), []);
+});
+
+test('Hydra: el presupuesto frío cabe en el timeout de Stremio/Cloudflare', () => {
+  assert.ok(DEFAULT_BUDGET_MS > 0 && DEFAULT_BUDGET_MS <= 20000,
+    'un presupuesto de 40 s provoca 504 antes de responder');
+  assert.ok(pipeline.SEARCH_TIMEOUT <= 8000);
+  assert.ok(pipeline.INFO_TIMEOUT <= 8000);
+  assert.ok(pipeline.DIRECT_TIMEOUT <= 10000);
 });

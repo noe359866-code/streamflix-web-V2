@@ -141,7 +141,9 @@ test('normalizeId: cachea la traducción 24 h', async () => {
   ids.cache.clear();
   const { fn, calls } = mockFetch({ 'anime-kitsu.strem.fun/meta': KITSU_META });
   const a = await ids.normalizeId('kitsu:1:5', 'series', { fetchFn: fn });
+  const afterFirst = calls.length;
+  assert.ok(afterFirst >= 1, 'la primera llamada consulta los metadatos');
   const b = await ids.normalizeId('kitsu:1:5', 'series', { fetchFn: fn });
   assert.deepEqual(a, b);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, afterFirst, 'la segunda llamada no vuelve a la red');
 });
