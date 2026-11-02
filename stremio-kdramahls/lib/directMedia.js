@@ -21,6 +21,8 @@ const MEDIA_TOKEN = /[^\s"'<>()\\,;]*\.(?:m3u8|mp4|m4v|mkv|webm|avi|mov|mpg|mpeg
 
 /** Dominios que nunca son vídeo: analítica, imágenes, CDNs de JS, redes… */
 const SKIP_HOST = /google|gstatic|googleapis|googletagmanager|doubleclick|facebook|twitter|cloudflareinsights|histats|gravatar|wp\.com|w3\.org|schema\.org|youtube|youtu\.be|imgur|tmdb\.org|image\.tmdb|i0\.wp\.com|media\.kitsu|jquery|bootstrap|plyr\.io|onesignal|patreon|t\.me/i;
+/** Vídeos decorativos del theme (fondos, logos) que no son contenido. */
+const SKIP_PATH = /\/wp-content\/(?:uploads|themes|plugins)\/.*(?:site|bg|background|logo|banner|pattern)\.(?:webm|mp4|mkv)/i;
 
 /** Decodifica entidades, escapados JS y comillas sueltas; resuelve relativas. */
 function normalizeUrl(raw, base = '') {
@@ -57,7 +59,7 @@ function collectMedia(texts, base = '') {
     const src = String(text || '');
     for (const m of src.matchAll(MEDIA_TOKEN)) {
       const url = normalizeUrl(m[0], base);
-      if (!url || !isMediaUrl(url)) continue;
+      if (!url || !isMediaUrl(url) || SKIP_PATH.test(url)) continue;
       const fromUrl = qualityFromUrl(url);
       const quality = fromUrl !== 'Auto' ? fromUrl : (nearbyQuality(src, m.index) || 'Auto');
       const prev = map.get(url);
@@ -136,7 +138,7 @@ async function resolveEmbeds(urls, meta = {}, opts = {}) {
 }
 
 module.exports = {
-  MEDIA_TOKEN, SKIP_HOST,
+  MEDIA_TOKEN, SKIP_HOST, SKIP_PATH,
   normalizeUrl, nearbyQuality, collectMedia, collectEmbedUrls,
   scanTexts, mediaResult, resolveEmbeds, tagDiag, stripTags,
 };

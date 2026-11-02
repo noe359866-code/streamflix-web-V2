@@ -108,6 +108,13 @@ test('MundoDonghua: parsePlayer desempaca iframes y recoge vídeo directo', () =
   assert.ok(parsed.embeds.length >= 0); // el packer de arriba es sintético
 });
 
+test('MundoDonghua: parsePlayer entiende slug/file con comillas escapadas del packer', () => {
+  const html = `<script>var p={\"slug\":\"abc123\"}; file:\"https://cdn.x.com/a.mp4\";</script>`;
+  const parsed = mdh.parsePlayer(html, 'https://www.mundodonghua.com/ver/x/1');
+  assert.deepEqual(parsed.slugs, ['abc123']);
+  assert.ok(parsed.media.some((m) => /a\.mp4$/.test(m.url)));
+});
+
 test('MundoDonghua: parseApi solo acepta archivos de vídeo (no ids de Dailymotion)', () => {
   const hits = mdh.parseApi(JSON.stringify({
     url: 'eHh4', source: [{ file: 'https://cdn.x.com/a.m3u8' }],

@@ -100,10 +100,22 @@ function parsePlayer(html, pageUrl = '') {
   const media = dm.collectMedia(texts, pageUrl);
   const embeds = dm.collectEmbedUrls(texts, pageUrl);
   const slugs = [];
+  const files = [];
+  // El packer puede dejar `"slug":"..."`, `'slug':'...'` o `file:"..."`.
+  const slugRe = /(?:\\?["'])slug(?:\\?["'])\s*:\s*(?:\\?["'])([^"'\\]+)/g;
+  const fileRe = /(?:\\?["']?)file(?:\\?["']?)\s*:\s*(?:\\?["'])([^"'\\]+)/g;
   for (const text of texts) {
-    for (const m of text.matchAll(/"slug"\s*:\s*"([^"]+)"/g)) {
+    for (const m of text.matchAll(slugRe)) {
       if (!slugs.includes(m[1])) slugs.push(m[1]);
     }
+    for (const m of text.matchAll(fileRe)) {
+      const u = dm.normalizeUrl(m[1], pageUrl);
+      if (u && isMediaUrl(u) && !files.includes(u)) files.push(u);
+    }
+  }
+  const seen = new Set(media.map((x) => x.url));
+  for (const hit of dm.collectMedia([files.join(' ')], pageUrl)) {
+    if (!seen.has(hit.url)) media.push(hit);
   }
   return { media, embeds, slugs: slugs.slice(0, 4), texts };
 }
@@ -182,7 +194,7 @@ async function getStreams(ref, want = {}, opts = {}) {
 
   diag.embeds = parsed.embeds.length;
   const resolved = await dm.resolveEmbeds(parsed.embeds, meta, {
-    budgetMs: Number(opts.budgetMs) || 6000, probe: !!opts.probe,
+    budgetMs: Number(opts.budgetMs) || 8000, probe: !!opts.probe,
   });
   out.push(...resolved);
   diag.videos = out.length;

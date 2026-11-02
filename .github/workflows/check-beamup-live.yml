@@ -53,7 +53,7 @@ jobs:
           node-version: 22
       - name: Instalar dependencias
         run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
-      - name: Tests unitarios (325, incluye los 3 proveedores nuevos)
+      - name: Tests unitarios (326, incluye los 3 proveedores nuevos)
         run: npm --prefix stremio-kdramahls test
 
       - name: Comprobar endpoints en vivo

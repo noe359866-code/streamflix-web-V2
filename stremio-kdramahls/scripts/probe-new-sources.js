@@ -22,6 +22,10 @@ const { isHlsUrl, isMediaUrl } = require('../lib/util');
 
 const CASES = [
   {
+    label: 'MundoDonghua · Renegade Immortal E164', mod: mdh,
+    queries: ['renegade immortal'], want: { season: 1, episode: 164 },
+  },
+  {
     label: 'MundoDonghua · Renegade Immortal E1', mod: mdh,
     queries: ['renegade immortal'], want: { season: 1, episode: 1 },
   },
@@ -60,7 +64,9 @@ const CASES = [
       for (const r of list.slice(0, 4)) {
         console.log(`    ${r.quality || 'Auto'} · ${String(r.url).slice(0, 130)}`);
       }
-      console.log(`    diag: ${JSON.stringify((list.diag || {}).note || '')}\n`);
+      console.log(`    diag: ${JSON.stringify((list.diag || {}).note || '')}`);
+      if (!list.length) console.log(`    detalle: ${JSON.stringify(list.diag || {}).slice(0, 900)}`);
+      console.log('');
     } catch (e) {
       console.log(`${c.label}: ERROR ${e.message}\n`);
     }
