@@ -22,13 +22,9 @@
  *   fpy              FacilitoPlay (embed por TMDB; NO devuelve HLS)
  *   fpl              FreePelis (búsqueda por título: MP4 directos + enlace
  *                    externo; hoy NO publica HLS)
- *   mdh              MundoDonghua (donghua; packer Dean Edwards -> iframes)
- *   ppd              Pelispedia (WordPress; iframes `trembed`)
- *   d23              AnimeD23 (anime; container.php con MP4 directos)
- *
- * Formatos: se acepta CUALQUIER archivo que Stremio reproduzca como `url`
- * (HLS, MP4, MKV, WebM, AVI, MOV…), venga de la fuente que venga. Ya no hay
- * una excepción exclusiva para los MP4 de una sola web.
+ *   mdh              Mundo Donghua (donghua: series, películas, OVAs)
+ *   ppd              PelisPedia (películas y series; trembed/fastream)
+ *   ad23             AnimeD23 (anime; contenedor de idiomas -> Byse)
  *
  * Nada de catálogo. Si el título no está en ninguna web, devuelve [].
  */
@@ -53,35 +49,72 @@ const animed23 = require('./animed23');
 const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
-const {
-  withTimeout, isHlsUrl, isMediaUrl, isHttpUrl, qualityRank, dedupeBy, log,
-} = require('./util');
+const { withTimeout, isHlsUrl, qualityRank, dedupeBy, log } = require('./util');
 
 const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
 
 /**
- * Todo lo que Stremio puede abrir como `url` es válido: HLS y cualquier
- * archivo de vídeo directo (MP4, MKV, WebM, AVI, MOV…), sin importar qué
- * fuente lo haya encontrado. Además se conservan los dos casos que NO son
- * archivos: `iframe` (reproductor embebido) y `external` (ficha en el
- * navegador), que van como `externalUrl`.
+ * Qué se entrega: **todo lo que Stremio pueda reproducir**.
+ *
+ *   - HLS (`.m3u8`), el formato preferido.
+ *   - Archivos de vídeo directos (`.mp4`, `.m4v`, `.mkv`, `.webm`, `.mov`):
+ *     Stremio los abre con su reproductor nativo sin proxy. FreePelis, Mundo
+ *     Donghua, PelisPedia y AnimeD23 publican enlaces así.
+ *   - Fichas externas (`kind: 'external'`): se abren en el navegador.
+ *   - Embeds (`kind: 'iframe'`): **solo con `HYDRA_EMBEDS=1`** (ver abajo).
+ *
+ * Antes solo pasaba el MP4 "marcado" por FreePelis; ahora la extensión manda,
+ * así que cualquier fuente puede entregar un archivo directo sin tocar el
+ * pipeline. Lo que NO es vídeo (una web cualquiera, un `.zip`) sigue fuera.
  */
+const DIRECT_VIDEO_RE = /\.(?:mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i;
+
+/**
+ * Reproductores embebidos (`kind: 'iframe'`).
+ *
+ * Están **apagados por defecto**: la lista del addon solo lleva enlaces que
+ * Stremio reproduce de verdad (HLS o archivo directo). Un embed obliga a abrir
+ * el reproductor de otra web, casi nunca funciona en Stremio y no se puede
+ * adelantar ni cachear. Se reactivan solo para depurar con `HYDRA_EMBEDS=1`.
+ */
+function embedsEnabled() {
+  return /^(1|true|si|sí|yes|on)$/i.test(String(process.env.HYDRA_EMBEDS || '').trim());
+}
+
 function isPlayableResult(r) {
-  return !!r && (
-    isMediaUrl(r.url)
-    || (r.kind === 'video' && isHttpUrl(r.url))
-    || ((r.kind === 'iframe' || r.kind === 'external') && isHttpUrl(r.externalUrl))
-  );
+  if (!r) return false;
+  const url = String(r.url || '');
+  if (isHlsUrl(url)) return true;
+  if (/^https?:\/\//i.test(url) && DIRECT_VIDEO_RE.test(url)) return true;
+  // Un embed es un iframe que hay que abrir fuera del reproductor: no se envía
+  // salvo que se pida explícitamente con HYDRA_EMBEDS=1.
+  if (r.kind === 'iframe' && !embedsEnabled()) return false;
+  if ((r.kind === 'iframe' || r.kind === 'external')
+    && /^https?:\/\//i.test(r.externalUrl || '')) return true;
+  return false;
+}
+
+/**
+ * Marca `kind: 'video'` en los enlaces directos (MP4/MKV/WebM…). El addon lo
+ * usa para no aplicar `proxyHeaders` y reproducir con el player nativo.
+ */
+function normalizeStream(r) {
+  if (!r) return r;
+  if (!r.kind && /^https?:\/\//i.test(String(r.url || '')) && DIRECT_VIDEO_RE.test(String(r.url || ''))) {
+    return { ...r, kind: 'video' };
+  }
+  return r;
 }
 
 /**
  * Un enlace externo NO debe dar por buena una ronda de búsqueda: si solo
- * tenemos "Abrir en el navegador", hay que seguir intentando encontrar
- * vídeo con los demás títulos/consultas y darles tiempo a las fuentes
- * directas por ID.
+ * tenemos "Abrir en FreePelis", hay que seguir intentando encontrar HLS con
+ * los demás títulos/consultas y darles tiempo a las fuentes directas por ID.
  */
 function hasDirectStream(list) {
-  return (list || []).some((r) => isMediaUrl(r.url) || r.kind === 'iframe' || r.kind === 'video');
+  return (list || []).some((r) => isHlsUrl(r.url)
+    || (r.kind !== 'external' && /^https?:\/\//i.test(r.url || '') && DIRECT_VIDEO_RE.test(r.url || ''))
+    || (r.kind === 'iframe' && embedsEnabled()));
 }
 
 // Presupuestos pensados para el timeout real de Stremio/Cloudflare (~30 s):
@@ -91,9 +124,9 @@ const INFO_TIMEOUT = 7000;
 const DIRECT_TIMEOUT = 9000;
 const MAX_QUERIES = 3;
 const MAX_PER_SOURCE = 2;
-// Hydra muestra hasta un enlace por fuente activa: 27 fuentes, 27 enlaces.
-// Antes el tope era 12 y algunas fuentes quedaban fuera de la lista.
-const MAX_STREAMS = 27;
+// Hydra muestra hasta 30 enlaces: hay 27 fuentes activas y algunas devuelven
+// dos calidades, así que el tope tiene hueco para todas (antes 24).
+const MAX_STREAMS = 30;
 
 /** Añade datos del match a cada stream para poder mostrarlos/etiquetarlos. */
 function decorate(list, cand, ep, label) {
@@ -101,6 +134,9 @@ function decorate(list, cand, ep, label) {
     .filter(isPlayableResult)
     .map((r) => ({
       ...r,
+      // Un archivo directo se marca como `video` para que el addon lo trate
+      // como MP4 (sin proxy de cabeceras) aunque la fuente no lo etiquete.
+      ...(r.kind ? {} : (DIRECT_VIDEO_RE.test(String(r.url || '')) ? { kind: 'video' } : {})),
       source: r.source || label,
       matchTitle: cand.title,
       matchedSeason: ep.season,
@@ -664,6 +700,8 @@ const FACILITOPLAY = {
   skipSearch: true,
   directMovies: true,
   directAlways: true,
+  // Solo produce iframes: con los embeds apagados (por defecto) no se llama.
+  embedsOnly: true,
   async search() { return []; },
   async resolve() { return []; },
   async resolveByTmdbId(tmdbId, want, ctx = {}) {
@@ -745,74 +783,103 @@ const FREEPELIS = {
 };
 
 /**
- * Adaptador para una fuente con buscador por título y `getStreams(ref, want)`.
- * `strictKind` se usa en sitios donde una ficha de serie y una de película
- * son estructuralmente distintas (Pelispedia); en los de anime cada ficha
- * sirve igual para película (episodio 1), así que no se descarta por tipo.
+ * Mundo Donghua (donghua en español) y PelisPedia (películas y series) siguen
+ * el patrón buscador -> ficha -> episodio, así que reutilizan el adaptador de
+ * biblioteca. Sus fichas sí distinguen película (`/pelicula/`, "Película") de
+ * serie, así que se respeta el `kind` del buscador.
  */
-function makeTitleSource(mod, opts = {}) {
-  return {
-    key: mod.KEY,
-    label: mod.SOURCE,
-    supportsMovies: true,
-    async search(query) {
-      const hits = await mod.searchShows(query);
-      return (hits || []).map((h) => ({
-        title: h.title,
-        year: h.year,
-        ref: h.ref,
-        poster: h.poster,
-        kind: h.kind,
-      }));
-    },
-    async resolve(candidates, want, ctx = {}) {
-      const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
-      for (const cand of candidates) {
-        const step = { ref: cand.ref, title: cand.title, kind: cand.kind || '?' };
-        if (!cand.ref) {
-          step.error = 'sin ficha';
-          diag.push(step);
-          continue;
-        }
-        if (opts.strictKind) {
-          if (want.movie && cand.kind === 'series') {
-            step.skipped = 'la ficha es una serie, no una película';
-            diag.push(step);
-            continue;
-          }
-          if (!want.movie && cand.kind === 'movie') {
-            step.skipped = 'la ficha es una película, no una serie';
-            diag.push(step);
-            continue;
-          }
-        }
-        try {
-          const ep = want.movie
-            ? { season: 1, episode: null, exact: true }
-            : { season: want.season, episode: want.episode, exact: true };
-          // eslint-disable-next-line no-await-in-loop
-          const list = await mod.getStreams(cand.ref, {
-            movie: !!want.movie, season: want.season, episode: want.episode,
-          }, { probe: !!ctx.deepDiag });
-          step.detail = list && list.diag ? list.diag : null;
-          const out = decorate(list, cand, ep, mod.SOURCE);
-          step.hls = out.length;
-          diag.push(step);
-          if (out.length) return out;
-        } catch (e) {
-          step.error = e.message;
-          diag.push(step);
-          log('pipeline', `${mod.KEY} ${cand.ref}:`, e.message);
-        }
-      }
-      return [];
-    },
-  };
-}
+const MUNDODONGHUA = makeLibraryAdapter({
+  key: mundodonghua.KEY,
+  label: mundodonghua.SOURCE,
+  supportsMovies: true,
+  // La URL del capítulo es determinista (/ver/<slug>/<n>): si la ficha aún no
+  // lo lista, se prueba igualmente.
+  tryMissingEpisode: true,
+  searchShows: mundodonghua.searchShows,
+  getMeta: mundodonghua.getMeta,
+  getStreams: mundodonghua.getStreams,
+});
 
-const MUNDODONGHUA = makeTitleSource(mundodonghua);
-const PELISPEDIA = makeTitleSource(pelispedia, { strictKind: true });
-const ANIMED23 = makeTitleSource(animed23);
+const PELISPEDIA = makeLibraryAdapter({
+  key: pelispedia.KEY,
+  label: pelispedia.SOURCE,
+  supportsMovies: true,
+  tryMissingEpisode: true,
+  searchShows: pelispedia.searchShows,
+  getMeta: pelispedia.getMeta,
+  getStreams: pelispedia.getStreams,
+});
+
+/**
+ * AnimeD23 sirve anime y películas desde las mismas fichas `/anime/<slug>/`
+ * (una película es una ficha con un solo capítulo). El adaptador de biblioteca
+ * descartaría las fichas de "serie" al pedir una película, así que aquí se
+ * acepta el candidato y se usa su primer capítulo, igual que hace FreePelis.
+ */
+const ANIMED23 = {
+  key: animed23.KEY,
+  label: animed23.SOURCE,
+  supportsMovies: true,
+  async search(query) {
+    const hits = await animed23.searchShows(query);
+    return (hits || []).map((h) => ({
+      title: h.title,
+      year: h.year,
+      ref: h.ref,
+      poster: h.poster,
+      kind: h.kind === 'movie' ? 'movie' : 'series',
+    }));
+  },
+  async resolve(candidates, want, ctx = {}) {
+    const diag = Array.isArray(ctx.diag) ? ctx.diag : [];
+    for (const cand of candidates) {
+      const step = { ref: cand.ref, title: cand.title, kind: cand.kind || '?' };
+      if (!cand.ref) {
+        step.error = 'sin ficha';
+        diag.push(step);
+        continue;
+      }
+      try {
+        let ep;
+        let meta = null;
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          meta = await animed23.getMeta(cand.ref);
+          step.meta = { ok: true, episodes: (meta.episodes || []).length };
+        } catch (e) {
+          step.meta = { ok: false, error: e.message };
+        }
+        if (want.movie) {
+          // Película/OVA: es la ficha con un único capítulo.
+          ep = { season: 1, episode: null, exact: true };
+        } else {
+          const episode = Number(want.episode) || 1;
+          const hit = ((meta && meta.episodes) || []).find((e) => e.episode === episode);
+          if (meta && meta.episodes && meta.episodes.length && !hit) {
+            step.episode = { found: false, want: `E${episode}` };
+          }
+          ep = { season: 1, episode, exact: !!hit };
+        }
+        // eslint-disable-next-line no-await-in-loop
+        const list = await animed23.getStreams(cand.ref, {
+          movie: !!want.movie,
+          season: 1,
+          episode: want.movie ? 1 : (Number(want.episode) || 1),
+        }, { probe: !!ctx.deepDiag, meta });
+        step.detail = list && list.diag ? list.diag : null;
+        const out = decorate(list, cand, ep, ANIMED23.label);
+        step.hls = out.length;
+        diag.push(step);
+        if (out.length) return out;
+      } catch (e) {
+        step.error = e.message;
+        diag.push(step);
+        log('pipeline', `${ANIMED23.key} ${cand.ref}:`, e.message);
+      }
+    }
+    return [];
+  },
+};
 
 const DFX_SOURCES = dfx.ACTIVE_MIRRORS.map((m) => makeSeriesAdapter(dfx.createSource(m)));
 const WP_SOURCES = wp.ACTIVE_SITES.map((s) => makeSeriesAdapter(wp.createSource(s)));
@@ -821,13 +888,23 @@ const ANIME_SOURCES = anime.ACTIVE_SITES.map(makeAnimeAdapter);
 const CARTOON_SOURCES = cartoons.ACTIVE_SITES.map((s) => makeSeriesAdapter(cartoons.createSource(s)));
 const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
 
+/**
+ * Fuentes que participan en una petición: las activas menos las que solo
+ * producen embeds (FacilitoPlay) cuando `HYDRA_EMBEDS` no está activo. La usan
+ * el pipeline y `/health`, para que `activeSources` diga la verdad.
+ */
+function effectiveSources(sources = DEFAULT_SOURCES) {
+  const list = Array.isArray(sources) ? sources : DEFAULT_SOURCES;
+  return embedsEnabled() ? list.slice() : list.filter((s) => !s.embedsOnly);
+}
+
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
 // Es un filtro EXPLÍCITO y opcional: por defecto Hydra usa TODAS las fuentes,
 // sin exclusiones experimentales ni desactivaciones implícitas.
 const ALL_SOURCES = [
   DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
-  ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69, CINEHAX, FACILITOPLAY, FREEPELIS,
-  MUNDODONGHUA, PELISPEDIA, ANIMED23,
+  ANIMEYT, MUNDODONGHUA, PELISPEDIA, ANIMED23, ...CARTOON_SOURCES, ...PELIS_SOURCES,
+  EMBED69, CINEHAX, FACILITOPLAY, FREEPELIS,
 ];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
@@ -903,12 +980,18 @@ async function resolveStreams({
     if (hit) return { ...hit, cached: true };
   }
 
-  const deadline = t0 + Math.max(10000, Number(budgetMs) || 16000);
+  // Suelo bajo a propósito: el addon pide 7 s para que Stremio no descarte la
+  // respuesta. El suelo de 10 s que había antes hacía que la primera lista
+  // llegara justo cuando el cliente ya había dejado de esperar.
+  const deadline = t0 + Math.max(6000, Number(budgetMs) || 16000);
 
   // 1) Título desde IMDb
   let info = null;
   try {
-    info = await withTimeout(infoProvider({ imdbId: parsed.imdbId, type: isMovie ? 'movie' : 'series' }), INFO_TIMEOUT, 'info imdb');
+    // La ficha de IMDb nunca puede comerse todo el presupuesto: si tarda, se
+    // responde con lo que quede en vez de agotar el turno.
+    const infoBudget = Math.max(2500, Math.min(INFO_TIMEOUT, deadline - Date.now()));
+    info = await withTimeout(infoProvider({ imdbId: parsed.imdbId, type: isMovie ? 'movie' : 'series' }), infoBudget, 'info imdb');
   } catch (e) {
     log('pipeline', `info ${parsed.imdbId}:`, e.message);
     return {
@@ -939,7 +1022,8 @@ async function resolveStreams({
 
   // 2) Búsqueda + 3) resolución, consulta por consulta.
   //    Si una consulta encuentra la ficha pero no da HLS, se prueba la siguiente.
-  const activeSources = sources.filter((s) => !want.movie || s.supportsMovies !== false);
+  const activeSources = effectiveSources(sources)
+    .filter((s) => !want.movie || s.supportsMovies !== false);
   // Fuentes directas por ID (embed69): no tienen buscador y no deben aparecer
   // como "0 resultados" en el diagnóstico de búsqueda.
   const searchSources = activeSources.filter((s) => !s.skipSearch);
@@ -1000,7 +1084,7 @@ async function resolveStreams({
     const q = queries[qi];
     if (!q) continue;
     // Deja tiempo suficiente para resolver embeds
-    if (qi > 0 && Date.now() > deadline - 9000) break;
+    if (qi > 0 && Date.now() > deadline - 6000) break;
 
     // eslint-disable-next-line no-await-in-loop
     const round = await Promise.all(searchSources.map((s) => searchSource(s, q, info, want)));
@@ -1017,7 +1101,7 @@ async function resolveStreams({
     if (!chosen.length) continue;
     anyPick = true;
 
-    const remaining = Math.max(4000, deadline - Date.now());
+    const remaining = Math.max(2500, deadline - Date.now());
     // eslint-disable-next-line no-await-in-loop
     const resolvedRound = await Promise.all(chosen.map(async (pick) => {
       const started = Date.now();
@@ -1049,7 +1133,7 @@ async function resolveStreams({
       }
     }));
     settled.push(...resolvedRound);
-    streams = settled.flatMap((s) => s.streams || []).filter(isPlayableResult);
+    streams = settled.flatMap((s) => s.streams || []).map(normalizeStream).filter(isPlayableResult);
     if (hasDirectStream(streams)) break;
   }
 
@@ -1063,25 +1147,25 @@ async function resolveStreams({
     ]).catch(() => []);
     if (Array.isArray(done) && done.length) {
       settled.push(...done);
-      streams = settled.flatMap((x) => x.streams || []).filter(isPlayableResult);
+      streams = settled.flatMap((x) => x.streams || []).map(normalizeStream).filter(isPlayableResult);
     }
   };
 
   // Embed69 se recoge SIEMPRE: aporta servidores alternativos aunque las webs
   // ya hayan encontrado HLS. Se le da un margen corto si ya hay resultados.
   if (idPromise) {
-    const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    await collectDirect(idPromise, hasDirectStream(streams) ? Math.min(room, 1500) : room);
+    const room = Math.max(1500, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    await collectDirect(idPromise, hasDirectStream(streams) ? Math.min(room, 1200) : room);
   }
   // CineHax se recoge siempre, igual que Embed69: son proveedores por ID que
   // aportan servidores alternativos aunque las búsquedas ya hayan dado HLS.
   if (tmdbAlwaysPromise) {
-    const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    await collectDirect(tmdbAlwaysPromise, hasDirectStream(streams) ? Math.min(room, 1500) : room);
+    const room = Math.max(1500, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    await collectDirect(tmdbAlwaysPromise, hasDirectStream(streams) ? Math.min(room, 1200) : room);
   }
   // Plan B histórico: solo cuando las búsquedas y los directos fallaron.
   if (!hasDirectStream(streams) && tmdbPromise) {
-    const waitMs = Math.max(4000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    const waitMs = Math.max(2500, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
     await collectDirect(tmdbPromise, waitMs);
   }
 
@@ -1145,6 +1229,9 @@ async function resolveStreams({
     })),
     streams: finalStreams,
     ms: Date.now() - t0,
+    // `true` si se devolvió con el presupuesto agotado: el addon lo usa para
+    // completar la caché en segundo plano (Stremio corta antes que /debug).
+    truncated: Date.now() >= deadline - 250,
   };
 
   if (finalStreams.length) resultCache.set(cacheKey, out);
@@ -1167,12 +1254,18 @@ module.exports = {
   CINEHAX,
   FACILITOPLAY,
   FREEPELIS,
-  decorate,
-  resultCache,
   MUNDODONGHUA,
   PELISPEDIA,
   ANIMED23,
+  decorate,
+  resultCache,
   SEARCH_TIMEOUT,
   INFO_TIMEOUT,
   DIRECT_TIMEOUT,
+  DIRECT_VIDEO_RE,
+  embedsEnabled,
+  effectiveSources,
+  isPlayableResult,
+  hasDirectStream,
+  normalizeStream,
 };

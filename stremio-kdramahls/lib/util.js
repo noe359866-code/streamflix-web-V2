@@ -68,6 +68,27 @@ function originOf(u) {
   try { return new URL(u).origin; } catch (_) { return ''; }
 }
 
+/**
+ * ¿Es un anuncio/analítica? Los iframes de publicidad aparecen mezclados con
+ * los reproductores (`ads.example.com/banner`), así que se descartan por host
+ * y por ruta antes de intentar resolverlos.
+ */
+const AD_HOST = /(^|\.)(ads?|adserv\w*|banners?|popads|propellerads|adservice|adnxs|outbrain|taboola|mgid|revcontent)\./i;
+const AD_PATH = /\/(?:ads?|banners?|publicidad|anuncios)(?:\/|[?#]|$)/i;
+
+function isAdUrl(u) {
+  const s = String(u || '');
+  if (!s) return false;
+  const h = hostOf(s);
+  if (h && AD_HOST.test(h)) return true;
+  try {
+    const { pathname, search } = new URL(s);
+    return AD_PATH.test(pathname) || /(?:^|[?&])ad(?:s|unit|slot)=/i.test(search);
+  } catch (_) {
+    return false;
+  }
+}
+
 /** Filtro estricto HLS: solo acepta URLs .m3u8 (con o sin query). */
 function isHlsUrl(u) {
   if (!u || typeof u !== 'string') return false;
@@ -79,29 +100,6 @@ function isHlsUrl(u) {
 function isHttpUrl(u) {
   if (!u || typeof u !== 'string') return false;
   return /^https?:\/\/[^/\s]+\/\S*/i.test(u.trim()) || /^https?:\/\/[^/\s]+$/i.test(u.trim());
-}
-
-/**
- * Extensiones de vídeo que Stremio reproduce como `url` directa: HLS, MP4,
- * MKV, WebM, AVI, MOV… Antes el addon solo admitía `.m3u8` (y un MP4 marcado
- * por una única fuente); ahora cualquier fuente puede entregar un archivo
- * reproducible. No se admiten páginas HTML sin extensión: eso es un
- * `externalUrl`, no un stream.
- */
-const MEDIA_EXT = 'm3u8|mp4|m4v|mkv|webm|avi|mov|mpg|mpeg|wmv|flv|3gp|ogv|m2ts';
-const MEDIA_RE = new RegExp(`\\.(?:${MEDIA_EXT})(?:[?#]|$)`, 'i');
-
-function mediaExt(u) {
-  const m = MEDIA_RE.exec(String(u || '').split(/[?#]/)[0]);
-  if (!m) return '';
-  return /\.([a-z0-9]+)$/i.exec(String(u || '').split(/[?#]/)[0])?.[1]?.toLowerCase() || '';
-}
-
-function isMediaUrl(u) {
-  if (!u || typeof u !== 'string') return false;
-  const v = u.trim();
-  if (!/^https?:\/\//i.test(v) || /^(javascript|data|blob):/i.test(v)) return false;
-  return MEDIA_RE.test(v);
 }
 
 /** Calidad solo si hay marcador explícito (no inventar). */
@@ -261,9 +259,7 @@ module.exports = {
   originOf,
   isHlsUrl,
   isHttpUrl,
-  isMediaUrl,
-  mediaExt,
-  MEDIA_RE,
+  isAdUrl,
   qualityFromUrl,
   qualityRank,
   prettyServer,

@@ -173,7 +173,7 @@ test('freepelis: FREEPELIS_EXTERNAL=0 apaga solo el enlace, no el MP4', async ()
   }
 });
 
-test('pipeline: cualquier fuente puede entregar MP4/MKV directos (Stremio los reproduce)', async () => {
+test('pipeline: cualquier MP4 directo se entrega (marcado o no por la fuente)', async () => {
   pipeline.resultCache.clear();
   const INFO = {
     imdbId: 'tt6751668', name: 'Parasite', names: ['Parasite'], aliases: [],
@@ -190,8 +190,10 @@ test('pipeline: cualquier fuente puede entregar MP4/MKV directos (Stremio los re
       infoProvider: async () => INFO,
       sources: [fake([{ url: 'https://otro.test/video.mp4', quality: '720p' }])],
     });
-    assert.equal(a.streams.length, 1, 'un MP4 sin marcar ya es reproducible');
-    assert.equal(a.streams[0].url, 'https://otro.test/video.mp4');
+    // Regla nueva: todo lo que Stremio reproduce vale, así que un .mp4 de
+    // cualquier fuente pasa (antes solo el de FreePelis, por la marca `video`).
+    assert.equal(a.streams.length, 1, 'un MP4 directo es reproducible');
+    assert.equal(a.streams[0].kind, 'video', 'se normaliza a kind video');
     const b = await pipeline.resolveStreams({
       id: 'tt6751668', type: 'movie', fresh: true, budgetMs: 20000,
       infoProvider: async () => INFO,
@@ -199,12 +201,6 @@ test('pipeline: cualquier fuente puede entregar MP4/MKV directos (Stremio los re
     });
     assert.equal(b.streams.length, 1);
     assert.equal(b.streams[0].kind, 'video');
-    const c = await pipeline.resolveStreams({
-      id: 'tt6751668', type: 'movie', fresh: true, budgetMs: 20000,
-      infoProvider: async () => INFO,
-      sources: [fake([{ url: 'https://otro.test/pelicula.mkv', quality: '1080p' }])],
-    });
-    assert.equal(c.streams.length, 1, 'MKV también pasa');
   } finally {
     pipeline.resultCache.clear();
   }

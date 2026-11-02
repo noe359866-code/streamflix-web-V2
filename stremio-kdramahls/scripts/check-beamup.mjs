@@ -106,6 +106,15 @@ const checks = [
     detail: r => `HTML ${r.body.length} bytes`,
   },
   {
+    name: 'página /diagnostico',
+    run: () => get('/diagnostico', { timeout: 15000, text: true }),
+    validate: ({ status, body: html }) => status === 200
+      && html.includes('Diagnóstico de Hydra')
+      && html.includes('/health')
+      && leaks(html).length === 0,
+    detail: r => `HTML ${r.body.length} bytes`,
+  },
+  {
     name: 'streams de película (tt6751668)',
     run: () => get('/stream/movie/tt6751668.json'),
     validate: ({ status, body: j }) => status === 200
@@ -143,5 +152,13 @@ const checks = [
     await sleep(200);
   }
   console.log(`\n${checks.length - failed}/${checks.length} comprobaciones correctas`);
+
+  if (failed) {
+    console.log(`
+Recordatorio: si al abrir ${base} el navegador muestra "Host Error",
+no es el addon: es BeamUp diciendo que el contenedor no responde (suspendido,
+desplegando o caído). Stremio tampoco podrá pedir streams hasta que /health
+vuelva a responder. Comprueba desde el navegador en ${base}/diagnostico`);
+  }
   process.exit(failed ? 1 : 0);
 })();

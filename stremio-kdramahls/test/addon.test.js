@@ -2,7 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { manifest, parseImdbId, toStream, ADDON_ID, DEFAULT_BUDGET_MS } = require('../addon');
+const {
+  manifest, parseImdbId, toStream, ADDON_ID, DEFAULT_BUDGET_MS, FULL_BUDGET_MS,
+} = require('../addon');
 const pipeline = require('../lib/pipeline');
 
 const PROVIDER_NAMES = [
@@ -10,8 +12,8 @@ const PROVIDER_NAMES = [
   'DeTodoPelículas', 'DoramasPrincess', 'DoramasLat', 'Latanime', 'AnimeJara',
   'InfinityAnime', 'AnimeYT', 'LACartoons', 'Danimados', 'VerPelículasUltra',
   'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
-  'FacilitoPlay', 'FreePelis', 'MundoDonghua', 'Pelispedia', 'AnimeD23',
-  'Filemoon', 'Vimeos',
+  'FacilitoPlay', 'FreePelis', 'MundoDonghua', 'PelisPedia', 'AnimeD23',
+  'Mundo Donghua', 'Filemoon', 'Vimeos',
 ];
 const leaks = text => PROVIDER_NAMES.filter(
   n => String(text || '').toLowerCase().includes(n.toLowerCase()));
@@ -88,7 +90,9 @@ test('toStream: temporada > 1 se muestra como TnEm', () => {
   assert.deepEqual(leaks(`${s.title} ${s.description}`), []);
 });
 
-test('toStream: MP4, iframe y externo usan solo la marca Hydra', () => {
+// `toStream` sigue sabiendo formatear un embed porque el pipeline lo puede
+// reactivar con HYDRA_EMBEDS=1; por defecto no llega ninguno.
+test('toStream: MP4, iframe (solo con HYDRA_EMBEDS) y externo usan la marca Hydra', () => {
   const mp4 = toStream({
     kind: 'video', url: 'https://streamx.me/x/pelicula.mp4?x=1',
     source: 'FreePelis', server: 'FreePelis', audio: 'Latino', quality: '1080p',
@@ -117,9 +121,40 @@ test('toStream: MP4, iframe y externo usan solo la marca Hydra', () => {
   assert.deepEqual(leaks(`${ext.title} ${ext.description}`), []);
 });
 
+test('toStream: MKV/WebM directos se anuncian con su formato y sin proxy', () => {
+  const mkv = toStream({
+    kind: 'video', url: 'https://cdn.example.com/peli.mkv',
+    audio: 'Latino', quality: '1080p', matchTitle: 'Parasite',
+  });
+  assert.ok(mkv.title.includes('MKV'), mkv.title);
+  assert.equal(mkv.behaviorHints.notWebReady, false);
+  assert.equal(mkv.behaviorHints.proxyHeaders, undefined);
+  assert.ok(mkv.behaviorHints.filename.endsWith('.mkv'));
+
+  const webm = toStream({
+    kind: 'video', url: 'https://cdn.example.com/peli.webm?token=1',
+    audio: 'Sub Español', quality: '720p', matchTitle: 'Anime',
+  });
+  assert.ok(webm.title.includes('WEBM'), webm.title);
+  assert.ok(webm.behaviorHints.filename.endsWith('.webm'));
+  assert.deepEqual(leaks(`${mkv.title} ${webm.title}`), []);
+});
+
+test('toStream: un enlace directo sin `kind` tampoco se anuncia como HLS', () => {
+  const s = toStream({
+    url: 'https://cdn.example.com/peli.mp4', audio: 'Latino', quality: '720p', matchTitle: 'Matrix',
+  });
+  assert.ok(s.title.includes('MP4'), s.title);
+  assert.equal(s.behaviorHints.notWebReady, false);
+});
+
 test('Hydra: el presupuesto frío cabe en el timeout de Stremio/Cloudflare', () => {
-  assert.ok(DEFAULT_BUDGET_MS > 0 && DEFAULT_BUDGET_MS <= 20000,
-    'un presupuesto de 40 s provoca 504 antes de responder');
+  // Stremio descarta la lista si el addon tarda demasiado y el usuario ve "no
+  // hay enlaces" aunque /debug (45 s) sí los encuentre. 8 s es el techo.
+  assert.ok(DEFAULT_BUDGET_MS > 0 && DEFAULT_BUDGET_MS <= 8000,
+    'una primera respuesta de 16 s llega cuando Stremio ya dejó de esperar');
+  assert.ok(FULL_BUDGET_MS >= 30000, 'la resolución de fondo puede tomarse su tiempo');
+  assert.ok(FULL_BUDGET_MS > DEFAULT_BUDGET_MS);
   assert.ok(pipeline.SEARCH_TIMEOUT <= 8000);
   assert.ok(pipeline.INFO_TIMEOUT <= 8000);
   assert.ok(pipeline.DIRECT_TIMEOUT <= 10000);

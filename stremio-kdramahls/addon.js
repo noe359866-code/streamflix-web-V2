@@ -6,8 +6,8 @@
  * Stremio llama al addon cuando abres cualquier película o serie y le pasa el
  * ID de IMDb (`tt1234567` o `tt1234567:1:3`). Hydra resuelve el título,
  * consulta TODAS sus fuentes en paralelo y devuelve una lista neutral de
- * enlaces reproducibles: HLS (.m3u8), MP4 directos, reproductores embebidos
- * y enlaces externos.
+ * enlaces reproducibles: HLS (.m3u8), archivos directos (MP4/MKV/WebM) y, como
+ * último recurso, el enlace a la ficha original. Los embeds no se envían.
  *
  * Regla de marca: los nombres de las fuentes son internos (pipeline, logs y
  * /debug con `reveal=1`). Nunca aparecen en el manifiesto, en la landing, en
@@ -20,26 +20,35 @@ const { toStremioSubs } = require('./lib/resolvers');
 const { resolveStreams, MAX_STREAMS } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
 const { normalizeId } = require('./lib/stremioIds');
-const { slugify, log, isHlsUrl, isMediaUrl, mediaExt } = require('./lib/util');
+const { slugify, log } = require('./lib/util');
 
 const PKG = require('./package.json');
 
 const ADDON_ID = 'com.streamflix.hydra';
 const ADDON_NAME = 'Hydra';
-// Stremio/Cloudflare cortan la petición alrededor de los 30 s. Un presupuesto
-// corto devuelve la primera lista útil; el resultado se cachea 10 min.
-const DEFAULT_BUDGET_MS = Number(process.env.STREAM_BUDGET_MS) || 16000;
+// Stremio descarta la lista de un addon que tarda demasiado (y entonces parece
+// que "no hay enlaces", aunque el navegador sí los vea porque /debug espera
+// 45 s). Por eso el presupuesto de la PRIMERA respuesta es corto: se contesta
+// con lo que haya y el resto se resuelve en segundo plano para dejarlo en
+// caché; a la siguiente apertura del mismo título la lista ya llega completa.
+const DEFAULT_BUDGET_MS = Number(process.env.STREAM_BUDGET_MS) || 7000;
+// Presupuesto de la resolución de fondo (la que rellena la caché).
+const FULL_BUDGET_MS = Number(process.env.STREAM_FULL_BUDGET_MS) || 45000;
+// En los tests no se lanza trabajo de fondo (no hay red y alargaría el proceso).
+const PREWARM = !/^(0|false|no|off)$/i.test(String(process.env.HYDRA_PREWARM ?? '1'))
+  && !process.env.NODE_TEST_CONTEXT;
 
 const manifest = {
   id: ADDON_ID,
   version: PKG.version,
   name: ADDON_NAME,
   description:
-    'Hydra reúne en un solo addon los enlaces de vídeo de cualquier película o ' +
-    'serie de Stremio: HLS, MP4, MKV, WebM y otros archivos directos, ' +
-    'reproductores embebidos y enlaces externos. Sin catálogo, sin ajustes y sin nombres de proveedores: ' +
-    'muchas cabezas, una sola lista de streams. Compatible con catálogos de IMDb, ' +
-    'anime (Kitsu/MAL/AniList) y TMDB. Abre un título y elige un enlace.',
+    'Hydra reúne en un solo addon todo lo que Stremio puede reproducir de ' +
+    'cualquier película o serie: HLS (.m3u8) y archivos directos (MP4/MKV/WebM), ' +
+    'más el enlace a la ficha original cuando no hay otra cosa. Sin catálogo, sin ajustes y sin ' +
+    'nombres de proveedores: muchas cabezas, una sola lista de streams. ' +
+    'Compatible con catálogos de IMDb, anime (Kitsu/MAL/AniList) y TMDB. ' +
+    'Abre un título y elige un enlace.',
   // Ruta relativa: server.js la convierte en URL pública en /manifest.json.
   // (El repo es privado, así que raw.githubusercontent.com devuelve 404.)
   logo: '/logo.png',
@@ -59,12 +68,18 @@ const builder = new addonBuilder(manifest);
 // Streams
 // ---------------------------------------------------------------------------
 
+/** Extensión del archivo de vídeo de un enlace directo ('' si es HLS/web). */
+function mediaExt(url) {
+  const m = /\.(mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i.exec(String(url || ''));
+  return m ? m[1].toLowerCase() : '';
+}
+
 /**
  * Convierte un resultado del pipeline en un stream de Stremio con marca neutra.
  * Los HLS llevan proxyHeaders para el Referer del servidor de origen; los
- * archivos directos (MP4, MKV, WebM, AVI…, `kind: 'video'` odetectados por su
- * extensión) van como URL directa y sin proxy, para que los abra el
- * reproductor nativo; `iframe` y `external` van como externalUrl.
+ * archivos directos (`kind: 'video'`: MP4/MKV/WebM…) van como URL y sin proxy,
+ * para que los abra el reproductor nativo; `iframe` y `external` van como
+ * externalUrl.
  *
  * `index` solo numera los enlaces: permite distinguir opciones sin revelar de
  * dónde viene cada una.
@@ -79,16 +94,16 @@ function toStream(r, index = 0) {
     epTag = Number.isFinite(season) && season > 1 ? `T${season}E${episode}` : `E${episode}`;
   }
 
-  const isHls = isHlsUrl(r.url);
-  // Stremio reproduce cualquier archivo de vídeo directo; la extensión se
-  // muestra en la etiqueta (MP4, MKV, WEBM…) y en el nombre de archivo.
-  const isVideo = r.kind === 'video' || (!isHls && isMediaUrl(r.url));
-  const format = isVideo ? (mediaExt(r.url) || 'mp4').toUpperCase() : 'HLS';
+  // Un enlace directo se reconoce por la extensión aunque la fuente no marque
+  // `kind`: así un .mp4/.mkv nunca se anuncia como HLS ni acaba con proxy.
+  const ext = mediaExt(r.url);
+  const isVideo = r.kind === 'video' || !!ext;
   const isExternal = r.kind === 'external';
   const isEmbed = r.kind === 'iframe';
+  const fileKind = ext ? ext.toUpperCase() : 'MP4';
   const label = isEmbed ? 'Reproductor embebido'
     : isExternal ? 'Abrir en el navegador'
-      : `Hydra · ${quality} · ${format}`;
+      : `Hydra · ${quality} · ${isVideo ? fileKind : 'HLS'}`;
   const line2 = [audio, epTag, `Enlace ${index + 1}`].filter(Boolean).join(' · ');
   const title = isEmbed || isExternal
     ? `${ADDON_NAME} · ${label}\n${[audio, epTag, `Enlace ${index + 1}`].filter(Boolean).join(' · ')}`
@@ -123,15 +138,14 @@ function toStream(r, index = 0) {
   // Un archivo directo se reproduce sin proxy y con notWebReady:false.
   // Los HLS sí necesitan proxyHeaders para el Referer del servidor de origen.
   const hints = isVideo
-    ? { notWebReady: false, bingeGroup: 'hydra-video' }
+    ? { notWebReady: false, bingeGroup: `hydra-${ext || 'mp4'}` }
     : {
       notWebReady: true, // necesario para que el proxy aplique proxyHeaders
       bingeGroup: 'hydra-hls',
       proxyHeaders: { request: reqHeaders },
     };
   if (r.url) {
-    const ext = isVideo ? (mediaExt(r.url) || 'mp4') : 'm3u8';
-    hints.filename = `hydra-${slugify(r.matchTitle || 'video')}${epTag ? `-${epTag.toLowerCase()}` : ''}.${ext}`;
+    hints.filename = `hydra-${slugify(r.matchTitle || 'video')}${epTag ? `-${epTag.toLowerCase()}` : ''}.${isVideo ? (ext || 'mp4') : 'm3u8'}`;
   }
 
   const stream = {
@@ -139,7 +153,7 @@ function toStream(r, index = 0) {
     name: ADDON_NAME,
     title,
     description: isVideo
-      ? `${description} — ${format} directo; el sitio de origen puede pedir una cuenta al reproducir.`
+      ? `${description} — ${fileKind} directo; se reproduce sin proxy (el sitio de origen puede pedir una cuenta).`
       : description,
     behaviorHints: hints,
   };
@@ -147,6 +161,24 @@ function toStream(r, index = 0) {
     stream.subtitles = toStremioSubs(r.subtitles, ADDON_NAME);
   }
   return stream;
+}
+
+/**
+ * Resolución de fondo: sin límite de tiempo para Stremio, deja la lista
+ * completa en `resultCache` para la siguiente apertura. Nunca lanza.
+ */
+function prewarm(id, type) {
+  if (!PREWARM) return;
+  try {
+    const p = resolveStreams({ id, type, budgetMs: FULL_BUDGET_MS, fresh: true });
+    Promise.resolve(p).then((full) => {
+      if (full && (full.streams || []).length) {
+        log('stream', id, `caché completada: ${full.streams.length} streams`);
+      }
+    }).catch((e) => log('stream', id, 'prewarm:', e.message));
+  } catch (e) {
+    log('stream', id, 'prewarm:', e.message);
+  }
 }
 
 builder.defineStreamHandler(async (args) => {
@@ -168,6 +200,9 @@ builder.defineStreamHandler(async (args) => {
     const streams = (result.streams || []).map((r, i) => toStream(r, i)).slice(0, MAX_STREAMS);
     if (!streams.length) {
       log('stream', id, 'sin streams:', result.reason || 'sin enlaces en las fuentes');
+    } else if (result.truncated) {
+      // Quedaban fuentes por responder: se completan fuera de la petición.
+      prewarm(target.id, target.type);
     }
     // NO cachear respuestas vacías: si durante un despliegue el contenedor
     // no respondió, Stremio repetía la lista vacía durante horas.
@@ -183,4 +218,7 @@ builder.defineStreamHandler(async (args) => {
   }
 });
 
-module.exports = { builder, manifest, toStream, parseImdbId, ADDON_ID, DEFAULT_BUDGET_MS };
+module.exports = {
+  builder, manifest, toStream, mediaExt, parseImdbId, ADDON_ID,
+  DEFAULT_BUDGET_MS, FULL_BUDGET_MS, prewarm,
+};

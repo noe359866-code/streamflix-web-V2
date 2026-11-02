@@ -450,7 +450,6 @@
     .source-detail{display:block;font-size:.72rem;color:var(--text-muted);margin-top:2px;word-break:break-all}
     .source-badge{display:inline-block;font-size:.6rem;font-weight:900;letter-spacing:.04em;padding:1px 6px;border-radius:5px;background:rgba(0,100,255,.2);border:1px solid var(--border-accent);color:#9fd0ff;margin-left:6px;vertical-align:middle}
     .source-badge.addon{background:rgba(224,64,251,.15);border-color:rgba(224,64,251,.45);color:#f4b8ff}
-    .source-badge.embed{background:rgba(255,193,7,.15);border-color:rgba(255,193,7,.45);color:#ffd970}
     .source-badge.external{background:rgba(46,204,113,.15);border-color:rgba(46,204,113,.45);color:#9ff5c4}
     .source-badge.mp4{background:rgba(255,107,107,.15);border-color:rgba(255,107,107,.45);color:#ffc0c0}
     .addon-status{font-size:.78rem;color:var(--text-muted);margin:-4px 0 10px;display:none}
@@ -492,7 +491,6 @@
     .player-subtitle{font-size:.8rem;color:rgba(255,255,255,.6);font-weight:500}
     #playerWrapper{flex:1;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
     #videoPlayer{width:100%;height:100%;max-height:100vh;object-fit:contain}
-    #fpFrame{width:100%;height:100%;border:0;background:#000;display:block}
 
     /* Center play button */
     .player-center-btn{
@@ -1176,7 +1174,6 @@
           { url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", label: "Hydra · MP4", detail: "Hydra · datos de ejemplo", addon: true },
           { url: "https://streamx.me/8277813/m3tr0g0ldw1n.mp4?parasite", label: "Hydra · 1080p · MP4", detail: "Hydra · MP4 directo", addon: true, mp4: true },
           { url: "https://freepelis.com/pelicula/parasite_E434497/?vod=1080p", label: "Hydra · Abrir en el navegador", detail: "Hydra · enlace externo (puede pedir cuenta)", addon: true, external: true },
-          { url: "https://facilitoplay.com/e/pelicula/27205", label: "Hydra · Reproductor embebido", detail: "Hydra · datos de ejemplo", addon: true, embed: true },
         ]);
         addonCache.set(key, mock);
         return mock;
@@ -1197,32 +1194,32 @@
           const lines = String(st.title || st.description || "").split("\n");
           const label = (lines[0] || "").trim() || `Stream ${i + 1}`;
           const extra = (lines[1] || "").trim();
-          // Hydra también entrega `externalUrl` (iframe embebido o enlace
-          // externo marcado con `external: true`). El externo se abre en
-          // pestaña nueva: es una web completa, no un reproductor embebible.
+          // Hydra entrega `externalUrl` solo para la ficha externa, marcada
+          // con `external: true` (se abre en pestaña nueva: es una web
+          // completa). Los reproductores EMBEBIDOS ya no se envían; si un
+          // addon antiguo los manda igualmente, se descartan.
           if (!st.url && st.externalUrl) {
+            if (st.external !== true) return null;
             const ext = String(st.externalUrl);
-            const isExternal = st.external === true;
             return {
               url: ext,
-              label: label || (isExternal ? "Hydra · Abrir en el navegador" : "Hydra · Reproductor embebido"),
-              detail: extra ? `Hydra · ${extra}` : `Hydra · ${isExternal ? "enlace externo" : "reproductor embebido"}`,
+              label: label || "Hydra · Abrir en el navegador",
+              detail: extra ? `Hydra · ${extra}` : "Hydra · enlace externo",
               addon: true,
-              ...(isExternal ? { external: true } : { embed: true }),
+              external: true,
             };
           }
-          // Stremio reproduce cualquier archivo de vídeo directo, no solo
-          // MP4: MKV, WebM, AVI, MOV… se abren con <video> sin hls.js.
-          const directExt = (/\.(mp4|m4v|mkv|webm|avi|mov|mpg|mpeg|wmv|flv|3gp|ogv)(?:[?#]|$)/i.exec(String(st.url)) || [])[1];
           return {
             url: st.url,
             label,
             detail: extra ? `Hydra · ${extra}` : "Hydra · enlace directo",
             addon: true,
-            ...(directExt ? { mp4: true, videoExt: directExt.toLowerCase() } : {}),
+            // Los archivos directos (MP4/MKV/WebM) se reproducen en Stremio y
+            // en <video> sin hls.js. Se etiquetan para que no parezcan HLS.
+            ...(/\.(?:mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i.test(String(st.url)) ? { mp4: true } : {}),
           };
         });
-        const sources = dedupeSources(list);
+        const sources = dedupeSources(list.filter(Boolean));
         addonCache.set(key, sources);
         return sources;
       } catch (e) {
@@ -1763,46 +1760,6 @@
     // Algunas fuentes exigen un iframe VISIBLE, sin `sandbox` ni
     // `referrerpolicy`, creado solo cuando el visitante elige la fuente. No se
     // consulta ni se precarga el catálogo de ningún proveedor.
-    let activeEmbed = null;
-    function clearEmbed() {
-      if (activeEmbed) { try { activeEmbed.remove(); } catch {} activeEmbed = null; }
-      videoPlayer.style.display = "";
-    }
-    function playEmbed(url, title="Reproduciendo...", subtitle="") {
-      if (!url) { showToast("URL del reproductor no disponible", "error"); return; }
-      currentPlayUrl = url;
-      playerTitle.textContent = title;
-      playerSubtitle.textContent = subtitle;
-      playerOverlay.classList.add("on");
-      playerOverlay.setAttribute("aria-hidden", "false");
-      document.body.style.overflow = "hidden";
-      try { if (activeHls) { activeHls.destroy(); activeHls = null; } } catch {}
-      videoPlayer.pause(); videoPlayer.removeAttribute("src"); videoPlayer.load();
-      clearEmbed();
-      videoPlayer.style.display = "none";
-      playerSpinner.classList.remove("show");
-      playerCenterBtn.style.display = "none";
-      const frame = document.createElement("iframe");
-      frame.id = "fpFrame";
-      frame.src = url;
-      frame.title = `Reproductor de ${title}`;
-      frame.allow = "autoplay; fullscreen; picture-in-picture";
-      frame.allowFullscreen = true;
-      frame.setAttribute("allowfullscreen", "");
-      document.getElementById("playerWrapper").appendChild(frame);
-      activeEmbed = frame;
-      showControls();
-    }
-    // Avisos `postMessage` documentados: ready / unavailable / error.
-    window.addEventListener("message", e => {
-      if (!activeEmbed || !e.data || e.data.source !== "facilitoplay") return;
-      let origin = "";
-      try { origin = new URL(activeEmbed.src).origin; } catch {}
-      if (!origin || e.origin !== origin) return;
-      if (e.data.event === "ready") playerSpinner.classList.remove("show");
-      else if (e.data.event === "unavailable") showToast("Reproductor: este título aún no está disponible", "error");
-      else if (e.data.event === "error") showToast("Reproductor: ningún servidor funcionó en este idioma", "error");
-    });
 
     function closePlayer() {
       if (videoPlayer.currentTime > 0) {
@@ -1810,7 +1767,6 @@
         renderContinue();
       }
       videoPlayer.pause(); videoPlayer.removeAttribute("src"); videoPlayer.load();
-      clearEmbed();
       playerCenterBtn.style.display = "";
       playerOverlay.classList.remove("on"); playerOverlay.setAttribute("aria-hidden","true");
       document.body.style.overflow = "";
@@ -1902,7 +1858,7 @@
       btn.dataset.url = src.url;
       btn.innerHTML = `
         <span class="source-icon"><i class="ph ph-play-fill"></i></span>
-        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">HYDRA</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.external ? '<span class="source-badge external">EXTERNO</span>' : ""}${src.mp4 ? `<span class="source-badge mp4">${escapeHtml((src.videoExt || "MP4").toUpperCase())}</span>` : ""}${src.hls && !src.embed && !src.external && !src.mp4 ? '<span class="source-badge">HLS</span>' : ""}</span>
+        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">HYDRA</span>' : ""}${src.external ? '<span class="source-badge external">EXTERNO</span>' : ""}${src.mp4 ? '<span class="source-badge mp4">MP4</span>' : ""}${src.hls && !src.external && !src.mp4 ? '<span class="source-badge">HLS</span>' : ""}</span>
         <span class="source-detail">${escapeHtml(src.detail || hostOf(src.url))}</span></span>`;
       btn.addEventListener("click", () => {
         closeModal();
@@ -1917,8 +1873,7 @@
           showToast("Abriendo el enlace en una pestaña nueva", "info");
           return;
         }
-        if (src.embed) playEmbed(src.url, ctx.title, ctx.sub || "");
-        else playMedia(src.url, ctx.title, ctx.sub || "");
+        playMedia(src.url, ctx.title, ctx.sub || "");
       });
       return btn;
     }
@@ -1965,7 +1920,7 @@
       wrap.appendChild(summary);
       const form = document.createElement("div");
       form.className = "source-manual";
-      form.innerHTML = `<input type="text" inputmode="url" placeholder="https://servidor/video.m3u8 o .mp4" aria-label="Enlace de video"><button type="button" class="btn-secondary">Reproducir</button>`;
+      form.innerHTML = `<input type="text" inputmode="url" placeholder="https://servidor/video.m3u8, .mp4, .mkv…" aria-label="Enlace de video"><button type="button" class="btn-secondary">Reproducir</button>`;
       const playManual = () => {
         const v = form.querySelector("input").value.trim();
         if (!isPlayable(v)) { showToast("Pega un enlace http(s) válido", "error"); return; }
@@ -2009,7 +1964,7 @@
       if (added.length && !container.querySelector(".addon-note")) {
         const note = document.createElement("div");
         note.className = "sources-note addon-note";
-        note.innerHTML = "<strong>Enlaces de Hydra.</strong> Los HLS pueden exigir cabeceras Referer/Origin o el proxy de Stremio; los archivos directos (MP4, MKV, WebM…) se reproducen con el reproductor nativo. Las fuentes EMBED abren un reproductor embebido aquí; las EXTERNO se abren en una pestaña nueva y pueden pedir cuenta en esa web. Si no carga, prueba otro enlace o pega uno manual.";
+        note.innerHTML = "<strong>Enlaces de Hydra.</strong> Los HLS pueden exigir cabeceras Referer/Origin o el proxy de Stremio; los archivos directos (MP4/MKV/WebM) se reproducen directamente. Las fuentes EXTERNO se abren en una pestaña nueva y pueden pedir cuenta en esa web. Si no carga, prueba otro enlace o pega uno manual.";
         grid.after(note);
       }
       return added;

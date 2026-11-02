@@ -13,14 +13,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { manifest } = require('../addon');
 const { landingPage, publicDebug, server } = require('../server');
-const { ALL_SOURCES, DEFAULT_SOURCES, MAX_STREAMS } = require('../lib/pipeline');
+const {
+  ALL_SOURCES, DEFAULT_SOURCES, MAX_STREAMS, effectiveSources, embedsEnabled,
+} = require('../lib/pipeline');
 
 const PROVIDER_NAMES = [
   'DoramasYT', 'DoramasFlix', 'Doramasia', 'TuDorama', 'DoramaExpress',
   'DeTodoPelículas', 'DoramasPrincess', 'DoramasLat', 'Latanime', 'AnimeJara',
   'InfinityAnime', 'AnimeYT', 'LACartoons', 'Danimados', 'VerPelículasUltra',
   'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
-  'FacilitoPlay', 'FreePelis', 'MundoDonghua', 'Pelispedia', 'AnimeD23',
+  'FacilitoPlay', 'FreePelis', 'MundoDonghua', 'PelisPedia', 'AnimeD23',
+  'Mundo Donghua', 'PelisPedia', 'AnimeD23',
 ];
 const leaks = text => PROVIDER_NAMES.filter(
   n => String(text || '').toLowerCase().includes(n.toLowerCase()));
@@ -31,9 +34,9 @@ test('Hydra: las 27 fuentes están activas por defecto', () => {
     'ninguna fuente queda fuera por experimental o desactivada');
   assert.equal(new Set(DEFAULT_SOURCES.map(s => s.key)).size, ALL_SOURCES.length,
     'no hay fuentes duplicadas');
-  assert.equal(MAX_STREAMS, ALL_SOURCES.length,
+  assert.ok(MAX_STREAMS >= ALL_SOURCES.length,
     'hay hueco para un enlace de cada fuente');
-  for (const key of ['e69', 'chx', 'fpy', 'fpl', 'mdh', 'ppd', 'd23']) {
+  for (const key of ['e69', 'chx', 'fpy', 'fpl', 'mdh', 'ppd', 'ad23']) {
     assert.ok(DEFAULT_SOURCES.some(s => s.key === key), `falta ${key}`);
   }
 });
@@ -88,8 +91,17 @@ test('Hydra: /health y /manifest.json públicos sin nombres de proveedores', asy
     const health = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
     assert.equal(health.name, 'Hydra');
     assert.equal(health.sources, ALL_SOURCES.length);
-    assert.equal(health.activeSources, ALL_SOURCES.length);
+    assert.equal(health.activeSources, effectiveSources().length,
+      'sin embeds, FacilitoPlay no cuenta como activa');
     assert.deepEqual(leaks(JSON.stringify(health)), []);
+
+    const diag = await fetch(`http://127.0.0.1:${port}/diagnostico`);
+    assert.equal(diag.status, 200);
+    assert.match(diag.headers.get('content-type') || '', /text\/html/);
+    const diagHtml = await diag.text();
+    assert.match(diagHtml, /Host Error/, 'la página explica el error de BeamUp');
+    assert.match(diagHtml, /\/health/);
+    assert.deepEqual(leaks(diagHtml), [], 'tampoco en la página de diagnóstico');
 
     const publicManifest = await (await fetch(`http://127.0.0.1:${port}/manifest.json`)).json();
     assert.equal(publicManifest.name, 'Hydra');
