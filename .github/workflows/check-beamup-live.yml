@@ -10,6 +10,8 @@ on:
     branches: [arena/49a0855b-streamflix-web-v2]
     paths:
       - '.github/workflows/check-beamup-live.yml'
+      - 'README.md'
+      - 'stremio-kdramahls/README.md'
       - 'stremio-kdramahls/lib/directMedia.js'
       - 'stremio-kdramahls/lib/extractor.js'
       - 'stremio-kdramahls/lib/extractorPage.js'
