@@ -109,9 +109,17 @@ function redactUri(uri) {
   }
 }
 
+// Las sondas reales de Actions encontraron menos timeouts con conexión directa
+// a los players. Los doramas y los CDN de terceros conservan su política proxy.
+function directPlayerHosts() {
+  if (FALSE_RE.test(env('HYDRA_PLAYERS_DIRECT'))) return [];
+  return [require('./vimeus'), require('./videoapi'), require('./unlimplay'), require('./facilitoplay')]
+    .map((provider) => { try { return new URL(provider.base()).hostname; } catch (_) { return ''; } })
+    .filter(Boolean);
+}
 function noProxyValue() {
   const parts = [
-    'localhost', '127.0.0.1', '::1', '.localhost',
+    'localhost', '127.0.0.1', '::1', '.localhost', ...directPlayerHosts(),
     env('NO_PROXY'), env('no_proxy'), env('HYDRA_PROXY_NO_PROXY'),
   ].filter(Boolean).flatMap((x) => String(x).split(/[,\s]/))
     .map((x) => x.trim()).filter(Boolean);
@@ -320,4 +328,5 @@ module.exports = {
   resetProxy,
   redactUri,
   buildNoProxyMatcher,
+  directPlayerHosts,
 };

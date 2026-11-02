@@ -234,5 +234,5 @@ test('mundodonghua: registrada en el pipeline como fuente con películas', () =>
   assert.ok(src, 'falta mdh en ALL_SOURCES');
   assert.equal(src.supportsMovies, true);
   assert.equal(src.label, 'MundoDonghua');
-  assert.ok(pipeline.DEFAULT_SOURCES.includes(src));
+  assert.ok(!pipeline.DEFAULT_SOURCES.includes(src));
 });

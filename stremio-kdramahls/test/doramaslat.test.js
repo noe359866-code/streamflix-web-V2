@@ -91,5 +91,5 @@ test('doramaslat: registrada como fuente de películas y series', () => {
   const src = pipeline.ALL_SOURCES.find((s) => s.key === 'dr-lat');
   assert.ok(src, 'dr-lat registrada');
   assert.equal(src.supportsMovies, true);
-  assert.ok(pipeline.DEFAULT_SOURCES.some((s) => s.key === 'dr-lat'), 'activa por defecto');
+  assert.ok(pipeline.DEFAULT_SOURCES.some((s) => s.key === 'dr-lat'), 'doramas activos');
 });

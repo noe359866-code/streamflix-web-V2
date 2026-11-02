@@ -13,6 +13,7 @@
 const { absoluteUrl, hostOf, isHlsUrl, DESKTOP_UA, log } = require('./util');
 const { isBlocked, blockHost, detectChallenge } = require('./blocklist');
 const { proxyInstalled } = require('./proxy');
+const { isSafeUrl } = require('./safeUrl');
 
 /**
  * Proxy opcional para redes donde el hosting está bloqueado por Cloudflare.
@@ -133,6 +134,7 @@ async function getPageViaReader(url, opts = {}) {
  * para no pagar el 503 en cada petición.
  */
 async function getPageFallback(url, opts = {}) {
+  if (opts.safeUrls && !isSafeUrl(url)) throw new Error('URL no permitida (anti-SSRF)');
   const host = hostOf(url);
   if (READER_FALLBACK && host && (readerOk.get(host) || 0) > Date.now()) {
     try {
@@ -144,7 +146,7 @@ async function getPageFallback(url, opts = {}) {
   try {
     return await getPage(url, opts);
   } catch (e) {
-    if (!READER_FALLBACK || !host) throw e;
+    if (!READER_FALLBACK || !host || (opts.safeUrls && /anti-SSRF/.test(e.message))) throw e;
     // Un 403 deja el host en la lista negra 20 min; el reader lo salta igual,
     // así que también se intenta cuando el error es "host bloqueado".
     const retriable = e.blocked || !e.status || RETRIABLE.includes(e.status);
@@ -235,6 +237,7 @@ async function getPage(url, opts = {}) {
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
     if (!current) throw new Error('URL vacía');
+    if (opts.safeUrls && !isSafeUrl(current)) throw new Error('Redirección no permitida (anti-SSRF)');
     if (seen.has(current)) throw new Error('Bucle de redirección');
     seen.add(current);
 
@@ -273,6 +276,7 @@ async function getPage(url, opts = {}) {
     if (REDIRECTS.includes(status)) {
       const next = absoluteUrl(location, current);
       if (!next) throw new Error(`Redirección inválida en ${current}`);
+      if (opts.safeUrls && !isSafeUrl(next)) throw new Error('Redirección no permitida (anti-SSRF)');
       // Si redirige a HLS -> devolver sin descargar
       if (isHlsUrl(next)) {
         try { if (res.body && res.body.cancel) await res.body.cancel(); } catch (_) {}
@@ -307,7 +311,7 @@ async function getPage(url, opts = {}) {
       try { if (res.body && res.body.cancel) await res.body.cancel(); } catch (_) {}
       return { url: finalUrl, body: '', status, referer: ref, contentType: ctype, directMedia: true };
     }
-    if (/^(video|audio)\//.test(ctype) || /octet-stream/.test(ctype)) {
+    if (/mpegurl/.test(ctype) || /^(video|audio)\//.test(ctype) || /octet-stream/.test(ctype)) {
       try { if (res.body && res.body.cancel) await res.body.cancel(); } catch (_) {}
       return { url: finalUrl, body: '', status, referer: ref, contentType: ctype, directMedia: true };
     }

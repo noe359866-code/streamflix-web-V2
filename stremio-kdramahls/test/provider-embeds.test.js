@@ -25,3 +25,12 @@ test('Vimeus uses documented iframe query and optional server-side view key', ()
   if (previous === undefined) delete process.env.VIMEUS_VIEW_KEY;
   else process.env.VIMEUS_VIEW_KEY = previous;
 });
+
+test('VideoAPI y FacilitoPlay no convierten IDs IMDb ni basura en IDs TMDB', () => {
+  const videoapi = require('../lib/videoapi');
+  const facilitoplay = require('../lib/facilitoplay');
+  for (const tmdbId of ['tt0903747', '550oops', '-55', '55/1']) {
+    assert.equal(videoapi.embedUrl({ tmdbId, movie: true }), '');
+    assert.equal(facilitoplay.embedUrl({ tmdbId, movie: true }), '');
+  }
+});

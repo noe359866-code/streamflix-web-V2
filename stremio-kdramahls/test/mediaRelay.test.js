@@ -222,3 +222,10 @@ test('relay HTTP: manifiesto reescrito, segmento con Range y token inválido', a
   const options = await fetch(`${relayBase}/relay.m3u8?t=bad`, { method: 'OPTIONS' });
   assert.equal(options.status, 204);
 });
+
+test('toStream: MP4 protegido usa relay aunque HYDRA_RELAY_VIDEO no esté activado', () => {
+  const stream = toStream({ url: 'https://cdn.example.com/film.mp4', kind: 'video',
+    headers: { Referer: 'https://player.example.com/embed/film', Origin: 'https://player.example.com' } });
+  assert.match(stream.url, /\/relay\.mp4\?t=/);
+  assert.equal(stream.behaviorHints.notWebReady, false);
+});

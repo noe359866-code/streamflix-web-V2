@@ -330,3 +330,16 @@ test('proxy: resetProxy restaura el dispatcher global original', async (t) => {
     assert.equal(getGlobalDispatcher(), ORIGINAL);
   });
 });
+
+test('proxy: players directos por defecto; configurable sin afectar a doramas', async () => {
+  await withEnv({ HYDRA_PLAYERS_DIRECT: undefined }, async () => {
+    const hosts = proxy.directPlayerHosts();
+    assert.deepEqual(hosts, ['vimeus.com', 'videoapi.la', 'unlimplay.com', 'facilitoplay.com']);
+    const matcher = proxy.buildNoProxyMatcher(hosts.join(','));
+    assert.equal(matcher(new URL('https://videoapi.la/e/movie/550')), false);
+    assert.equal(matcher(new URL('https://doramasyt.com/')), true);
+  });
+  await withEnv({ HYDRA_PLAYERS_DIRECT: '0' }, async () => {
+    assert.deepEqual(proxy.directPlayerHosts(), []);
+  });
+});

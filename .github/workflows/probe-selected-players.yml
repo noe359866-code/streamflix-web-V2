@@ -1,0 +1,96 @@
+name: Probar extractores seleccionados
+
+on:
+  push:
+    branches: [arena/cd0060ac-streamflix-web-v2]
+    paths:
+      - '.github/workflows/probe-selected-players.yml'
+      - 'stremio-kdramahls/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  unit:
+    name: Pruebas unitarias
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: stremio-kdramahls/package-lock.json
+      - run: npm ci --prefix stremio-kdramahls --no-audit --no-fund
+      - run: npm test
+
+  live:
+    name: En vivo (${{ matrix.network }}, ${{ matrix.title }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        network: [directa, proxy]
+        title: [pelicula, episodio]
+    env:
+      HYDRA_PROXY_DISABLE: ${{ matrix.network == 'directa' && '1' || '0' }}
+      # La matriz compara proxy puro con directo; producción usa política mixta.
+      HYDRA_PLAYERS_DIRECT: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix stremio-kdramahls --no-audit --no-fund
+      - name: Extraer HLS y MP4 reales
+        id: probe
+        shell: bash
+        env:
+          TITLE: ${{ matrix.title }}
+        run: |
+          set -o pipefail
+          if [ "$TITLE" = "pelicula" ]; then
+            npm --prefix stremio-kdramahls run probe:selected -- 550 2>&1 | tee probe.log
+          else
+            npm --prefix stremio-kdramahls run probe:selected -- 1396 1 1 2>&1 | tee probe.log
+          fi
+      - name: Publicar resumen
+        if: always()
+        env:
+          NETWORK: ${{ matrix.network }}
+          TITLE: ${{ matrix.title }}
+        run: |
+          echo "### Extractores — $NETWORK / $TITLE" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          cat probe.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo 'FacilitoPlay es enlace externo; no se considera extracción HLS/MP4. Encontrar una URL no demuestra todavía que el CDN permita reproducirla.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar resultados consultables por API
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          NETWORK: ${{ matrix.network }}
+          TITLE: ${{ matrix.title }}
+          PROBE_OUTCOME: ${{ steps.probe.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const log = fs.existsSync('probe.log') ? fs.readFileSync('probe.log', 'utf8') : 'Sin log';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: `Resultados extractores: ${process.env.NETWORK} / ${process.env.TITLE}`,
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: process.env.PROBE_OUTCOME === 'success' ? 'success' : 'failure',
+              output: {title: 'Extracción real HLS/MP4', summary: '```text\n' + log.slice(-55000) + '\n```'}
+            });
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: extractores-${{ matrix.network }}-${{ matrix.title }}
+          path: probe.log
+          retention-days: 7

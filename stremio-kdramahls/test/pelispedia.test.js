@@ -205,5 +205,5 @@ test('pelispedia: registrada en el pipeline como fuente con películas', () => {
   assert.ok(src, 'falta ppd en ALL_SOURCES');
   assert.equal(src.supportsMovies, true);
   assert.equal(src.label, 'PelisPedia');
-  assert.ok(pipeline.DEFAULT_SOURCES.includes(src));
+  assert.ok(!pipeline.DEFAULT_SOURCES.includes(src));
 });

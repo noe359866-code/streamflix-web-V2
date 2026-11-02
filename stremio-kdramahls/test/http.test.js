@@ -88,3 +88,26 @@ test('getPageFallback: el error final arrastra el cuerpo del 503', async () => {
     global.fetch = real;
   }
 });
+
+test('HTTP: reconoce HLS por MIME sin descargar el manifiesto como HTML', async () => {
+  const real = global.fetch;
+  let read = false;
+  global.fetch = async () => ({ ...fakeRes({ headers: { 'content-type': 'application/vnd.apple.mpegurl' } }),
+    text: async () => { read = true; return '#EXTM3U'; } });
+  try {
+    const page = await http.getPage('https://mime.example.com/signed/123', { safeUrls: true });
+    assert.equal(page.directMedia, true);
+    assert.equal(read, false);
+  } finally { global.fetch = real; }
+});
+
+test('HTTP: safeUrls rechaza redirecciones privadas antes de pedir el destino', async () => {
+  const real = global.fetch;
+  let calls = 0;
+  global.fetch = async () => { calls++; return fakeRes({ status: 302,
+    headers: { location: 'http://169.254.169.254/latest/meta-data' } }); };
+  try {
+    await assert.rejects(() => http.getPage('https://redirect.example.com/player', { safeUrls: true }), /anti-SSRF/);
+    assert.equal(calls, 1);
+  } finally { global.fetch = real; }
+});

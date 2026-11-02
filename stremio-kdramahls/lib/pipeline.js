@@ -44,6 +44,7 @@ const doramaslat = require('./doramaslat');
 const embed69 = require('./embed69');
 const cinehax = require('./cinehax');
 const facilitoplay = require('./facilitoplay');
+const unlimplay = require('./unlimplay');
 const tukiplay = require('./tukiplay');
 const videoapi = require('./videoapi');
 const vimeus = require('./vimeus');
@@ -57,6 +58,8 @@ const imdb = require('./imdb');
 const { rankMatches, selectMatches, mapEpisode } = require('./match');
 const { Cache } = require('./cache');
 const { withTimeout, isHlsUrl, qualityRank, dedupeBy, redactSecrets, log } = require('./util');
+
+const { isSafeUrl } = require('./safeUrl');
 
 const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
 // HLS ya resuelto por embed: 5 min para no golpear a los players en cada episodio.
@@ -95,13 +98,14 @@ function scraperEnabled() {
   return embedScraper.scraperEnabled();
 }
 
-const SCRAPE_KEYS = new Set(['tuk', 'vap', 'vim', 'ton']);
+const SCRAPE_KEYS = new Set(['tuk', 'vap', 'vim', 'ton', 'ulp']);
 /** Fuentes que, sin HLS, se entregan como enlace externo y no como iframe. */
 const EXTERNAL_KEYS = new Set(['fpy']);
 
 function isPlayableResult(r) {
   if (!r) return false;
   const url = String(r.url || '');
+  if (isSafeUrl(url) && ['hls', 'video'].includes(r.format)) return true;
   if (isHlsUrl(url)) return true;
   if (/^https?:\/\//i.test(url) && DIRECT_VIDEO_RE.test(url)) return true;
   // Un iframe solo se envía con HYDRA_EMBEDS=1 (depuración). El enlace
@@ -118,6 +122,7 @@ function isPlayableResult(r) {
  */
 function normalizeStream(r) {
   if (!r) return r;
+  if (!r.kind && r.format === 'video') return { ...r, kind: 'video' };
   if (!r.kind && /^https?:\/\//i.test(String(r.url || '')) && DIRECT_VIDEO_RE.test(String(r.url || ''))) {
     return { ...r, kind: 'video' };
   }
@@ -132,7 +137,7 @@ function normalizeStream(r) {
 function hasDirectStream(list) {
   // Un iframe/enlace externo NO cuenta como stream directo: si FacilitoPlay
   // responde primero, el pipeline debe seguir buscando HLS en las demás webs.
-  return (list || []).some((r) => isHlsUrl(r.url)
+  return (list || []).some((r) => (isSafeUrl(r.url) && ['hls', 'video'].includes(r.format)) || isHlsUrl(r.url)
     || (r.kind !== 'external' && r.kind !== 'iframe'
       && /^https?:\/\//i.test(r.url || '') && DIRECT_VIDEO_RE.test(r.url || '')));
 }
@@ -796,6 +801,7 @@ function makeEmbedProvider(provider) {
 const TUKIPLAY = makeEmbedProvider(tukiplay);
 const VIDEOAPI = makeEmbedProvider(videoapi);
 const VIMEUS = makeEmbedProvider(vimeus);
+const UNLIMPLAY = makeEmbedProvider(unlimplay);
 const TONPLAYER = makeEmbedProvider(tonplayer);
 
 const FACILITOPLAY = {
@@ -1013,9 +1019,8 @@ const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
  */
 function effectiveSources(sources = DEFAULT_SOURCES, scrapeOn = scraperEnabled()) {
   const list = Array.isArray(sources) ? sources : DEFAULT_SOURCES;
-  // v3.10.0: DEFAULT_SOURCES ya son las 31. Sin HYDRA_EMBEDS=1 solo se caen
-  // los 4 players si el scraper está explícitamente apagado (entonces solo
-  // darían iframes). FacilitoPlay entra SIEMPRE como enlace externo.
+  // Sin scraper los players solo darían iframes. FacilitoPlay sigue
+  // disponible como enlace externo, sin extracción.
   return embedsEnabled()
     ? list.slice()
     : list.filter((s) => !s.embedsOnly
@@ -1023,28 +1028,26 @@ function effectiveSources(sources = DEFAULT_SOURCES, scrapeOn = scraperEnabled()
       || (scrapeOn && SCRAPE_KEYS.has(s.key)));
 }
 
-// ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
-// Es un filtro EXPLÍCITO y opcional: por defecto Hydra usa TODAS las 31 fuentes
-// registradas, sin exclusiones experimentales ni desactivaciones implícitas.
-//
-// CORE_SOURCES son las 27 históricas; EXTRA_EMBED_SOURCES son los 4 players
-// documentados después (TukiPlay, VideoAPI, Vimeus y TONPlayer). En v3.10.0
-// TODAS entran: el scraper HLS está activo por defecto y FacilitoPlay se
-// entrega como enlace externo, sin iframe ni petición a su reproductor.
+// ADDON_SOURCES solo puede reducir los cuatro players y las webs de doramas permitidas.
+// Las implementaciones históricas quedan para utilidades y pruebas, no para
+// consultas del addon público ni para selección mediante variables de entorno.
 const CORE_SOURCES = [
   DYT, ...DFX_SOURCES, ...WP_SOURCES, DTP, PRINCESS, DORAMASLAT, ...ANIME_SOURCES,
   ANIMEYT, ...CARTOON_SOURCES, ...PELIS_SOURCES, EMBED69, CINEHAX, FACILITOPLAY,
   FREEPELIS, MUNDODONGHUA, PELISPEDIA, ANIMED23,
 ];
 const EXTRA_EMBED_SOURCES = [TUKIPLAY, VIDEOAPI, VIMEUS, TONPLAYER];
-const ALL_SOURCES = [...CORE_SOURCES, ...EXTRA_EMBED_SOURCES]; // 31
-const SELECTABLE_SOURCES = ALL_SOURCES.slice();
+// Se conserva el registro histórico para tests y utilidades internas, pero
+// ni el entorno ni el addon público pueden reactivar las fuentes retiradas.
+const ALL_SOURCES = [...CORE_SOURCES, ...EXTRA_EMBED_SOURCES, UNLIMPLAY];
+const DORAMA_SOURCES = [DYT, ...DFX_SOURCES, ...WP_SOURCES, PRINCESS, DORAMASLAT];
+const SELECTABLE_SOURCES = [VIMEUS, VIDEOAPI, FACILITOPLAY, UNLIMPLAY, ...DORAMA_SOURCES];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
 const DEFAULT_SOURCES = ONLY
   ? SELECTABLE_SOURCES.filter((s) => ONLY.includes(s.key) || ONLY.includes(s.label))
-  : ALL_SOURCES.slice();
+  : SELECTABLE_SOURCES.slice();
 
 
 
@@ -1128,7 +1131,7 @@ async function resolveStreams({
     // La ficha de IMDb nunca puede comerse todo el presupuesto: si tarda, se
     // responde con lo que quede en vez de agotar el turno.
     const infoBudget = Math.max(2500, Math.min(INFO_TIMEOUT, deadline - Date.now()));
-    info = await withTimeout(infoProvider({ imdbId: parsed.imdbId, type: isMovie ? 'movie' : 'series' }), infoBudget, 'info imdb');
+    info = await withTimeout(infoProvider({ imdbId: parsed.imdbId, type: isMovie ? 'movie' : 'series', fast: budgetMs <= 8000 }), infoBudget, 'info imdb');
   } catch (e) {
     log('pipeline', `info ${parsed.imdbId}:`, e.message);
     return {
@@ -1191,6 +1194,16 @@ async function resolveStreams({
     : [];
   const directTmdb = byTmdbId.filter((s) => s.directAlways === true);
   const fallbackTmdb = byTmdbId.filter((s) => s.directAlways !== true);
+  // Cada fuente publica sus resultados al terminar. Promise.all sobre todos
+  // los proveedores perdía los enlaces rápidos cuando uno se quedaba colgado.
+  let accepting = true;
+  let pending = 0;
+  const publish = (result) => {
+    if (!accepting) return;
+    settled.push(result);
+    streams = settled.flatMap((s) => s.streams || []).map(normalizeStream).filter(isPlayableResult);
+  };
+  const remainingMs = () => Math.max(1, deadline - Date.now());
   const runDirect = async (source, byId) => {
     const started = Date.now();
     const diag = [];
@@ -1199,120 +1212,66 @@ async function resolveStreams({
       const call = byId
         ? source.resolveById(parsed.imdbId, want, { ...ctx, diag })
         : source.resolveByTmdbId(tmdbId, want, { ...ctx, diag });
-      const list = await withTimeout(
-        call,
-        Math.max(12000, Math.min(DIRECT_TIMEOUT, deadline - Date.now())),
-        `direct ${source.key}`
-      );
-      return {
-        source: source.key, label: source.label, direct: true,
-        query, ms: Date.now() - started, streams: list || [], diag,
-      };
+      const list = await withTimeout(call, Math.min(DIRECT_TIMEOUT, remainingMs()), `direct ${source.key}`);
+      publish({ source: source.key, label: source.label, direct: true,
+        query, ms: Date.now() - started, streams: list || [], diag });
     } catch (e) {
-      return {
-        source: source.key, label: source.label, direct: true,
-        query, ms: Date.now() - started, error: e.message, streams: [], diag,
-      };
+      publish({ source: source.key, label: source.label, direct: true,
+        query, ms: Date.now() - started, error: e.message, streams: [], diag });
     }
   };
-  const idPromise = byImdbId.length
-    ? Promise.all(byImdbId.map((s) => runDirect(s, true))).catch(() => [])
-    : null;
-  const tmdbAlwaysPromise = directTmdb.length
-    ? Promise.all(directTmdb.map((s) => runDirect(s, false))).catch(() => [])
-    : null;
-  const tmdbPromise = fallbackTmdb.length
-    ? Promise.all(fallbackTmdb.map((s) => runDirect(s, false))).catch(() => [])
-    : null;
+  const jobs = [];
+  const fallbackJobs = [];
+  const launch = (fn, group = jobs) => {
+    pending++;
+    group.push(Promise.resolve().then(fn).finally(() => { pending--; }));
+  };
+  byImdbId.forEach((s) => launch(() => runDirect(s, true)));
+  directTmdb.forEach((s) => launch(() => runDirect(s, false)));
+  fallbackTmdb.forEach((s) => launch(() => runDirect(s, false), fallbackJobs));
 
-  for (let qi = 0; qi < Math.min(queries.length, MAX_QUERIES); qi++) {
-    const q = queries[qi];
-    if (!q) continue;
-    // Deja tiempo suficiente para resolver embeds
-    if (qi > 0 && Date.now() > deadline - 6000) break;
-
-    // eslint-disable-next-line no-await-in-loop
-    const round = await Promise.all(searchSources.map((s) => searchSource(s, q, info, want)));
-    searchLog.push(...round.map((r) => ({
-      source: r.source.key,
-      query: r.query,
-      found: r.found,
-      ranked: r.ranked,
-      picked: r.picked.map((p) => ({ title: p.title, score: Number(p.matchScore.toFixed(2)) })),
-      error: r.error,
-    })));
-
-    const chosen = round.filter((r) => r.picked.length);
-    if (!chosen.length) continue;
-    anyPick = true;
-
-    const remaining = Math.max(2500, deadline - Date.now());
-    // eslint-disable-next-line no-await-in-loop
-    const resolvedRound = await Promise.all(chosen.map(async (pick) => {
+  // Buscar y resolver por fuente, sin barrera global entre ambas fases: una
+  // búsqueda lenta ya no impide extraer el enlace encontrado por otra fuente.
+  searchSources.forEach((source) => launch(async () => {
+    for (const q of queries.slice(0, MAX_QUERIES)) {
+      if (!q || !accepting || Date.now() >= deadline) break;
+      const round = await withTimeout(searchSource(source, q, info, want),
+        remainingMs(), `search ${source.key}`).catch((e) => ({
+          source, query: q, found: 0, ranked: [], picked: [], error: e.message,
+        }));
+      if (!accepting) break;
+      searchLog.push({ source: source.key, query: round.query, found: round.found,
+        ranked: round.ranked, picked: round.picked.map((p) => ({
+          title: p.title, score: Number(p.matchScore.toFixed(2)),
+        })), error: round.error });
+      if (!round.picked.length || Date.now() >= deadline) continue;
+      anyPick = true;
       const started = Date.now();
       const diag = [];
       try {
-        const list = await withTimeout(
-          pick.source.resolve(pick.picked, want, { ...ctx, diag }),
-          remaining,
-          `resolve ${pick.source.key}`
-        );
-        return {
-          source: pick.source.key,
-          label: pick.source.label,
-          query: q,
-          ms: Date.now() - started,
-          streams: list || [],
-          diag,
-        };
+        const list = await withTimeout(source.resolve(round.picked, want, { ...ctx, diag }),
+          remainingMs(), `resolve ${source.key}`);
+        publish({ source: source.key, label: source.label, query: q,
+          ms: Date.now() - started, streams: list || [], diag });
+        if (hasDirectStream((list || []).map(normalizeStream).filter(isPlayableResult))) break;
       } catch (e) {
-        return {
-          source: pick.source.key,
-          label: pick.source.label,
-          query: q,
-          ms: Date.now() - started,
-          error: e.message,
-          streams: [],
-          diag,
-        };
+        publish({ source: source.key, label: source.label, query: q,
+          ms: Date.now() - started, error: e.message, streams: [], diag });
       }
-    }));
-    settled.push(...resolvedRound);
-    streams = settled.flatMap((s) => s.streams || []).map(normalizeStream).filter(isPlayableResult);
-    if (hasDirectStream(streams)) break;
-  }
-
-  const collectDirect = async (promise, waitMs) => {
-    const done = await Promise.race([
-      promise,
-      new Promise((resolve) => {
-        const t = setTimeout(() => resolve([]), waitMs);
-        if (t && typeof t.unref === 'function') t.unref();
-      }),
-    ]).catch(() => []);
-    if (Array.isArray(done) && done.length) {
-      settled.push(...done);
-      streams = settled.flatMap((x) => x.streams || []).map(normalizeStream).filter(isPlayableResult);
     }
-  };
+  }));
 
-  // Embed69 se recoge SIEMPRE: aporta servidores alternativos aunque las webs
-  // ya hayan encontrado HLS. Se le da un margen corto si ya hay resultados.
-  if (idPromise) {
-    const room = Math.max(1500, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    await collectDirect(idPromise, hasDirectStream(streams) ? Math.min(room, 1200) : room);
+  let timer;
+  try {
+    await Promise.race([
+      Promise.all(jobs).then(() => hasDirectStream(streams) ? undefined : Promise.all(fallbackJobs)),
+      new Promise((resolve) => { timer = setTimeout(resolve, remainingMs()); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    accepting = false;
   }
-  // CineHax se recoge siempre, igual que Embed69: son proveedores por ID que
-  // aportan servidores alternativos aunque las búsquedas ya hayan dado HLS.
-  if (tmdbAlwaysPromise) {
-    const room = Math.max(1500, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    await collectDirect(tmdbAlwaysPromise, hasDirectStream(streams) ? Math.min(room, 1200) : room);
-  }
-  // Plan B histórico: solo cuando las búsquedas y los directos fallaron.
-  if (!hasDirectStream(streams) && tmdbPromise) {
-    const waitMs = Math.max(2500, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    await collectDirect(tmdbPromise, waitMs);
-  }
+  const truncated = pending > 0 || Date.now() >= deadline - 250;
 
   if (!settled.length) {
     // Si NINGUNA fuente llegó a responder (403 de Cloudflare, DNS, timeouts…),
@@ -1329,6 +1288,7 @@ async function resolveStreams({
       id,
       want,
       reason,
+      truncated,
       info: infoOut,
       queries,
       search: searchLog,
@@ -1376,7 +1336,7 @@ async function resolveStreams({
     ms: Date.now() - t0,
     // `true` si se devolvió con el presupuesto agotado: el addon lo usa para
     // completar la caché en segundo plano (Stremio corta antes que /debug).
-    truncated: Date.now() >= deadline - 250,
+    truncated,
   };
 
   if (finalStreams.length) resultCache.set(cacheKey, out);
@@ -1389,6 +1349,7 @@ module.exports = {
   DEFAULT_SOURCES,
   ALL_SOURCES,
   SELECTABLE_SOURCES,
+  DORAMA_SOURCES,
   EXTRA_EMBED_SOURCES,
   MAX_STREAMS,
   makeSeriesAdapter,
@@ -1402,6 +1363,7 @@ module.exports = {
   TUKIPLAY,
   VIDEOAPI,
   VIMEUS,
+  UNLIMPLAY,
   TONPLAYER,
   FACILITOPLAY,
   FREEPELIS,

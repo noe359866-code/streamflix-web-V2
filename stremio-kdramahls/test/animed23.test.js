@@ -219,5 +219,5 @@ test('animed23: registrada en el pipeline como fuente con películas', () => {
   assert.ok(src, 'falta ad23 en ALL_SOURCES');
   assert.equal(src.supportsMovies, true);
   assert.equal(src.label, 'AnimeD23');
-  assert.ok(pipeline.DEFAULT_SOURCES.includes(src));
+  assert.ok(!pipeline.DEFAULT_SOURCES.includes(src));
 });

@@ -96,5 +96,5 @@ test('animeyt: registrada y activa por defecto', () => {
   assert.ok(src, 'an-yt registrada');
   assert.equal(src.supportsMovies, true);
   assert.equal(src.experimental, false);
-  assert.ok(pipeline.DEFAULT_SOURCES.some((s) => s.key === 'an-yt'), 'activa por defecto');
+  assert.ok(!pipeline.DEFAULT_SOURCES.some((s) => s.key === 'an-yt'), 'retirada por selección del usuario');
 });

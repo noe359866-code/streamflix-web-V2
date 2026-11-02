@@ -302,3 +302,78 @@ test('pipeline: FacilitoPlay se consulta por defecto pero NO hace red ni iframe'
   assert.equal(out.streams[0].kind, 'external');
   assert.equal(out.streams[0].url, undefined);
 });
+
+test('scraper: recorre otra configuración cuando encuentra MP4 pero todavía falta HLS', async () => {
+  const calls = [];
+  const result = await es.scrape(VAP_URL, { deepBudget: 3, fetchPage: async (url) => {
+    calls.push(url);
+    return { url, body: url === VAP_URL
+      ? '<video src="https://cdn.test/pelicula.mp4"></video><iframe src="https://player.test/embed/1"></iframe>'
+      : '<script>var file="https://cdn.test/master.m3u8";</script>' };
+  } });
+  assert.equal(result.diag.hls, 1);
+  assert.equal(result.diag.mp4, 1);
+  assert.equal(calls.length, 2);
+});
+
+test('scraper: respeta presupuesto impar y cuenta errores como intentos', async () => {
+  const calls = [];
+  const result = await es.scrape(VIM_URL, { deepBudget: 2, fetchPage: async (url) => {
+    calls.push(url);
+    if (url !== VIM_URL) throw new Error('HTTP 403');
+    return { body: '<iframe src="https://one.test/embed/1"></iframe><iframe src="https://two.test/embed/2"></iframe><iframe src="https://three.test/embed/3"></iframe>' };
+  } });
+  assert.equal(calls.length, 2);
+  assert.equal(result.diag.attempts, 2);
+  assert.equal(result.diag.errors.length, 1);
+});
+
+test('scraper: timeout global no se multiplica por número de páginas', async (t) => {
+  const keepAlive = setInterval(() => {}, 1000);
+  t.after(() => clearInterval(keepAlive));
+  const start = Date.now();
+  const result = await es.scrape(VAP_URL, { timeoutMs: 100, fetchPage: () => new Promise(() => {}) });
+  assert.ok(Date.now() - start < 500);
+  assert.equal(result.ok, false);
+  assert.match(result.diag.reason, /presupuesto/);
+});
+
+test('scraper: MIME confirma HLS/MP4 sin extensión y conserva Referer del embed', async () => {
+  for (const [mime, format] of [['application/vnd.apple.mpegurl', 'hls'], ['video/mp4', 'video']]) {
+    const result = await es.scrape(VAP_URL, { fetchPage: async () => ({
+      url: 'https://cdn.test/signed/token?key=123', directMedia: true, contentType: mime,
+    }) });
+    assert.equal(result.streams.length, 1);
+    assert.equal(result.streams[0].format, format);
+    assert.equal(result.streams[0].headers.Referer, 'https://videoapi.la/');
+    assert.equal(pipeline.isPlayableResult(result.streams[0]), true);
+    const extracted = await extractor.extractFromUrl(VAP_URL, { fetchPage: async () => ({
+      url: 'https://cdn.test/signed/token?key=123', directMedia: true, contentType: mime,
+    }) });
+    assert.equal(extracted.streams[0].format, format);
+  }
+});
+
+test('scraper: no confunde octet-stream sin extensión con MP4', async () => {
+  const result = await es.scrape(VAP_URL, { fetchPage: async () => ({
+    url: 'https://cdn.test/file', directMedia: true, contentType: 'application/octet-stream',
+  }) });
+  assert.equal(result.ok, false);
+});
+
+test('scraper: filtro de formato también se aplica a redirecciones directas', async () => {
+  const result = await es.scrape(VAP_URL, { formats: ['hls'], fetchPage: async () => ({
+    url: 'https://cdn.test/movie.mp4', directMedia: true, contentType: 'video/mp4',
+  }) });
+  assert.equal(result.streams.length, 0);
+});
+
+test('scraper: no reconoce dominios padre como proveedor ni destinos privados', async () => {
+  await withEnv({ VIMEUS_ORIGIN: 'https://player.vimeus.com' }, async () => {
+    assert.equal(es.detect('https://vimeus.com/e/movie?tmdb=550'), null);
+  });
+  const result = await es.scrape(VAP_URL, { fetchPage: async () => ({
+    url: 'http://127.0.0.1/private', directMedia: true, contentType: 'video/mp4',
+  }) });
+  assert.equal(result.ok, false);
+});

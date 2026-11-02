@@ -42,7 +42,7 @@ const { redactSecrets } = require('./lib/util');
 // /debug es un endpoint público: por defecto no expone nombres de fuentes.
 // ?reveal=1 (o HYDRA_DEBUG_REVEAL=1) los muestra para depurar.
 const REVEAL_SOURCES = /^(1|true|si|sí|on)$/i.test(String(process.env.HYDRA_DEBUG_REVEAL || ''));
-const PROVIDER_TERMS = SELECTABLE_SOURCES
+const PROVIDER_TERMS = ALL_SOURCES
   .flatMap((s) => [s.key, s.label])
   .filter((x) => x && String(x).length > 2);
 const HIDDEN_KEYS = new Set(['source', 'label', 'server', 'key', 'provider']);
@@ -142,7 +142,7 @@ function landingPage(req) {
        directos (<code>.mp4</code>, <code>.mkv</code>, <code>.webm</code>…) y,
        si no hay nada mejor, el enlace a la ficha original. Nada de
        reproductores embebidos: solo enlaces que el reproductor de Stremio abre
-       de verdad. Todas las fuentes están activas y sus nombres no se muestran:
+       de verdad. Los cuatro players seleccionados y las webs de doramas están activos y sus nombres no se muestran:
        solo verás una lista limpia, ordenada por calidad.</p>
     <p>Este addon <strong>no añade catálogos</strong>: no verás listas ni fichas
        nuevas. Abre cualquier película o serie en Stremio y Hydra resolverá su
@@ -421,14 +421,14 @@ const server = http.createServer(async (req, res) => {
       resources: manifest.resources,
       catalogs: manifest.catalogs.length,
       sources: ALL_SOURCES.length,
-      // v3.10.0: las 31 fuentes están registradas y activas por defecto.
+      // Registro histórico interno; availableSources indica players y doramas permitidos.
       availableSources: SELECTABLE_SOURCES.length,
       activeSources: effectiveSources().length,
       scrapeEmbeds: scraperEnabled(),
       // FacilitoPlay se entrega como external; HYDRA_EMBEDS=1 es depuración.
       embedsEnabled: embedsEnabled(),
       // Proxy saliente (si está configurado), SIEMPRE con credenciales ocultas.
-      proxy: proxyStatus(),
+      proxy: { ...proxyStatus(), noProxy: publicDebug({ value: proxyStatus().noProxy }, false).value },
       // Relay de streams: URLs firmadas de este mismo addon.
       relay: mediaRelay.relayStatus(),
       blocked: blockedHosts().length,
@@ -485,7 +485,7 @@ if (require.main === module) {
     console.log('');
     console.log('  ╔══════════════════════════════════════════╗');
     console.log('  ║   Hydra · Addon Stremio                  ║');
-    console.log('  ║   Todas las fuentes activas · IMDb (tt…) ║');
+    console.log('  ║   Players y doramas activos · IMDb (tt…) ║');
     console.log('  ╚══════════════════════════════════════════╝');
     console.log('');
     console.log(`  Manifiesto: http://127.0.0.1:${PORT}/manifest.json`);

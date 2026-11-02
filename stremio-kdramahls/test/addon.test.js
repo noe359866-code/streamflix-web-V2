@@ -162,3 +162,11 @@ test('Hydra: el presupuesto frío cabe en el timeout de Stremio/Cloudflare', () 
   assert.ok(pipeline.INFO_TIMEOUT <= 8000);
   assert.ok(pipeline.DIRECT_TIMEOUT <= 10000);
 });
+
+test('MP4 protegido: conserva proxyHeaders si el relay está desactivado', () => {
+  const result = toStream({ url: 'https://cdn.example.com/signed/token', format: 'video',
+    headers: { Referer: 'https://player.example.com/', Origin: 'https://player.example.com' } });
+  assert.equal(result.behaviorHints.notWebReady, true);
+  assert.equal(result.behaviorHints.proxyHeaders.request.Referer, 'https://player.example.com/');
+  assert.match(result.title, /MP4/);
+});
