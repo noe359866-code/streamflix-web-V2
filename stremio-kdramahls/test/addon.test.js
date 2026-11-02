@@ -88,7 +88,9 @@ test('toStream: temporada > 1 se muestra como TnEm', () => {
   assert.deepEqual(leaks(`${s.title} ${s.description}`), []);
 });
 
-test('toStream: MP4, iframe y externo usan solo la marca Hydra', () => {
+// `toStream` sigue sabiendo formatear un embed porque el pipeline lo puede
+// reactivar con HYDRA_EMBEDS=1; por defecto no llega ninguno.
+test('toStream: MP4, iframe (solo con HYDRA_EMBEDS) y externo usan la marca Hydra', () => {
   const mp4 = toStream({
     kind: 'video', url: 'https://streamx.me/x/pelicula.mp4?x=1',
     source: 'FreePelis', server: 'FreePelis', audio: 'Latino', quality: '1080p',

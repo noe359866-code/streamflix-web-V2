@@ -8,15 +8,16 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > (incluido el título en español) → lo busca en **DoramasYT**, **DoramasFlix**
 > (`.co` y `.in`), **Doramasia**, **TuDorama**, **DoramaExpress** y
 > **DoramasFlix.beer**, y consulta **Embed69** (IMDb), **CineHax**,
-> **FacilitoPlay**, **FreePelis**, **Mundo Donghua**, **PelisPedia** y
-> **AnimeD23** → devuelve **todo lo que Stremio pueda reproducir**: **HLS
-> (`.m3u8`)**, **archivos directos** (`.mp4`, `.m4v`, `.mkv`, `.webm`, `.mov`,
-> que el reproductor nativo abre sin proxy), el **reproductor embebido** de
-> FacilitoPlay y, como plan B, la ficha pública de FreePelis en `externalUrl`.
-> El addon ya no es "solo HLS": la extensión del enlace manda. Lo que no es
-> vídeo (una web, un `.zip`) se sigue descartando.
+> **FreePelis**, **Mundo Donghua**, **PelisPedia** y **AnimeD23** → devuelve
+> **todo lo que Stremio pueda reproducir**: **HLS (`.m3u8`)**, **archivos
+> directos** (`.mp4`, `.m4v`, `.mkv`, `.webm`, `.mov`, que el reproductor
+> nativo abre sin proxy) y, como plan B, la ficha pública de FreePelis en
+> `externalUrl`. **Los reproductores embebidos no se envían** (`HYDRA_EMBEDS=1`
+> los reactiva solo para depurar). El addon ya no es "solo HLS": la extensión
+> del enlace manda. Lo que no es vídeo (una web, un `.zip`) se sigue
+> descartando.
 
-## Hydra: marca neutra y todas las fuentes activas (v3.8.0)
+## Hydra: marca neutra y todas las fuentes activas (v3.8.1)
 
 - El manifiesto se llama **Hydra** (`id: com.streamflix.hydra`) y su descripción
   es genérica. El logo es el de la hidra de cinco cabezas.
@@ -328,6 +329,13 @@ facilitoplay) bloquean las IP de datacenter con 403.
 
 ### FacilitoPlay (`fpy`) · reproductor embebido, sin HLS
 
+> **Apagado por defecto (v3.8.1).** Hydra ya no envía reproductores embebidos,
+> así que FacilitoPlay —la única fuente que **solo** produce iframes— no se
+> consulta: el pipeline la marca `embedsOnly` y `effectiveSources()` la deja
+> fuera salvo que se active `HYDRA_EMBEDS=1`. El módulo sigue aquí, con sus
+> tests, para poder reactivarla al depurar. Lo que sigue describe cómo funciona
+> cuando los embeds están activos.
+
 Documentación oficial: <https://facilitoplay.com/#endpoints>. FacilitoPlay
 dice explícitamente que «no tiene enlaces directos» y solo ofrece un iframe
 por ID de TMDB (FreePelis tampoco publica HLS, pero sí un MP4 de muestra):
@@ -604,6 +612,7 @@ ADDON_SOURCES=fpl                                                     # solo Fre
 | `PORT` | `7000` (`5000` en BeamUp) | puerto HTTP |
 | `PUBLIC_BASE_URL` | vacío | URL pública completa para la landing (`https://…`). Tiene prioridad sobre las cabeceras del proxy |
 | `BEAMUP_PUBLIC_SUFFIX` | `baby-beamup.club` | sufijo para reconstruir el dominio público cuando BeamUp solo entrega el nombre interno en `x-forwarded-host` |
+| `HYDRA_EMBEDS` | `0` | `1` vuelve a enviar reproductores embebidos (`kind: 'iframe'`) y a consultar FacilitoPlay. Apagado, la lista solo lleva HLS, archivos directos y el enlace externo de la ficha |
 | `ADDON_SOURCES` | todas | limitar fuentes: `dyt,dfx-dfx,dfx-dfi,dfx-dsa,wp-tdr,wp-dex,wp-dfb,dtp,dr-prs,dr-lat,an-lat,an-aj,an-ia,an-yt,mdh,ppd,ad23,ct-lc,ct-dm,pv-vpu,pv-cv3,pv-pj,pv-lm,e69,chx,fpy,fpl` |
 | `MUNDODONGHUA_BASE` | `https://www.mundodonghua.com` | dominio de Mundo Donghua |
 | `PELISPEDIA_BASE` | `https://pelispedia.is` | dominio de PelisPedia |

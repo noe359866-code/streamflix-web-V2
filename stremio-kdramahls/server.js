@@ -22,7 +22,7 @@ const { builder, manifest } = require('./addon');
 const { resolveStreams } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
 const { blockedHosts } = require('./lib/blocklist');
-const { ALL_SOURCES, DEFAULT_SOURCES } = require('./lib/pipeline');
+const { ALL_SOURCES, effectiveSources } = require('./lib/pipeline');
 const { normalizeId } = require('./lib/stremioIds');
 
 // /debug es un endpoint público: por defecto no expone nombres de fuentes.
@@ -372,7 +372,8 @@ const server = http.createServer(async (req, res) => {
       resources: manifest.resources,
       catalogs: manifest.catalogs.length,
       sources: ALL_SOURCES.length,
-      activeSources: DEFAULT_SOURCES.length,
+      // Con los embeds apagados (por defecto) FacilitoPlay no participa.
+      activeSources: effectiveSources().length,
       blocked: blockedHosts().length,
       publicBase: baseUrl(req),
       rev: BUILD_REV || null,

@@ -3,6 +3,10 @@
 /**
  * FacilitoPlay: proveedor de reproductor embebido (sin HLS). Según su
  * documentación no hay enlaces directos, así que el módulo NO debe hacer red.
+ *
+ * Los embeds están APAGADOS por defecto (`HYDRA_EMBEDS`), así que los tests que
+ * comprueban el recorrido completo del pipeline los activan y los apagan al
+ * terminar; el módulo, en cambio, se puede usar siempre directamente.
  */
 
 const test = require('node:test');
@@ -18,6 +22,20 @@ const INFO = {
 };
 
 const HLS = 'https://cdn.example.com/otro/master.m3u8';
+
+/** Activa los embeds solo durante `fn` y restaura el entorno. */
+async function withEmbeds(fn) {
+  const original = process.env.HYDRA_EMBEDS;
+  process.env.HYDRA_EMBEDS = '1';
+  pipeline.resultCache.clear();
+  try {
+    return await fn();
+  } finally {
+    if (original === undefined) delete process.env.HYDRA_EMBEDS;
+    else process.env.HYDRA_EMBEDS = original;
+    pipeline.resultCache.clear();
+  }
+}
 
 test('facilitoplay: construye las tres rutas documentadas con el ID de TMDB', () => {
   assert.equal(fpy.embedUrl({ tmdbId: '27205', movie: true }), 'https://facilitoplay.com/e/pelicula/27205');
@@ -67,6 +85,30 @@ test('facilitoplay: getStreams devuelve un embed y NO hace peticiones de red', (
   }
 });
 
+test('pipeline: por defecto NO se envían embeds ni se llama a FacilitoPlay', async () => {
+  pipeline.resultCache.clear();
+  let called = 0;
+  const spy = {
+    ...pipeline.FACILITOPLAY,
+    resolveByTmdbId: async (...args) => {
+      called += 1;
+      return pipeline.FACILITOPLAY.resolveByTmdbId(...args);
+    },
+  };
+  try {
+    const out = await pipeline.resolveStreams({
+      id: 'tt6751668', type: 'movie', fresh: true, budgetMs: 20000,
+      infoProvider: async () => INFO, sources: [spy],
+    });
+    assert.equal(pipeline.embedsEnabled(), false);
+    assert.equal(called, 0, 'la fuente que solo da embeds no se consulta');
+    assert.deepEqual(out.streams, [], 'el iframe no llega a la lista');
+    assert.equal(out.ok, false);
+  } finally {
+    pipeline.resultCache.clear();
+  }
+});
+
 test('pipeline: FacilitoPlay está registrada como fuente directa por TMDB', () => {
   const src = pipeline.ALL_SOURCES.find((s) => s.key === 'fpy');
   assert.ok(src, 'falta la fuente fpy');
@@ -78,13 +120,13 @@ test('pipeline: FacilitoPlay está registrada como fuente directa por TMDB', () 
   assert.equal(typeof src.resolveByTmdbId, 'function');
 });
 
-test('pipeline: el embed pasa el filtro y llega como stream externalUrl', async () => {
+test('pipeline: con HYDRA_EMBEDS=1 el iframe llega como stream externalUrl', async () => {
   pipeline.resultCache.clear();
   try {
-    const out = await pipeline.resolveStreams({
+    const out = await withEmbeds(() => pipeline.resolveStreams({
       id: 'tt6751668', type: 'movie', fresh: true, budgetMs: 20000,
       infoProvider: async () => INFO, sources: [pipeline.FACILITOPLAY],
-    });
+    }));
     assert.equal(out.ok, true, 'un embed también cuenta como stream');
     assert.equal(out.streams.length, 1);
     assert.equal(out.streams[0].kind, 'iframe');
@@ -104,10 +146,10 @@ test('pipeline: el embed va detrás de los HLS cuando otra fuente responde', asy
     resolve: async () => [{ url: HLS, quality: '1080p', server: 'Otro' }],
   };
   try {
-    const out = await pipeline.resolveStreams({
+    const out = await withEmbeds(() => pipeline.resolveStreams({
       id: 'tt6751668', type: 'movie', fresh: true, budgetMs: 20000,
       infoProvider: async () => INFO, sources: [other, pipeline.FACILITOPLAY],
-    });
+    }));
     assert.equal(out.ok, true);
     assert.equal(out.streams.length, 2);
     assert.equal(out.streams[0].url, HLS);
@@ -128,12 +170,12 @@ test('pipeline: el embed sobrevive al límite de streams cuando sobran HLS', asy
     })),
   };
   try {
-    const out = await pipeline.resolveStreams({
+    const out = await withEmbeds(() => pipeline.resolveStreams({
       id: 'tt6751668', type: 'movie', fresh: true, budgetMs: 20000,
       infoProvider: async () => INFO, sources: [many, pipeline.FACILITOPLAY],
-    });
+    }));
     assert.ok(out.streams.length <= pipeline.MAX_STREAMS, 'se mantiene el límite de Stremio');
-    assert.equal(out.streams.length, 15, '14 HLS + 1 embed entran en el tope de 24');
+    assert.equal(out.streams.length, 15, `14 HLS + 1 embed entran en el tope de ${pipeline.MAX_STREAMS}`);
     assert.equal(out.streams.filter((s) => s.kind === 'iframe').length, 1,
       'el reproductor embebido conserva su hueco');
     assert.equal(out.streams.at(-1).kind, 'iframe');

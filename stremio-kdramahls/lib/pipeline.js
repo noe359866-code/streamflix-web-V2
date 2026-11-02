@@ -60,8 +60,8 @@ const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
  *   - Archivos de vídeo directos (`.mp4`, `.m4v`, `.mkv`, `.webm`, `.mov`):
  *     Stremio los abre con su reproductor nativo sin proxy. FreePelis, Mundo
  *     Donghua, PelisPedia y AnimeD23 publican enlaces así.
- *   - Embeds (`kind: 'iframe'`, FacilitoPlay y compañía) y fichas externas
- *     (`kind: 'external'`): se abren en el navegador.
+ *   - Fichas externas (`kind: 'external'`): se abren en el navegador.
+ *   - Embeds (`kind: 'iframe'`): **solo con `HYDRA_EMBEDS=1`** (ver abajo).
  *
  * Antes solo pasaba el MP4 "marcado" por FreePelis; ahora la extensión manda,
  * así que cualquier fuente puede entregar un archivo directo sin tocar el
@@ -69,11 +69,26 @@ const resultCache = new Cache(10 * 60 * 1000, 300); // 10 min por episodio
  */
 const DIRECT_VIDEO_RE = /\.(?:mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i;
 
+/**
+ * Reproductores embebidos (`kind: 'iframe'`).
+ *
+ * Están **apagados por defecto**: la lista del addon solo lleva enlaces que
+ * Stremio reproduce de verdad (HLS o archivo directo). Un embed obliga a abrir
+ * el reproductor de otra web, casi nunca funciona en Stremio y no se puede
+ * adelantar ni cachear. Se reactivan solo para depurar con `HYDRA_EMBEDS=1`.
+ */
+function embedsEnabled() {
+  return /^(1|true|si|sí|yes|on)$/i.test(String(process.env.HYDRA_EMBEDS || '').trim());
+}
+
 function isPlayableResult(r) {
   if (!r) return false;
   const url = String(r.url || '');
   if (isHlsUrl(url)) return true;
   if (/^https?:\/\//i.test(url) && DIRECT_VIDEO_RE.test(url)) return true;
+  // Un embed es un iframe que hay que abrir fuera del reproductor: no se envía
+  // salvo que se pida explícitamente con HYDRA_EMBEDS=1.
+  if (r.kind === 'iframe' && !embedsEnabled()) return false;
   if ((r.kind === 'iframe' || r.kind === 'external')
     && /^https?:\/\//i.test(r.externalUrl || '')) return true;
   return false;
@@ -99,7 +114,7 @@ function normalizeStream(r) {
 function hasDirectStream(list) {
   return (list || []).some((r) => isHlsUrl(r.url)
     || (r.kind !== 'external' && /^https?:\/\//i.test(r.url || '') && DIRECT_VIDEO_RE.test(r.url || ''))
-    || r.kind === 'iframe');
+    || (r.kind === 'iframe' && embedsEnabled()));
 }
 
 // Presupuestos pensados para el timeout real de Stremio/Cloudflare (~30 s):
@@ -685,6 +700,8 @@ const FACILITOPLAY = {
   skipSearch: true,
   directMovies: true,
   directAlways: true,
+  // Solo produce iframes: con los embeds apagados (por defecto) no se llama.
+  embedsOnly: true,
   async search() { return []; },
   async resolve() { return []; },
   async resolveByTmdbId(tmdbId, want, ctx = {}) {
@@ -871,6 +888,16 @@ const ANIME_SOURCES = anime.ACTIVE_SITES.map(makeAnimeAdapter);
 const CARTOON_SOURCES = cartoons.ACTIVE_SITES.map((s) => makeSeriesAdapter(cartoons.createSource(s)));
 const PELIS_SOURCES = pelis.ACTIVE_SITES.map(makePelisAdapter);
 
+/**
+ * Fuentes que participan en una petición: las activas menos las que solo
+ * producen embeds (FacilitoPlay) cuando `HYDRA_EMBEDS` no está activo. La usan
+ * el pipeline y `/health`, para que `activeSources` diga la verdad.
+ */
+function effectiveSources(sources = DEFAULT_SOURCES) {
+  const list = Array.isArray(sources) ? sources : DEFAULT_SOURCES;
+  return embedsEnabled() ? list.slice() : list.filter((s) => !s.embedsOnly);
+}
+
 // ADDON_SOURCES=dyt,dfx-dfx,wp-tdr deja solo esas fuentes (útil si alguna cae).
 // Es un filtro EXPLÍCITO y opcional: por defecto Hydra usa TODAS las fuentes,
 // sin exclusiones experimentales ni desactivaciones implícitas.
@@ -989,7 +1016,8 @@ async function resolveStreams({
 
   // 2) Búsqueda + 3) resolución, consulta por consulta.
   //    Si una consulta encuentra la ficha pero no da HLS, se prueba la siguiente.
-  const activeSources = sources.filter((s) => !want.movie || s.supportsMovies !== false);
+  const activeSources = effectiveSources(sources)
+    .filter((s) => !want.movie || s.supportsMovies !== false);
   // Fuentes directas por ID (embed69): no tienen buscador y no deben aparecer
   // como "0 resultados" en el diagnóstico de búsqueda.
   const searchSources = activeSources.filter((s) => !s.skipSearch);
@@ -1226,6 +1254,8 @@ module.exports = {
   INFO_TIMEOUT,
   DIRECT_TIMEOUT,
   DIRECT_VIDEO_RE,
+  embedsEnabled,
+  effectiveSources,
   isPlayableResult,
   hasDirectStream,
   normalizeStream,

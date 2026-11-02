@@ -34,9 +34,9 @@ Los enlaces se buscan en dos sitios, y **todos** aparecen juntos en el selector:
   `season_number`, `episode_number`) o agrupados por número de temporada.
 
 - **Addon Hydra en vivo (BeamUp):** `https://7e2a912be9c9-kdrama-hls.baby-beamup.club`
-  con **las 27 fuentes activas**. La interfaz pública no muestra nombres de
-  proveedores: solo una lista neutra ordenada por calidad (HLS, MP4/MKV/WebM,
-  EMBED y EXTERNO).
+  con **las 27 fuentes activas** (26 en cada búsqueda: la que solo da embeds
+  queda fuera). La interfaz pública no muestra nombres de proveedores: solo una
+  lista neutra ordenada por calidad (HLS, MP4/MKV/WebM y EXTERNO).
   Para películas se pide `/stream/movie/<tt…>.json`; para series,
   `/stream/series/<tt…>:<T>:<E>.json` por cada episodio. Si el catálogo no trae
   `imdb_id`, se resuelve el título/año con Cinemeta (igual que Stremio). Los
@@ -71,11 +71,11 @@ Configuración del addon en la web:
 - Las fuentes **EXTERNO** no son `.m3u8`: se abren en una pestaña nueva
   porque son una web completa con muro de registro, no un reproductor
   embebible. Es el respaldo de la ficha.
-- Las fuentes del addon marcadas **EMBED** no son `.m3u8`:
-  al elegirlas se inserta un iframe visible dentro del reproductor, sin
-  `sandbox` ni `referrerpolicy` restrictivo, tal como exige la documentación
-  del proveedor. No se crea ni se precarga el iframe antes del clic, y al
-  cerrar el reproductor se elimina.
+- Los **reproductores embebidos ya no se usan**: el addon no envía streams
+  `EMBED` (un iframe de otra web) y la web descarta el `externalUrl` que no
+  venga marcado como enlace externo. La lista solo tiene enlaces que el
+  reproductor de Stremio abre de verdad: HLS y archivos directos. Para
+  depurar, el addon puede volver a emitirlos con `HYDRA_EMBEDS=1`.
 - Errores de red/media de HLS y del elemento `<video>` se notifican con un toast
   para que el usuario pruebe otro enlace de la lista.
 
@@ -85,7 +85,7 @@ Añade `?demo=1` a la URL (por ejemplo `/streamflex_v2.html?demo=1`) para cargar
 un catálogo de ejemplo con películas con varios enlaces, una serie con dos
 temporadas y un título sin enlaces. No se hacen llamadas a Supabase ni a
 Cinemeta en ese modo; los streams de Hydra se simulan para mostrar la interfaz
-(incluye fuentes MP4, EMBED y EXTERNO).
+(incluye fuentes HLS, MP4 y EXTERNO).
 Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 > Si el problema es que **Stremio** no lista streams, revisa
@@ -94,11 +94,28 @@ Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 ---
 
-## Hydra (v3.8.0)
+## Hydra (v3.8.1)
 
 El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 27
 fuentes activas por defecto**, sin exclusiones experimentales ni filtros
 implícitos. El tope de streams subió a **30** para que cada fuente tenga hueco.
+
+En cada búsqueda participan **26**: FacilitoPlay solo produce embebidos y los
+embebidos ya no se envían.
+
+### Sin embebidos (v3.8.1)
+
+La lista de streams ya **no incluye reproductores embebidos** (`EMBED`): era un
+iframe de otra web que Stremio no puede abrir sin salir del reproductor y que
+casi nunca funcionaba. Ahora:
+
+- El pipeline descarta los resultados `kind: 'iframe'` (`isPlayableResult`) y no
+  consulta las fuentes que solo dan embeds (`effectiveSources`), así que
+  FacilitoPlay no gasta peticiones: `/health` muestra **27 fuentes, 26 activas**.
+- La web ya no pinta la insignia `EMBED`, no abre iframes dentro del reproductor
+  y, si un addon antiguo manda uno, lo ignora (`externalUrl` solo se acepta con
+  `external: true`, es decir, la ficha externa → pestaña nueva).
+- Se puede volver atrás para depurar con `HYDRA_EMBEDS=1`.
 
 ### Nuevas fuentes (v3.8.0)
 
@@ -118,7 +135,10 @@ Stremio**:
   como `url` sin proxy (`notWebReady: false`) porque los abre el reproductor
   nativo. La marca `kind: 'video'` se pone automáticamente por extensión, así
   que **cualquier fuente** puede aportar un MP4 (antes solo FreePelis).
-- Embeds (`externalUrl` en iframe visible) y fichas externas (pestaña nueva).
+- Fichas externas (`externalUrl` → pestaña nueva).
+- **Nada de embeds**: los reproductores embebidos (`EMBED`/iframe) están
+  apagados por defecto (`HYDRA_EMBEDS=1` los reactiva solo para depurar), así
+  que FacilitoPlay —la única fuente que solo produce iframes— no se consulta.
 - Lo que **no** es vídeo (una web, un `.zip`, un enlace de descarga tipo MEGA o
   Gofile) se sigue descartando.
 

@@ -13,7 +13,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { manifest } = require('../addon');
 const { landingPage, publicDebug, server } = require('../server');
-const { ALL_SOURCES, DEFAULT_SOURCES, MAX_STREAMS } = require('../lib/pipeline');
+const {
+  ALL_SOURCES, DEFAULT_SOURCES, MAX_STREAMS, effectiveSources, embedsEnabled,
+} = require('../lib/pipeline');
 
 const PROVIDER_NAMES = [
   'DoramasYT', 'DoramasFlix', 'Doramasia', 'TuDorama', 'DoramaExpress',
@@ -89,7 +91,8 @@ test('Hydra: /health y /manifest.json públicos sin nombres de proveedores', asy
     const health = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
     assert.equal(health.name, 'Hydra');
     assert.equal(health.sources, ALL_SOURCES.length);
-    assert.equal(health.activeSources, ALL_SOURCES.length);
+    assert.equal(health.activeSources, effectiveSources().length,
+      'sin embeds, FacilitoPlay no cuenta como activa');
     assert.deepEqual(leaks(JSON.stringify(health)), []);
 
     const publicManifest = await (await fetch(`http://127.0.0.1:${port}/manifest.json`)).json();
