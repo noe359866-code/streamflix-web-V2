@@ -26,6 +26,11 @@ on:
       - 'streamflex_v2.html'
       - 'stremio-kdramahls/scripts/probe-freepelis.js'
       - 'stremio-kdramahls/scripts/probe-new-sources.js'
+      - 'stremio-kdramahls/lib/directMedia.js'
+      - 'stremio-kdramahls/lib/mundodonghua.js'
+      - 'stremio-kdramahls/lib/pelispedia.js'
+      - 'stremio-kdramahls/lib/animed23.js'
+      - 'stremio-kdramahls/test/newSources.test.js'
       - 'stremio-kdramahls/lib/freepelis.js'
       - 'stremio-kdramahls/test/freepelis.test.js'
   workflow_dispatch:
@@ -48,7 +53,7 @@ jobs:
           node-version: 22
       - name: Instalar dependencias
         run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
-      - name: Tests unitarios (307, incluye IDs de anime/TMDB)
+      - name: Tests unitarios (325, incluye los 3 proveedores nuevos)
         run: npm --prefix stremio-kdramahls test
 
       - name: Comprobar endpoints en vivo

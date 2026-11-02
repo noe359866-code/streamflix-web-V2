@@ -10,7 +10,8 @@ const PROVIDER_NAMES = [
   'DeTodoPelículas', 'DoramasPrincess', 'DoramasLat', 'Latanime', 'AnimeJara',
   'InfinityAnime', 'AnimeYT', 'LACartoons', 'Danimados', 'VerPelículasUltra',
   'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
-  'FacilitoPlay', 'FreePelis', 'Filemoon', 'Vimeos',
+  'FacilitoPlay', 'FreePelis', 'MundoDonghua', 'Pelispedia', 'AnimeD23',
+  'Filemoon', 'Vimeos',
 ];
 const leaks = text => PROVIDER_NAMES.filter(
   n => String(text || '').toLowerCase().includes(n.toLowerCase()));

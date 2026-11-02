@@ -34,9 +34,9 @@ Los enlaces se buscan en dos sitios, y **todos** aparecen juntos en el selector:
   `season_number`, `episode_number`) o agrupados por número de temporada.
 
 - **Addon Hydra en vivo (BeamUp):** `https://7e2a912be9c9-kdrama-hls.baby-beamup.club`
-  con **las 24 fuentes activas**. La interfaz pública no muestra nombres de
-  proveedores: solo una lista neutra ordenada por calidad (HLS, MP4, EMBED y
-  EXTERNO).
+  con **las 27 fuentes activas**. La interfaz pública no muestra nombres de
+  proveedores: solo una lista neutra ordenada por calidad (HLS, archivos
+  directos, EMBED y EXTERNO).
   Para películas se pide `/stream/movie/<tt…>.json`; para series,
   `/stream/series/<tt…>:<T>:<E>.json` por cada episodio. Si el catálogo no trae
   `imdb_id`, se resuelve el título/año con Cinemeta (igual que Stremio). Los
@@ -65,9 +65,10 @@ Configuración del addon en la web:
 
 - `hls.js` se usa solo si está disponible; si el CDN falla, se intenta HLS nativo
   o enlace directo, y se muestra un aviso en vez de fallar en silencio.
-- Los **MP4** directos se reproducen con `<video>` (sin `hls.js`) y llevan la
-  insignia **MP4** en el selector. Son enlaces `url` normales, compatibles
-  también con Stremio; el addon los entrega sin proxy.
+- Los **archivos directos** (MP4, MKV, WebM, AVI, MOV…) se reproducen con
+  `<video>` (sin `hls.js`) y llevan la insignia con su extensión en el selector.
+  Son enlaces `url` normales, compatibles con Stremio; el addon los entrega sin
+  proxy.
 - Las fuentes **EXTERNO** no son `.m3u8`: se abren en una pestaña nueva
   porque son una web completa con muro de registro, no un reproductor
   embebible. Es el respaldo de la ficha.
@@ -94,7 +95,7 @@ Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 ---
 
-## Hydra (v3.7.1)
+## Hydra (v3.8.0)
 
 El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 24
 fuentes activas por defecto**, sin exclusiones experimentales ni filtros
@@ -115,7 +116,7 @@ la ausencia de nombres de proveedores en manifiesto/landing/streams y el número
 de fuentes activas.
 
 ```
-npm --prefix stremio-kdramahls test        # 307 tests
+npm --prefix stremio-kdramahls test        # 325 tests
 npm --prefix stremio-kdramahls run check:live
 ```
 
@@ -138,7 +139,7 @@ Ahora el manifiesto declara `types: [movie, series, anime]` y los siete
 prefijos. `lib/stremioIds.js` traduce cada ID externo a su `tt…[:T:E]`
 equivalente consultando el addon de metadatos correspondiente (Kitsu para
 anime, TMDB para `tmdb:`/`tvdb:`), con búsqueda por título en Cinemeta como
-plan B y caché de 24 h. Después entra al pipeline normal con las 24 fuentes.
+plan B y caché de 24 h. Después entra al pipeline normal con las 27 fuentes.
 `/resolve?id=kitsu:1:5&type=anime` permite ver la traducción en vivo.
 
 Además: **las respuestas vacías ya no se cachean** en Stremio (`cacheMaxAge: 0`,
@@ -155,9 +156,32 @@ deje una lista vacía pegada.
 ### Tercer ajuste: el timeout (v3.7.1)
 
 Una petición **fría** con ID externo podía tardar más de 30 s (metadatos +
-Cinemeta + 24 fuentes) y el borde de BeamUp respondía `504` antes de devolver
+Cinemeta + 27 fuentes) y el borde de BeamUp respondía `504` antes de devolver
 la lista; Stremio lo interpreta como "sin streams". Se redujo el presupuesto
 por defecto a **16 s** (`STREAM_BUDGET_MS`), los timeouts de búsqueda/info/directos
 a 7/7/9 s y la consulta de metadatos externos se hace **en paralelo** con un
 único timeout de 5 s. El resultado se cachea 10 min, así que la segunda
 apertura es inmediata.
+
+---
+
+## v3.8.0: tres proveedores nuevos y todos los formatos directos
+
+Se añaden como fuentes activas (27 en total, 27 enlaces como máximo):
+
+| Clave | Sitio | Cómo entrega los streams |
+|---|---|---|
+| `mdh` | **MundoDonghua** | `/busquedas/<título>` → `/donghua/<slug>` → `/ver/<slug>/<N>`. El reproductor esconde los servidores en bloques JS empaquetados (Dean Edwards); se desempacan y sus iframes se resuelven. También se consulta `/api_donghua.php?slug=…` cuando aparece. |
+| `ppd` | **Pelispedia** | `/?s=<título>` → `/pelicula/<slug>/` o `/serie/<slug>/` → iframes `?trembed=…&trid=…`, que se descargan para extraer HLS/archivos. |
+| `d23` | **AnimeD23** | `/?s=<título>` → `/anime/<slug>/` → `/capitulo/<slug>-ep-<N>/` → `container.php?id=…`, que publica MP4 directos en `data-player-url` y enlaces de descarga. |
+
+Y se cumple **«todo lo que sea compatible con Stremio»**: `isPlayableResult()`
+ya no limita los MP4 a una sola fuente. Cualquier fuente puede devolver HLS
+(`.m3u8`) o un archivo de vídeo directo (`.mp4`, `.m4v`, `.mkv`, `.webm`,
+`.avi`, `.mov`, `.mpg`, `.wmv`, `.flv`, `.3gp`, `.ogv`, `.m2ts`) y el addon lo
+emite como `url` con `notWebReady: false`, sin `proxyHeaders` y con la extensión
+real en `filename` y en la etiqueta. Los HLS siguen llevando el `Referer` del
+origen. Las páginas que no son un archivo siguen yendo como `externalUrl`.
+
+Variables nuevas: `MUNDODONGHUA_BASE`, `PELISPEDIA_BASE`, `ANIMED23_BASE`,
+`ANIMED23_PLAYER_BASE`. Sonda: `npm --prefix stremio-kdramahls run probe:new-sources`.

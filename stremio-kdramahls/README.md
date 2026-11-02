@@ -13,16 +13,17 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > publica FreePelis (Stremio los reproduce nativamente) y, como plan B, el
 > reproductor embebido de FacilitoPlay o la ficha pública de FreePelis en
 > `externalUrl`.
-> Solo FreePelis puede emitir MP4 (van marcados con `kind: 'video'`); el
-> MP4/MKV de cualquier otra fuente se sigue descartando.
+> Cualquier fuente puede emitir un archivo de vídeo directo (MP4, MKV, WebM,
+> AVI…): Stremio los reproduce como `url` y el addon ya no los descarta por
+> venir de una web u otra.
 
-## Hydra: marca neutra y todas las fuentes activas (v3.7.1)
+## Hydra: marca neutra y todas las fuentes activas (v3.8.0)
 
 - El manifiesto se llama **Hydra** (`id: com.streamflix.hydra`) y su descripción
   es genérica. El logo es el de la hidra de cinco cabezas.
-- **Las 24 fuentes están activas por defecto**: ya no hay exclusiones
+- **Las 27 fuentes están activas por defecto**: ya no hay exclusiones
   experimentales ni desactivaciones implícitas. `ADDON_SOURCES` queda como
-  filtro explícito y opcional solo para depurar. El tope de streams es **24**
+  filtro explícito y opcional solo para depurar. El tope de streams es **27**
   (`MAX_STREAMS`), uno por fuente.
 - Los nombres de los proveedores **no se muestran** en el manifiesto, la
   landing, `/health`, la web ni en `name`/`title`/`description` de los streams
@@ -683,7 +684,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 307 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy, fpl, Hydra)
+npm test    # 325 tests unitarios (parsers, IMDb, pipeline, HLS, fpy, fpl, mdh, ppd, d23, Hydra)
 ```
 
 Estructura:
@@ -773,3 +774,39 @@ los creadores apoyando las plataformas oficiales.
 ## Licencia
 
 MIT
+
+---
+
+## v3.8.0: formatos directos y tres fuentes nuevas
+
+**Formatos.** `lib/util.js` expone `isMediaUrl()` y `mediaExt()`. Se acepta
+todo lo que Stremio abre como `url`: HLS y archivos `.mp4`, `.m4v`, `.mkv`,
+`.webm`, `.avi`, `.mov`, `.mpg`, `.mpeg`, `.wmv`, `.flv`, `.3gp`, `.ogv`,
+`.m2ts`. `toStream()` los entrega sin `proxyHeaders`, con `notWebReady: false`
+y la extensión real en `filename` y en la etiqueta (`Hydra · 1080p · MKV`).
+Los HLS conservan `proxyHeaders`. Las páginas HTML siguen siendo
+`externalUrl`. Antes solo una fuente tenía permiso para emitir MP4.
+
+**Fuentes nuevas** (las 27 están activas por defecto; `ADDON_SOURCES` sigue
+siendo un filtro opcional para depurar):
+
+| Clave | Sitio | Estructura |
+|---|---|---|
+| `mdh` | MundoDonghua | `/busquedas/<q>` → `/donghua/<slug>` → `/ver/<slug>/<N>`; bloques packer Dean Edwards con iframes (VOE, VidHide, StreamWish…) y `/api_donghua.php?slug=…`. |
+| `ppd` | Pelispedia | `/?s=<q>` → `/pelicula/<slug>/` o `/serie/<slug>/` → iframes `?trembed=…&trid=…`. |
+| `d23` | AnimeD23 | `/?s=<q>` → `/anime/<slug>/` → `/capitulo/<slug>-ep-<N>/` → `animed23.online/container.php?id=…` con MP4 directos. |
+
+`lib/directMedia.js` centraliza las utilidades compartidas: normalización de URLs,
+extracción de vídeo de HTML/JS desempacado, calidad cercana a la etiqueta y
+resolución de iframes con `resolveEmbedList`. Los tests usan `fetchPage`
+inyectado; la sonda `npm run probe:new-sources` ejercita los sitios reales en
+CI (informativa, `continue-on-error`).
+
+Variables:
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `MUNDODONGHUA_BASE` | `https://www.mundodonghua.com` | dominio de MundoDonghua |
+| `PELISPEDIA_BASE` | `https://pelispedia.is` | dominio de Pelispedia |
+| `ANIMED23_BASE` | `https://animed23.com` | dominio del catálogo de AnimeD23 |
+| `ANIMED23_PLAYER_BASE` | `https://animed23.online` | dominio de `container.php` |
