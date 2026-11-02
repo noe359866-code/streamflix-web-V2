@@ -94,7 +94,7 @@ Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 ---
 
-## Hydra (v3.7.0)
+## Hydra (v3.7.1)
 
 El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 24
 fuentes activas por defecto**, sin exclusiones experimentales ni filtros
@@ -115,13 +115,13 @@ la ausencia de nombres de proveedores en manifiesto/landing/streams y el número
 de fuentes activas.
 
 ```
-npm --prefix stremio-kdramahls test        # 306 tests
+npm --prefix stremio-kdramahls test        # 307 tests
 npm --prefix stremio-kdramahls run check:live
 ```
 
 ---
 
-## ¿Por qué Stremio no mostraba streams? (v3.7.0)
+## ¿Por qué Stremio no mostraba streams? (v3.7.1)
 
 El servidor sí devuelve streams para IDs de IMDb (`tt…`), pero **Stremio
 filtra los addons por `types` e `idPrefixes` antes de llamarlos**. Hydra solo
@@ -151,3 +151,13 @@ deje una lista vacía pegada.
 > (la landing muestra la correcta). En Stremio Web algunos HLS con cabeceras
 > `Referer`/`Origin` no reproducen por limitaciones del navegador; usa la app
 > de escritorio/Android o prueba un enlace MP4.
+
+### Tercer ajuste: el timeout (v3.7.1)
+
+Una petición **fría** con ID externo podía tardar más de 30 s (metadatos +
+Cinemeta + 24 fuentes) y el borde de BeamUp respondía `504` antes de devolver
+la lista; Stremio lo interpreta como "sin streams". Se redujo el presupuesto
+por defecto a **16 s** (`STREAM_BUDGET_MS`), los timeouts de búsqueda/info/directos
+a 7/7/9 s y la consulta de metadatos externos se hace **en paralelo** con un
+único timeout de 5 s. El resultado se cachea 10 min, así que la segunda
+apertura es inmediata.

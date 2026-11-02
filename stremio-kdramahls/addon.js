@@ -26,6 +26,9 @@ const PKG = require('./package.json');
 
 const ADDON_ID = 'com.streamflix.hydra';
 const ADDON_NAME = 'Hydra';
+// Stremio/Cloudflare cortan la petición alrededor de los 30 s. Un presupuesto
+// corto devuelve la primera lista útil; el resultado se cachea 10 min.
+const DEFAULT_BUDGET_MS = Number(process.env.STREAM_BUDGET_MS) || 16000;
 
 const manifest = {
   id: ADDON_ID,
@@ -145,7 +148,7 @@ builder.defineStreamHandler(async (args) => {
   // Stremio puede pedir `type: 'anime'` desde catálogos de Kitsu/MAL.
   if (!['series', 'movie', 'anime'].includes(type)) return { streams: [] };
 
-  const budgetMs = Number(process.env.STREAM_BUDGET_MS) || 40000;
+  const budgetMs = DEFAULT_BUDGET_MS;
   try {
     // Traduce kitsu:/mal:/tmdb:/… a un tt… real. Si el ID ya es de IMDb,
     // normalizeId lo devuelve tal cual sin hacer red.
@@ -174,4 +177,4 @@ builder.defineStreamHandler(async (args) => {
   }
 });
 
-module.exports = { builder, manifest, toStream, parseImdbId, ADDON_ID };
+module.exports = { builder, manifest, toStream, parseImdbId, ADDON_ID, DEFAULT_BUDGET_MS };
