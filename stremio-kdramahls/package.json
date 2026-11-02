@@ -1,6 +1,6 @@
 {
   "name": "hydra-addon",
-  "version": "3.11.0",
+  "version": "3.11.2",
   "description": "Addon Stremio Hydra: streams HLS y archivos directos (MP4/MKV/WebM) por ID de IMDb o por URL, extractor compartido, scraper de embeds, proxy HTTP/SOCKS5 y relay firmado de manifiestos/segmentos. 31 fuentes activas por defecto, sin catálogo y sin mostrar nombres de proveedores.",
   "type": "commonjs",
   "main": "server.js",
@@ -8,6 +8,7 @@
     "start": "node server.js",
     "test": "node --test test/*.test.js",
     "check:live": "node scripts/check-beamup.mjs",
+    "probe:selected": "node scripts/probe-selected-players.js",
     "probe:embed69": "node scripts/probe-embed69.js",
     "probe:cinehax": "node scripts/probe-cinehax.js",
     "probe:freepelis": "node scripts/probe-freepelis.js",

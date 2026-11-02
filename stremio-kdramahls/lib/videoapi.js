@@ -9,8 +9,8 @@ function base() {
 }
 
 function embedUrl({ tmdbId, movie, season, episode, anime, type } = {}) {
-  const id = String(tmdbId || '').replace(/\D/g, '');
-  if (!id) return '';
+  const id = String(tmdbId || '').trim();
+  if (!/^\d+$/.test(id)) return '';
   const raw = String(type || (anime ? 'anime' : 'tv')).toLowerCase();
   const kind = /^(?:movie|tv|anime|novel|wwe)$/.test(raw) ? raw : 'tv';
   if (movie || kind === 'movie' || kind === 'wwe') {

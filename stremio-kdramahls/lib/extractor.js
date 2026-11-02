@@ -202,10 +202,10 @@ function mergeStreams(...lists) {
   const all = [];
   for (const list of lists) {
     for (const r of (Array.isArray(list) ? list : [])) {
-      if (!r || !isMediaUrl(r.url)) continue;
+      if (!r || !isSafeUrl(r.url) || (!isMediaUrl(r.url) && !['hls', 'video'].includes(r.format))) continue;
       all.push({
         ...r,
-        format: isHlsUrl(r.url) ? 'hls' : 'video',
+        format: r.format || (isHlsUrl(r.url) ? 'hls' : 'video'),
         ext: r.ext || mediaExt(r.url) || 'm3u8',
         quality: r.quality || qualityFromUrl(r.url),
         server: r.server || prettyServer(hostOf(r.url)),

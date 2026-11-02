@@ -362,7 +362,7 @@ function findConfigUrls(html, baseUrl = '', opts = {}) {
 
 /** Convierte un hallazgo en un resultado del pipeline/addon. */
 function mediaResult(hit, meta = {}) {
-  const hls = isHlsUrl(hit.url);
+  const hls = hit.format === 'hls' || isHlsUrl(hit.url);
   const referer = meta.referer || originOf(hit.url) || '';
   return {
     ...(hls ? {} : { kind: 'video' }),
@@ -381,11 +381,11 @@ function mediaResult(hit, meta = {}) {
 function dedupeMedia(list) {
   const map = new Map();
   for (const r of list || []) {
-    if (!r || !isMediaUrl(r.url)) continue;
+    if (!r || !isSafeUrl(r.url) || (!isMediaUrl(r.url) && !['hls', 'video'].includes(r.format))) continue;
     const key = String(r.url).split('#')[0];
     const prev = map.get(key);
     if (!prev || qualityRank(r.quality) > qualityRank(prev.quality)) {
-      map.set(key, { ...r, format: isHlsUrl(r.url) ? 'hls' : 'video' });
+      map.set(key, { ...r, format: r.format || (isHlsUrl(r.url) ? 'hls' : 'video') });
     }
   }
   return [...map.values()].sort((a, b) => qualityRank(b.quality) - qualityRank(a.quality)

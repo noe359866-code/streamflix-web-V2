@@ -428,14 +428,24 @@ async function fetchAliases({ imdbId, tmdbId, name, type }) {
  * Información de un título de IMDb.
  * Devuelve { imdbId, name, aliases, names, year, tmdbId, type, videos, source }.
  */
-async function getTitleInfo({ imdbId, type = 'series' } = {}) {
+async function getTitleInfo({ imdbId, type = 'series', fast = false } = {}) {
   const id = String(imdbId || '').toLowerCase();
   const kind = type === 'movie' ? 'movie' : 'series';
-  return infoCache.getOrSet(`${id}:${kind}`, async () => {
-    const [cineRes, sugRes] = await Promise.allSettled([
+  // El título completo en caché siempre gana al modo rápido.
+  const full = infoCache.get(`${id}:${kind}`);
+  if (full) return full;
+  return infoCache.getOrSet(`${id}:${kind}${fast ? ':fast' : ''}`, async () => {
+    const lookups = [
       withTimeout(fetchCinemeta(id, kind), 6000, 'cinemeta'),
       withTimeout(fetchSuggestion(id), 5000, 'suggestion'),
-    ]);
+    ];
+    const [cineRes, sugRes] = fast
+      ? await Promise.any(lookups.map((p, index) => p.then((value) => {
+        if (!value || !value.name) throw new Error('sin título');
+        return [0, 1].map((i) => i === index
+          ? { status: 'fulfilled', value } : { status: 'fulfilled', value: null });
+      }))).catch(() => Promise.allSettled(lookups))
+      : await Promise.allSettled(lookups);
     let cine = cineRes.status === 'fulfilled' ? cineRes.value : null;
     let sug = sugRes.status === 'fulfilled' ? sugRes.value : null;
     let imdbPage = null;
@@ -454,7 +464,7 @@ async function getTitleInfo({ imdbId, type = 'series' } = {}) {
 
     const baseName = (cine && cine.name) || (sug && sug.name) || (imdbPage && imdbPage.name) || '';
     const tmdbHint = (cine && cine.tmdbId) || '';
-    const aliasData = await withTimeout(
+    const aliasData = fast ? { names: [], tmdbId: tmdbHint } : await withTimeout(
       fetchAliases({ imdbId: id, tmdbId: tmdbHint, name: baseName, type: (cine && cine.type) || kind }),
       8000,
       'aliases'

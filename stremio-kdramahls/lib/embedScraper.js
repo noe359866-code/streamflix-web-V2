@@ -1,8 +1,7 @@
 'use strict';
 
 /**
- * Scraper de los proveedores de embeds «nuevos» (Vimeus, TukiPlay, VideoAPI y
- * TONPlayer). Abre la página del player con cabeceras de iframe reales y
+ * Scraper de los proveedores de embeds «nuevos» (Vimeus, VideoAPI y UnlimPlay, más adaptadores históricos). Abre la página del player con cabeceras de iframe reales y
  * recorre hasta encontrar un `.m3u8`/MP4:
  *
  *   embed -> HTML/JS -> (packer / Base64 / %XX / invertido / concatenado)
@@ -28,6 +27,7 @@ const vimeus = require('./vimeus');
 const tukiplay = require('./tukiplay');
 const videoapi = require('./videoapi');
 const tonplayer = require('./tonplayer');
+const unlimplay = require('./unlimplay');
 const {
   hostOf, originOf, isMediaUrl, isHlsUrl, mediaExt, qualityFromUrl,
   prettyServer, redactSecrets, withTimeout, pMap, log,
@@ -36,6 +36,7 @@ const {
 const API_LIKE_RE = /\.(?:json|php|aspx?|do|txt|xml)(?:$|\?)|\/(?:api|ajax|v\d+|sources?|config|load|fetch|resolve|prorcp|rcp)(?:\/|$|\?)/i;
 
 const PROVIDERS = [
+  { key: 'ulp', label: unlimplay.SOURCE, mod: unlimplay, kind: 'unlimplay' },
   { key: 'vim', label: vimeus.SOURCE, mod: vimeus, kind: 'vimeus' },
   { key: 'tuk', label: tukiplay.SOURCE, mod: tukiplay, kind: 'tukiplay' },
   { key: 'vap', label: videoapi.SOURCE, mod: videoapi, kind: 'videoapi' },
@@ -55,7 +56,7 @@ function originFor(p) {
 function hostMatches(host, baseHost) {
   const a = String(host || '').toLowerCase().replace(/^www\./, '');
   const b = String(baseHost || '').toLowerCase().replace(/^www\./, '');
-  return !!a && !!b && (a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`));
+  return !!a && !!b && (a === b || a.endsWith(`.${b}`));
 }
 
 /**
@@ -146,7 +147,7 @@ function headersFor(provider, targetUrl, referer) {
         'X-Requested-With': 'XMLHttpRequest',
         'Sec-Fetch-Dest': 'empty',
         'Sec-Fetch-Mode': 'cors',
-        'Sec-Fetch-Site': 'same-origin',
+        'Sec-Fetch-Site': originOf(targetUrl) === originOf(ref) ? 'same-origin' : 'cross-site',
       }
       : {
         'Sec-Fetch-Dest': 'iframe',
@@ -197,11 +198,12 @@ async function scrape(rawUrl, opts = {}) {
 
   const { url: firstUrl } = normalizeInput(rawUrl, provider);
   const fetchPage = opts.fetchPage || ((u, o) => getPageFallback(u, o));
-  const timeoutMs = Number(opts.timeoutMs) || 12000;
+  const timeoutMs = Math.max(1, Number(opts.timeoutMs) || 12000);
+  const deadline = Date.now() + timeoutMs;
   const budget = Math.max(1, Math.min(12, Number(opts.deepBudget) || 6));
   const formats = opts.formats || ['hls', 'video'];
   const diag = {
-    reason: null, pages: 0, config: 0, hls: 0, mp4: 0,
+    reason: null, pages: 0, attempts: 0, config: 0, hls: 0, mp4: 0,
     visited: [], errors: [], budget,
   };
   const seen = new Set();
@@ -212,16 +214,20 @@ async function scrape(rawUrl, opts = {}) {
   const call = (url, referer, extra = {}) => {
     if (!isSafeUrl(url)) return Promise.reject(new Error('URL no permitida (anti-SSRF)'));
     const headers = { ...headersFor(provider, url, referer), ...(extra.headers || {}) };
+    const remaining = Math.min(Number(extra.timeoutMs) || timeoutMs, deadline - Date.now());
+    if (remaining <= 0) return Promise.reject(new Error('presupuesto del scraper agotado'));
     return withTimeout(
-      fetchPage(url, { ...extra, headers, referer: referer || provider.referer, timeoutMs: extra.timeoutMs || timeoutMs }),
-      (extra.timeoutMs || timeoutMs) + 1000,
+      fetchPage(url, { ...extra, headers, referer: referer || provider.referer, timeoutMs: remaining, safeUrls: true }),
+      remaining,
       'scrape'
     );
   };
 
   const visit = async (item) => {
     if (seen.has(item.url)) return null;
+    if (diag.attempts >= budget || Date.now() >= deadline) return null;
     seen.add(item.url);
+    diag.attempts++;
     diag.visited.push(redactSecrets(item.url));
     let page;
     try {
@@ -233,17 +239,23 @@ async function scrape(rawUrl, opts = {}) {
     diag.pages += 1;
     const pageUrl = page && page.url ? page.url : item.url;
 
-    // El propio GET puede acabar en un .m3u8/.mp4 (redirección o content-type).
-    if (page && page.directMedia && isMediaUrl(pageUrl)) {
-      return {
-        pageUrl,
-        media: [dm.mediaResult({
-          url: pageUrl,
+    if (!isSafeUrl(pageUrl)) {
+      diag.errors.push('Destino de redirección no permitido');
+      return null;
+    }
+    // Las URLs firmadas sin extensión también son medios si HTTP confirmó
+    // un MIME de vídeo/HLS; octet-stream por sí solo no demuestra que sea MP4.
+    if (page && page.directMedia) {
+      const mime = String(page.contentType || '').toLowerCase();
+      const hls = isHlsUrl(pageUrl) || /mpegurl/.test(mime);
+      const video = !!mediaExt(pageUrl) || /^video\//.test(mime);
+      const format = hls ? 'hls' : 'video';
+      return { pageUrl, config: [], media: (hls || video) && formats.includes(format)
+        ? [dm.mediaResult({ url: pageUrl, format,
           quality: qualityFromUrl(pageUrl),
-          ext: mediaExt(pageUrl) || (isHlsUrl(pageUrl) ? 'm3u8' : 'mp4'),
-        }, { source: provider.label, referer: pageUrl })],
-        config: [],
-      };
+          ext: mediaExt(pageUrl) || (hls ? 'm3u8' : 'mp4'),
+        }, { source: provider.label,
+          headers: playbackHeaders(page.referer || item.referer || firstUrl, provider) })] : [] };
     }
 
     const list = await dm.extractFromHtml(String((page && page.body) || ''), {
@@ -261,16 +273,16 @@ async function scrape(rawUrl, opts = {}) {
       formats,
       limit: 12,
     });
-    if (list.length) return { pageUrl, media: list, config: [] };
 
     const config = dm.findConfigUrls(String((page && page.body) || ''), pageUrl, { max: 5 })
       .filter((u) => isSafeUrl(u) && !seen.has(u) && u !== pageUrl);
     diag.config += config.length;
-    return { pageUrl, media: [], config };
+    return { pageUrl, media: list, config };
   };
 
-  while (queue.length && diag.pages < budget && streams.length === 0) {
-    const batch = queue.splice(0, 2);
+  const complete = () => formats.every((format) => streams.some((s) => s.format === format));
+  while (queue.length && diag.attempts < budget && Date.now() < deadline && !complete()) {
+    const batch = queue.splice(0, Math.min(2, budget - diag.attempts));
     // eslint-disable-next-line no-await-in-loop
     const results = await pMap(batch, visit, 2);
     for (const r of results) {
@@ -279,7 +291,7 @@ async function scrape(rawUrl, opts = {}) {
         pageOfStream.set(s.url, r.pageUrl);
         streams.push(s);
       }
-      if (!streams.length) {
+      if (!complete()) {
         for (const u of r.config) {
           if (queue.length >= 12) break;
           queue.push({ url: u, referer: r.pageUrl });
@@ -288,15 +300,17 @@ async function scrape(rawUrl, opts = {}) {
     }
   }
 
-  const final = dm.dedupeMedia(streams.map((s) => ({
+  const final = dm.dedupeMedia(streams.filter((s) => formats.includes(s.format)).map((s) => ({
     ...s,
     source: provider.label,
     server: s.server || provider.label,
-    headers: playbackHeaders(pageOfStream.get(s.url) || firstUrl, provider),
+    headers: { ...playbackHeaders(pageOfStream.get(s.url) || firstUrl, provider), ...(s.headers || {}) },
   })));
   diag.hls = final.filter((r) => r.format === 'hls').length;
   diag.mp4 = final.filter((r) => r.format === 'video').length;
-  if (!final.length) diag.reason = 'sin HLS/MP4 tras el deep scan del reproductor';
+  diag.truncated = queue.length > 0 && !complete();
+  if (!final.length) diag.reason = Date.now() >= deadline
+    ? 'presupuesto del scraper agotado sin HLS/MP4' : 'sin HLS/MP4 tras el deep scan del reproductor';
   if (opts.debug) log('embedScraper', provider.key, redactSecrets(firstUrl), `${final.length} streams`);
 
   return {

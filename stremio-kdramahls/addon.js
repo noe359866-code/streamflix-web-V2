@@ -96,7 +96,7 @@ function toStream(r, index = 0) {
   // Un enlace directo se reconoce por la extensión aunque la fuente no marque
   // `kind`: así un .mp4/.mkv nunca se anuncia como HLS ni acaba con proxy.
   const ext = mediaExt(r.url);
-  const isVideo = r.kind === 'video' || !!ext;
+  const isVideo = r.kind === 'video' || r.format === 'video' || !!ext;
   const isExternal = r.kind === 'external';
   const isEmbed = r.kind === 'iframe';
   const fileKind = ext ? ext.toUpperCase() : 'MP4';
@@ -137,12 +137,16 @@ function toStream(r, index = 0) {
   // v3.11.0: los HLS se entregan a través del relay firmado de Hydra. Así el
   // manifiesto y los segmentos salen por el proxy saliente con el Referer/Origin
   // que pide el CDN, sin depender de `proxyHeaders` de Stremio. Los archivos
-  // directos siguen nativos salvo HYDRA_RELAY_VIDEO=1.
+  // directos con cabeceras también usan relay; los demás siguen nativos.
   const target = String(r.url || '');
   const alreadyRelay = mediaRelay.isRelayUrl(target);
   const relayable = mediaRelay.relayEnabled() && !!target && isSafeUrl(target) && !alreadyRelay;
   const relayHls = relayable && !isVideo;
-  const relayVideo = relayable && isVideo && mediaRelay.videoRelayEnabled();
+  // Los MP4 extraídos también pueden exigir Referer/Origin. Mandarlos
+  // directamente perdía esas cabeceras en clientes sin proxy propio.
+  const protectedVideo = isVideo && Object.entries(r.headers || {}).some(([key, value]) =>
+    /^(referer|origin|cookie)$/i.test(key) && value);
+  const relayVideo = relayable && isVideo && (mediaRelay.videoRelayEnabled() || protectedVideo);
   const usingRelay = alreadyRelay || relayHls || relayVideo;
   const outUrl = (relayHls || relayVideo)
     ? mediaRelay.relayUrl(target, reqHeaders, currentBase())
@@ -151,7 +155,8 @@ function toStream(r, index = 0) {
   // Con relay la URL ya es "web ready": Stremio la abre directamente y el
   // addon aplica las cabeceras. Sin relay, HLS mantiene proxyHeaders.
   const hints = isVideo
-    ? { notWebReady: false, bingeGroup: `hydra-${ext || 'mp4'}` }
+    ? { notWebReady: !usingRelay && !!protectedVideo, bingeGroup: `hydra-${ext || 'mp4'}`,
+      ...(!usingRelay && protectedVideo ? { proxyHeaders: { request: reqHeaders } } : {}) }
     : usingRelay
       ? { notWebReady: false, bingeGroup: 'hydra-hls' }
       : {
@@ -168,7 +173,7 @@ function toStream(r, index = 0) {
     name: ADDON_NAME,
     title,
     description: isVideo
-      ? `${description} — ${fileKind} directo; se reproduce sin proxy (el sitio de origen puede pedir una cuenta).`
+      ? `${description} — ${fileKind}${usingRelay ? ` servido por el relay de ${ADDON_NAME}` : protectedVideo ? ' con cabeceras de reproducción' : ' directo, sin proxy'}.`
       : usingRelay ? `${description} — HLS servido por el relay de ${ADDON_NAME}.` : description,
     behaviorHints: hints,
   };
@@ -182,15 +187,20 @@ function toStream(r, index = 0) {
  * Resolución de fondo: sin límite de tiempo para Stremio, deja la lista
  * completa en `resultCache` para la siguiente apertura. Nunca lanza.
  */
+const warming = new Map();
 function prewarm(id, type) {
   if (!PREWARM) return;
+  const key = `${type}:${id}`;
+  if (warming.has(key)) return;
   try {
     const p = resolveStreams({ id, type, budgetMs: FULL_BUDGET_MS, fresh: true });
-    Promise.resolve(p).then((full) => {
+    const job = Promise.resolve(p).then((full) => {
       if (full && (full.streams || []).length) {
         log('stream', id, `caché completada: ${full.streams.length} streams`);
       }
-    }).catch((e) => log('stream', id, 'prewarm:', e.message));
+    }).catch((e) => log('stream', id, 'prewarm:', e.message))
+      .finally(() => warming.delete(key));
+    warming.set(key, job);
   } catch (e) {
     log('stream', id, 'prewarm:', e.message);
   }
@@ -215,7 +225,8 @@ builder.defineStreamHandler(async (args) => {
     const streams = (result.streams || []).map((r, i) => toStream(r, i)).slice(0, MAX_STREAMS);
     if (!streams.length) {
       log('stream', id, 'sin streams:', result.reason || 'sin enlaces en las fuentes');
-    } else if (result.truncated) {
+    }
+    if (!streams.length || result.truncated) {
       // Quedaban fuentes por responder: se completan fuera de la petición.
       prewarm(target.id, target.type);
     }

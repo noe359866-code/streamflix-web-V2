@@ -49,8 +49,8 @@ function optionsQuery() {
  * @returns {string} URL absoluta o '' si falta el ID
  */
 function embedUrl(opts = {}) {
-  const id = String(opts.tmdbId || '').replace(/\D/g, '');
-  if (!id) return '';
+  const id = String(opts.tmdbId || '').trim();
+  if (!/^\d+$/.test(id)) return '';
   const season = Math.max(1, Number(opts.season) || 1);
   const episode = Math.max(1, Number(opts.episode) || 1);
   let path;

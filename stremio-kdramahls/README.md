@@ -1,5 +1,63 @@
 # Hydra · Addon Stremio (solo streams)
 
+## Revisión de extracción HLS/MP4 — 3.11.2
+
+- Vimeus, VideoAPI y UnlimPlay usan el scraper compartido. Se siguen HTML,
+  iframes y configuraciones estáticas con un presupuesto global de tiempo y
+  de intentos (también cuentan los errores). No se ejecuta JavaScript arbitrario
+  ni se garantiza resolver players que requieran un navegador o una sesión.
+- Se continúa buscando el formato pendiente si una página trae solo MP4 o solo
+  HLS y hay configuraciones/iframes adicionales. Se respetan filtros de formato
+  también al llegar a un medio mediante redirección.
+- Se reconocen URLs sin extensión cuando HTTP confirma MIME HLS o vídeo.
+  `application/octet-stream` sin extensión no se anuncia como MP4.
+- Se conservan las cabeceras encontradas por los resolvers. Los MP4 con
+  Referer/Origin/Cookie usan el relay firmado automáticamente; sin relay se
+  entregan con `proxyHeaders`. Los archivos sin estas cabeceras siguen directos.
+- FacilitoPlay continúa **solo como enlace externo**, no como extractor HLS/MP4.
+- Se rechazan IDs TMDB malformados en VideoAPI/FacilitoPlay y se validan los
+  destinos de redirección HTTP del scraper con el filtro anti-SSRF. Esto no es
+  una garantía contra DNS rebinding: el filtro actual valida URLs/hosts.
+
+Validación local: **420 pruebas pasan**, con red inyectada para reproducir
+MIME, formatos separados, errores, redirecciones privadas y timeouts.
+**No se ha verificado la disponibilidad real de los cuatro hosts desde este
+entorno**, cuya salida de red no permite esos dominios. Las rutas de UnlimPlay
+siguen basadas en el cliente público citado abajo, no en una prueba en vivo.
+
+Prueba desde el host de despliegue (usa la configuración de proxy del servicio):
+
+```sh
+cd stremio-kdramahls
+npm run probe:selected -- 550          # película TMDB
+npm run probe:selected -- 1396 1 1     # serie, temporada y episodio
+```
+
+La sonda imprime solo conteos y motivos, sin URLs de reproducción ni claves.
+Sale con código 1 si alguna de las tres fuentes de extracción no entrega HLS/MP4;
+FacilitoPlay se reporta aparte como enlace externo. Un resultado vacío puede
+significar título no disponible, player dinámico, bloqueo o fallo de red; no
+prueba por sí solo que todas las rutas estén rotas. Pendiente desplegar 3.11.2.
+
+
+## Fuentes activas — selección actual
+
+Solo se consultan **Vimeus (`vim`), VideoAPI (`vap`), FacilitoPlay (`fpy`) y
+UnlimPlay (`ulp`)**. Las referencias históricas a 31 fuentes más abajo ya no
+representan la configuración activa. `ADDON_SOURCES` solo puede reducir esta
+lista; no reactiva proveedores retirados. Sus módulos se conservan para pruebas
+y utilidades internas, sin ejecutarse en las consultas normales del addon.
+
+UnlimPlay usa `/play/embed/movie/<TMDB>` y
+`/play/embed/tv/<TMDB>?season=<T>&episode=<E>`; se puede cambiar el origen con
+`UNLIMPLAY_BASE`. Las rutas se contrastaron con el cliente público
+[DIAZGZA/lg-webos-kast](https://github.com/DIAZGZA/lg-webos-kast/blob/master/app/src/main/java/com/kastlg/app/data/tv/PlaybackUrlBuilder.kt).
+La extracción HLS/MP4 usa el scraper compartido; su disponibilidad real requiere
+verificación en el servidor publicado. FacilitoPlay sigue como enlace externo,
+no como HLS directo. Si se apaga el scraper, solo queda este enlace externo
+(salvo que se habiliten iframes para depuración).
+
+
 Addon de Stremio que **solo devuelve streams**. No añade catálogos ni fichas:
 no vas a ver listas nuevas ni búsquedas dentro del addon.
 

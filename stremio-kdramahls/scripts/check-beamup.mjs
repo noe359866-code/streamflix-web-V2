@@ -100,12 +100,12 @@ const checks = [
     validate: ({ status, body: h }) => {
       const raw = JSON.stringify(h);
       return status === 200 && h.ok === true
-        // v3.10.0: 31 fuentes registradas y activas por defecto. Si el scraper
+        // Cuatro fuentes seleccionables. Si el scraper
         // se apaga a mano, los 4 players que solo darían iframes salen (27).
-        // Con HYDRA_EMBEDS=1 también vuelven a contar (31).
-        && h.sources === 31
-        && h.availableSources === 31
-        && h.activeSources === (h.scrapeEmbeds || h.embedsEnabled ? 31 : 27)
+        // Con HYDRA_EMBEDS=1 también cuentan las cuatro.
+        && h.sources === 32
+        && h.availableSources === 4
+        && h.activeSources === (h.scrapeEmbeds || h.embedsEnabled ? 4 : 1)
         && h.proxy && typeof h.proxy.enabled === 'boolean'
         && (!h.proxy.enabled || /\*\*\*:\*\*\*/.test(h.proxy.target || ''))
         && h.relay && typeof h.relay.enabled === 'boolean'

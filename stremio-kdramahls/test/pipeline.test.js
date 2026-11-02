@@ -336,3 +336,35 @@ test('resolveStreams: cachea resultados con streams', async () => {
   assert.equal(second.cached, true);
   assert.equal(calls, 1);
 });
+
+test('presupuesto frío: conserva directos rápidos aunque otro proveedor no termine', async () => {
+  const fast = fakeSource({ key: 'fast-id', skipSearch: true,
+    resolveById: async () => [{ url: 'https://cdn.example.com/fast.m3u8' }],
+  });
+  const slow = fakeSource({ key: 'slow-id', skipSearch: true,
+    resolveById: () => new Promise(() => {}),
+  });
+  const started = Date.now();
+  const result = await resolveStreams({ id: 'tt1342967:1:3', type: 'series',
+    fresh: true, budgetMs: 6000, infoProvider, sources: [fast, slow] });
+  assert.ok(Date.now() - started < 6800, 'no suma esperas después del deadline');
+  assert.equal(result.streams.length, 1, 'no pierde el resultado por Promise.all');
+  assert.equal(result.streams[0].url, 'https://cdn.example.com/fast.m3u8');
+  assert.equal(result.truncated, true);
+});
+
+test('presupuesto frío: resuelve búsqueda rápida sin esperar a otra búsqueda colgada', async () => {
+  let resolved = false;
+  const fast = fakeSource({ key: 'fast-search', resolve: async () => {
+    resolved = true;
+    return [{ url: 'https://cdn.example.com/search.m3u8' }];
+  } });
+  const slow = fakeSource({ key: 'slow-search', search: () => new Promise(() => {}) });
+  const started = Date.now();
+  const result = await resolveStreams({ id: 'tt1342967:1:3', type: 'series',
+    fresh: true, budgetMs: 6000, infoProvider, sources: [fast, slow] });
+  assert.ok(Date.now() - started < 6800);
+  assert.equal(resolved, true);
+  assert.equal(result.streams.length, 1);
+  assert.equal(result.truncated, true);
+});

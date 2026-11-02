@@ -102,5 +102,5 @@ test('princess: registrada como fuente de series (no de películas)', () => {
   assert.ok(src, 'dr-prs registrada');
   assert.equal(src.supportsMovies, false);
   assert.equal(src.experimental, false);
-  assert.ok(pipeline.DEFAULT_SOURCES.some((s) => s.key === 'dr-prs'), 'activa por defecto');
+  assert.ok(!pipeline.DEFAULT_SOURCES.some((s) => s.key === 'dr-prs'), 'retirada por selección del usuario');
 });

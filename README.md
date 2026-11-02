@@ -1,5 +1,55 @@
 # StreamFlex Web V2 · addon **Hydra**
 
+## Fuentes activas — selección actual
+
+Solo se consultan **Vimeus (`vim`), VideoAPI (`vap`), FacilitoPlay (`fpy`) y
+UnlimPlay (`ulp`)**. Las referencias históricas a 31 fuentes más abajo ya no
+representan la configuración activa. `ADDON_SOURCES` solo puede reducir esta
+lista; no reactiva proveedores retirados. Sus módulos se conservan para pruebas
+y utilidades internas, sin ejecutarse en las consultas normales del addon.
+
+UnlimPlay usa `/play/embed/movie/<TMDB>` y
+`/play/embed/tv/<TMDB>?season=<T>&episode=<E>`; se puede cambiar el origen con
+`UNLIMPLAY_BASE`. Las rutas se contrastaron con el cliente público
+[DIAZGZA/lg-webos-kast](https://github.com/DIAZGZA/lg-webos-kast/blob/master/app/src/main/java/com/kastlg/app/data/tv/PlaybackUrlBuilder.kt).
+La extracción HLS/MP4 usa el scraper compartido; su disponibilidad real requiere
+verificación en el servidor publicado. FacilitoPlay sigue como enlace externo,
+no como HLS directo. Si se apaga el scraper, solo queda este enlace externo
+(salvo que se habiliten iframes para depuración).
+
+
+## Corrección de listas vacías en WuPlay / Nuvio (3.11.1)
+
+Ambos clientes usan el protocolo de addons de Stremio; no hay adaptadores
+específicos para ellos en este repositorio. Se corrigieron estos problemas
+comprobables en el servidor:
+
+- La resolución rápida de IMDb esperaba también alias de TMDB/IMDb (hasta
+  8 segundos adicionales). Ahora usa el primer título válido de Cinemeta o
+  IMDb Suggestion; el modo completo conserva los alias y episodios.
+- Las búsquedas y extracciones tenían barreras `Promise.all`: una fuente lenta
+  retenía las rápidas. Ahora cada fuente busca, extrae y publica por separado.
+- Las esperas mínimas de proveedores podían sobrepasar el presupuesto del
+  pipeline. Ahora se recoge lo disponible al alcanzar su deadline, sin sumar
+  esperas posteriores. La normalización de IDs externos sigue teniendo su
+  propio tiempo de metadatos.
+- Una respuesta vacía no iniciaba la resolución de fondo. Ahora sí la inicia,
+  sin duplicar trabajos de fondo para el mismo título/episodio. No hay push al
+  cliente: hay que volver a abrir el título para recoger la caché completada.
+
+Validación: `npm test` incluye fuentes que nunca responden y comprueba que no
+se pierdan los enlaces de las fuentes rápidas. No sustituye una prueba de
+proveedores reales desde el host publicado.
+
+**Despliegue:** estos cambios deben llegar al servidor que figura en la URL del
+addon instalado. Después comprueba `/health` (versión 3.11.1), `/diagnostico` y
+`/debug/<id>?fresh=1`. Si el endpoint de streams devuelve enlaces pero el cliente
+no los muestra, revisa la URL instalada y el ID/tipo solicitado. Si ambos
+endpoints siguen vacíos, revisa los errores de las fuentes y la conectividad del
+proxy; esta corrección no garantiza enlaces cuando el proveedor está caído o no
+tiene ese título.
+
+
 Interfaz web (`streamflex_v2.html`) + addon de Stremio de solo streams
 (`stremio-kdramahls/`, ahora con la marca **Hydra**). La web lee su catálogo de Supabase **y consulta el addon
 en vivo en BeamUp** para ofrecer enlaces reproducibles; el addon también sirve a
