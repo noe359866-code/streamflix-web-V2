@@ -185,3 +185,9 @@ origen. Las páginas que no son un archivo siguen yendo como `externalUrl`.
 
 Variables nuevas: `MUNDODONGHUA_BASE`, `PELISPEDIA_BASE`, `ANIMED23_BASE`,
 `ANIMED23_PLAYER_BASE`. Sonda: `npm --prefix stremio-kdramahls run probe:new-sources`.
+
+Validado contra los sitios reales desde CI (`probe:new-sources`, 2026-11-02):
+MundoDonghua entregó **1 HLS** (Renegade Immortal E164), Pelispedia **1 HLS**
+(Parasite) y AnimeD23 **3 MP4 directos** (Dragon Ball Super: Beerus E4). Los
+episodios antiguos de MundoDonghua que solo publican un id de Dailymotion no
+generan `url` reproducible y se omiten.
