@@ -26,10 +26,12 @@ const PROVIDER_NAMES = [
   'DeTodoPelículas', 'DoramasPrincess', 'DoramasLat', 'Latanime', 'AnimeJara',
   'InfinityAnime', 'AnimeYT', 'LACartoons', 'Danimados', 'VerPelículasUltra',
   'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
-  'FacilitoPlay', 'FreePelis',
+  'FacilitoPlay', 'FreePelis', 'MundoDonghua', 'Pelispedia', 'AnimeD23',
 ];
 const leaks = text => PROVIDER_NAMES.filter(
   n => String(text || '').toLowerCase().includes(n.toLowerCase()));
+// Stremio acepta cualquier archivo de vídeo directo, no solo MP4.
+const MEDIA_URL = /\.(?:m3u8|mp4|m4v|mkv|webm|avi|mov|mpg|mpeg|wmv|flv|3gp|ogv|m2ts)(?:[?#]|$)/i;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -81,7 +83,8 @@ const checks = [
   {
     name: 'health',
     run: () => get(`/health?v=${Date.now()}`, { timeout: 15000 }),
-    validate: ({ status, body: h }) => status === 200 && h.ok === true,
+    validate: ({ status, body: h }) => status === 200 && h.ok === true
+      && h.sources === 27 && h.activeSources === 27,
     detail: r => `v${r.body.version} · uptime ${r.body.uptime}s · ${
       Array.isArray(r.body.sources) ? r.body.sources.length : (r.body.sources || 0)} fuentes (${r.body.activeSources ?? '?'} activas) · base ${r.body.publicBase || '?'}`,
   },
@@ -116,7 +119,7 @@ const checks = [
     run: () => get('/stream/movie/tt6751668.json'),
     validate: ({ status, body: j }) => status === 200
       && Array.isArray(j.streams) && j.streams.length > 0
-      && j.streams.every(s => /m3u8|mp4/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || ''))
+      && j.streams.every(s => MEDIA_URL.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || ''))
       && j.streams.every(s => s.name === 'Hydra' && leaks(`${s.title} ${s.description}`).length === 0),
     detail: r => `${r.body.streams?.length || 0} streams`,
   },
@@ -125,7 +128,7 @@ const checks = [
     run: () => get('/stream/series/tt13433812:1:3.json'),
     validate: ({ status, body: j }) => status === 200
       && Array.isArray(j.streams) && j.streams.length > 0
-      && j.streams.every(s => /m3u8|mp4/i.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || ''))
+      && j.streams.every(s => MEDIA_URL.test(s.url || '') || /^https?:\/\//i.test(s.externalUrl || ''))
       && j.streams.every(s => s.name === 'Hydra' && leaks(`${s.title} ${s.description}`).length === 0),
     detail: r => `${r.body.streams?.length || 0} streams`,
   },

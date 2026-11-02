@@ -96,6 +96,11 @@ Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 ## Hydra (v3.8.2)
 
+> Esta versión absorbe también la PR #16 (misma idea de las tres fuentes, con
+> implementación más corta y sin `/diagnostico`): se conserva la de esta rama,
+> que trae los parsers con sus propios tests, la retirada de los embeds y el
+> diagnóstico en vivo.
+
 El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 27
 fuentes activas por defecto**, sin exclusiones experimentales ni filtros
 implícitos. El tope de streams subió a **30** para que cada fuente tenga hueco.
