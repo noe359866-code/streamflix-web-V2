@@ -13,8 +13,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { manifest } = require('../addon');
 const { landingPage, publicDebug, server } = require('../server');
+const proxyConfig = require('../proxy.config.json');
 const {
   ALL_SOURCES, DEFAULT_SOURCES, MAX_STREAMS, effectiveSources, embedsEnabled,
+  scraperEnabled,
 } = require('../lib/pipeline');
 
 const PROVIDER_NAMES = [
@@ -24,19 +26,24 @@ const PROVIDER_NAMES = [
   'Cuevana 3', 'PelisJuanita', 'LaMovie', 'Embed69', 'CineHax',
   'FacilitoPlay', 'FreePelis', 'MundoDonghua', 'PelisPedia', 'AnimeD23',
   'Mundo Donghua', 'PelisPedia', 'AnimeD23',
+  'Vimeus', 'TukiPlay', 'VideoAPI', 'TONPlayer',
 ];
 const leaks = text => PROVIDER_NAMES.filter(
   n => String(text || '').toLowerCase().includes(n.toLowerCase()));
 
-test('Hydra: las 27 fuentes están activas por defecto', () => {
-  assert.equal(ALL_SOURCES.length, 27);
+test('Hydra: las 31 fuentes están activas por defecto (v3.10.0)', () => {
+  assert.equal(ALL_SOURCES.length, 31, '27 históricas + 4 players de embed');
   assert.equal(DEFAULT_SOURCES.length, ALL_SOURCES.length,
     'ninguna fuente queda fuera por experimental o desactivada');
   assert.equal(new Set(DEFAULT_SOURCES.map(s => s.key)).size, ALL_SOURCES.length,
     'no hay fuentes duplicadas');
   assert.ok(MAX_STREAMS >= ALL_SOURCES.length,
     'hay hueco para un enlace de cada fuente');
-  for (const key of ['e69', 'chx', 'fpy', 'fpl', 'mdh', 'ppd', 'ad23']) {
+  assert.equal(scraperEnabled(), true, 'el scraper HLS está activo por defecto');
+  assert.equal(embedsEnabled(), false, 'los iframes siguen apagados');
+  assert.equal(effectiveSources().length, 31, 'todas participan');
+  for (const key of ['e69', 'chx', 'fpy', 'fpl', 'mdh', 'ppd', 'ad23',
+    'tuk', 'vap', 'vim', 'ton']) {
     assert.ok(DEFAULT_SOURCES.some(s => s.key === key), `falta ${key}`);
   }
 });
@@ -91,9 +98,26 @@ test('Hydra: /health y /manifest.json públicos sin nombres de proveedores', asy
     const health = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
     assert.equal(health.name, 'Hydra');
     assert.equal(health.sources, ALL_SOURCES.length);
+    assert.equal(health.availableSources, ALL_SOURCES.length);
     assert.equal(health.activeSources, effectiveSources().length,
-      'sin embeds, FacilitoPlay no cuenta como activa');
-    assert.deepEqual(leaks(JSON.stringify(health)), []);
+      'v3.10.0: las 31 fuentes activas, sin iframes');
+    assert.equal(health.activeSources, 31);
+    assert.equal(health.scrapeEmbeds, true);
+    assert.equal(health.embedsEnabled, false);
+    // v3.10.1: el proxy del repo está activo por defecto, pero /health y
+    // manifiesto/landing NUNCA deben exponer usuario ni contraseña en claro.
+    assert.equal(health.proxy.enabled, true);
+    assert.equal(health.proxy.source, 'repo');
+    assert.match(health.proxy.target, /\*\*\*:\*\*\*/);
+    assert.equal(health.relay.enabled, true, 'relay de HLS activo por defecto');
+    assert.equal(health.relay.video, false);
+    const rawHealth = JSON.stringify(health);
+    assert.ok(!rawHealth.includes(proxyConfig.username));
+    assert.ok(!rawHealth.includes(proxyConfig.password));
+    assert.deepEqual(leaks(rawHealth), []);
+
+    const badRelay = await fetch(`http://127.0.0.1:${port}/relay.m3u8?t=bad`);
+    assert.equal(badRelay.status, 400, 'no es un proxy abierto');
 
     const diag = await fetch(`http://127.0.0.1:${port}/diagnostico`);
     assert.equal(diag.status, 200);

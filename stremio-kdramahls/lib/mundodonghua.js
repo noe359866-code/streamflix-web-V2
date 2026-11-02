@@ -31,6 +31,7 @@
 const { getPageFallback } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList, unpackAll } = require('./resolvers');
+const dm = require('./directMedia');
 const {
   decodeHtml, stripTags, absoluteUrl, hostOf, isHlsUrl, isAdUrl,
   qualityFromUrl, prettyServer, log, tagDiag,
@@ -49,9 +50,6 @@ const streamCache = new Cache(10 * 60 * 1000, 200);
 
 /** Hosts de anuncios/analítica que nunca son reproductores. */
 const SKIP_HOST = /(google|gstatic|doubleclick|googletagmanager|google-analytics|facebook|twitter|telegram|whatsapp|instagram|tiktok|cloudflare|cdn-cgi|histats|disqus|yandex|adservice|popads|propellerads)/i;
-
-/** Extensiones de vídeo que Stremio reproduce de forma nativa. */
-const DIRECT_MEDIA = /\.(?:mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i;
 
 function cleanTitle(raw) {
   let t = decodeHtml(String(raw || '')).trim();
@@ -309,31 +307,18 @@ function parseServers(html, pageUrl = '') {
   return out.slice(0, 12);
 }
 
-/** Enlaces de vídeo directos (MP4/WebM…) publicados en la página. */
+/**
+ * Enlaces de vídeo directos (MP4/WebM…) publicados en la página.
+ * Delega en el extractor compartido: así también encuentra los URLs que el
+ * sitio esconde en bloques packer, `atob` o claves `file:` del reproductor.
+ */
 function parseDirectMedia(html, pageUrl = '') {
-  const s = String(html || '').replace(/\\\//g, '/');
-  const out = [];
-  const seen = new Set();
-  const push = (raw) => {
-    const url = absoluteUrl(String(raw || '').trim().replace(/["'\\]+$/, ''), pageUrl || `${base()}/`);
-    if (!url || !DIRECT_MEDIA.test(url)) return;
-    if (SKIP_HOST.test(url) || isAdUrl(url) || hostOf(url) === hostOf(base())) return;
-    const key = url.split('#')[0];
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push(url);
-  };
-  const patterns = [
-    /<(?:source|video)\b[^>]*\bsrc=["']([^"']+)["']/gi,
-    /\b(?:file|src|url)\s*[:=]\s*["']([^"']+\.(?:mp4|m4v|mkv|webm|mov)[^"']*)["']/gi,
-    /https?:\/\/[^\s"'<>\\]+\.(?:mp4|m4v|mkv|webm|mov)(?:[?#][^\s"'<>\\]*)?/gi,
-  ];
-  for (const re of patterns) {
-    let m;
-    // eslint-disable-next-line no-cond-assign
-    while ((m = re.exec(s)) !== null) push(m[1] || m[0]);
-  }
-  return out.slice(0, 6);
+  return dm.collectMedia(dm.scanTexts(html), pageUrl || `${base()}/`, {
+    formats: ['video'],
+    limit: 6,
+    skipSameHost: true,
+    skipHost: SKIP_HOST,
+  }).map((hit) => hit.url);
 }
 
 /** Elige el episodio pedido; en películas usa el primer capítulo. */
@@ -397,20 +382,23 @@ async function getStreams(ref, want = {}, opts = {}) {
   const pageUrl = diag.finalUrl || ep.url;
   const out = [];
 
-  // 1) Enlaces directos publicados por la página (MP4/WebM): Stremio los abre
-  //    con su reproductor nativo, así que se entregan tal cual.
-  for (const url of parseDirectMedia(body, pageUrl)) {
-    out.push({
-      kind: 'video',
-      url,
-      quality: qualityFromUrl(url),
-      audio: 'Sub Español',
+  // 1) Extractor compartido: HLS y MP4/WebM publicados en el HTML, en el JS
+  //    empaquetado o en claves `file:`/`atob()`. Los archivos directos van con
+  //    `kind: 'video'` (player nativo); los HLS conservan su `Referer`.
+  const directHits = dm.collectMedia(dm.scanTexts(body), pageUrl, {
+    limit: 12,
+    skipSameHost: true,
+    skipHost: SKIP_HOST,
+  });
+  for (const hit of directHits) {
+    out.push(dm.mediaResult(hit, {
       source: SOURCE,
-      server: prettyServer(hostOf(url)),
+      audio: 'Sub Español',
+      referer: pageUrl,
       headers: { Referer: `${base()}/` },
-    });
+    }));
   }
-  diag.media = out.length;
+  diag.scanned = directHits.length;
 
   // 2) Servidores embebidos -> .m3u8
   const servers = parseServers(body, pageUrl);
@@ -439,10 +427,14 @@ async function getStreams(ref, want = {}, opts = {}) {
     }
   }
 
-  diag.hls = out.filter((r) => isHlsUrl(r.url)).length;
-  tagDiag(out, diag);
-  if (out.length) streamCache.set(cacheKey, out);
-  return out;
+  // Un mismo `.m3u8` puede aparecer suelto en el JS y como iframe de servidor:
+  // se entrega una sola vez, conservando la mejor calidad.
+  const results = dm.dedupeMedia(out);
+  diag.hls = results.filter((r) => isHlsUrl(r.url)).length;
+  diag.media = results.filter((r) => !isHlsUrl(r.url)).length;
+  tagDiag(results, diag);
+  if (results.length) streamCache.set(cacheKey, results);
+  return results;
 }
 
 module.exports = {

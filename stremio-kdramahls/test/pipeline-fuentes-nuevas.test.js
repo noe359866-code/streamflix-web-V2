@@ -1,5 +1,8 @@
 'use strict';
 
+// Estos tests comprueban el formato clásico con proxyHeaders de Stremio.
+process.env.HYDRA_RELAY = '0';
+
 /**
  * Cableado de las fuentes nuevas (Mundo Donghua, PelisPedia, AnimeD23) en el
  * pipeline completo: búsqueda -> emparejamiento -> ficha -> episodio ->

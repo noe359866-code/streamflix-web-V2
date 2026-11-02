@@ -102,6 +102,54 @@ function isHttpUrl(u) {
   return /^https?:\/\/[^/\s]+\/\S*/i.test(u.trim()) || /^https?:\/\/[^/\s]+$/i.test(u.trim());
 }
 
+/**
+ * Extensiones de vídeo directo que el reproductor nativo de Stremio abre como
+ * `url` (sin el proxy de cabeceras que sí necesita HLS). La lista es la única
+ * fuente de verdad: `directMedia.js`, el pipeline y `addon.js` la comparten.
+ */
+const DIRECT_VIDEO_RE = /\.(?:mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i;
+const MEDIA_EXT_RE = /\.(mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i;
+
+/** Extensión real del archivo directo ('' si es HLS o una web). */
+function mediaExt(u) {
+  const m = MEDIA_EXT_RE.exec(String(u || ''));
+  return m ? m[1].toLowerCase() : '';
+}
+
+/**
+ * HLS sin extensión `.m3u8`: `?format=m3u8`, `?type=hls`,
+ * `manifest(format=m3u8-aapl)` o rutas `/hls/master`. Algunos CDNs y
+ * agregadores (Vimeus, VideoAPI, TONPlayer) entregan la playlist así.
+ */
+function isHlsLikeUrl(u) {
+  const v = String(u || '').trim();
+  if (!isHttpUrl(v)) return false;
+  try {
+    const p = new URL(v);
+    const path = decodeURIComponent(p.pathname).toLowerCase();
+    const query = p.search.toLowerCase();
+    if (/\.m3u8?$/.test(path) || path.includes('.m3u8/') || path.includes('(format=m3u8')) return true;
+    if (/[?&](?:format|type|output|protocol)=hls\b/.test(query)) return true;
+    if (/[?&](?:format|file|source|url)=[^&]*m3u8/i.test(query)) return true;
+    if (/\/(?:hls|manifest|playlist)\/(?:master|index|playlist|media)(?:[/?]|$)/i.test(path)) return true;
+  } catch (_) { /* URL inválida */ }
+  return false;
+}
+
+/** ¿Es un enlace reproducible por URL: HLS (o HLS camuflado) o archivo directo? */
+function isMediaUrl(u) {
+  const v = String(u || '').trim();
+  if (!isHttpUrl(v)) return false;
+  return isHlsUrl(v) || isHlsLikeUrl(v) || !!mediaExt(v);
+}
+
+/** Quita claves/tokens de URLs antes de loguear o devolver diagnósticos. */
+function redactSecrets(text) {
+  return String(text || '')
+    .replace(/([?&](?:view_key|api_key|access_token|token|key|signature|sig|auth)=)[^&#\s"'<>]*/gi, '$1[REDACTADO]')
+    .replace(/\b(?:Bearer\s+)[A-Za-z0-9._-]{12,}/gi, 'Bearer [REDACTADO]');
+}
+
 /** Calidad solo si hay marcador explícito (no inventar). */
 function qualityFromUrl(u) {
   const path = String(u || '').split(/[?#]/)[0].toLowerCase();
@@ -259,6 +307,12 @@ module.exports = {
   originOf,
   isHlsUrl,
   isHttpUrl,
+  isMediaUrl,
+  isHlsLikeUrl,
+  mediaExt,
+  redactSecrets,
+  DIRECT_VIDEO_RE,
+  MEDIA_EXT_RE,
   isAdUrl,
   qualityFromUrl,
   qualityRank,

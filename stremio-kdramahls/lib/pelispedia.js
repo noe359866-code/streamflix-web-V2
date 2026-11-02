@@ -26,9 +26,10 @@
 const { getPageFallback, postForm } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
+const dm = require('./directMedia');
 const {
   decodeHtml, stripTags, absoluteUrl, hostOf, isHlsUrl, isAdUrl,
-  qualityFromUrl, prettyServer, log, tagDiag,
+  qualityFromUrl, prettyServer, log, tagDiag, pMap, withTimeout,
 } = require('./util');
 
 const SOURCE = 'PelisPedia';
@@ -43,7 +44,6 @@ const metaCache = new Cache(30 * 60 * 1000, 300);
 const streamCache = new Cache(10 * 60 * 1000, 200);
 
 const SKIP_HOST = /(google|gstatic|doubleclick|googletagmanager|google-analytics|facebook|twitter|telegram|whatsapp|instagram|tiktok|cloudflare|cdn-cgi|histats|disqus|pastea\.me|1fichier|uptobox|mega\.nz|gofile)/i;
-const DIRECT_MEDIA = /\.(?:mp4|m4v|mkv|webm|mov)(?:[?#]|$)/i;
 
 /** Etiquetas de idioma del tema: "OPCIÓN 1 -Latino", "OPCIÓN 3 -VOSE"… */
 function audioFromLabel(label) {
@@ -337,30 +337,55 @@ function parsePlayers(html, pageUrl = '') {
   return { players: out.slice(0, 8), options };
 }
 
-/** Vídeo directo publicado por el sitio (`.mp4`, `.webm`…). */
+/**
+ * Vídeo directo publicado por el sitio (`.mp4`, `.webm`…). Usa el extractor
+ * compartido para leer también los URLs empaquetados o codificados en Base64.
+ */
 function parseDirectMedia(html, pageUrl = '') {
-  const s = String(html || '').replace(/\\\//g, '/');
+  return dm.collectMedia(dm.scanTexts(html), pageUrl || `${base()}/`, {
+    formats: ['video'],
+    limit: 6,
+    skipHost: SKIP_HOST,
+  }).map((hit) => hit.url);
+}
+
+/**
+ * Plan B del extractor: abrir hasta 3 wrappers (`trembed` -> `fastream`) y
+ * leer su HTML. Ahí puede aparecer un `.mp4` que el resolver HLS descarta.
+ * Solo se usa cuando se pide `opts.deep` (CLI / `/extract`), no en el pipeline.
+ */
+async function scanPlayerPages(players, fetchPage, pageUrl, meta, diag) {
   const out = [];
-  const seen = new Set();
-  const push = (raw) => {
-    const url = absoluteUrl(String(raw || '').trim().replace(/["'\\]+$/, ''), pageUrl || `${base()}/`);
-    if (!url || !DIRECT_MEDIA.test(url) || SKIP_HOST.test(url) || isAdUrl(url)) return;
-    const key = url.split('#')[0];
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push(url);
-  };
-  const patterns = [
-    /<(?:source|video)\b[^>]*\bsrc=["']([^"']+)["']/gi,
-    /\b(?:file|src|url)\s*[:=]\s*["']([^"']+\.(?:mp4|m4v|mkv|webm|mov)[^"']*)["']/gi,
-    /https?:\/\/[^\s"'<>\\]+\.(?:mp4|m4v|mkv|webm|mov)(?:[?#][^\s"'<>\\]*)?/gi,
-  ];
-  for (const re of patterns) {
-    let m;
-    // eslint-disable-next-line no-cond-assign
-    while ((m = re.exec(s)) !== null) push(m[1] || m[0]);
+  const list = (players || []).slice(0, 3);
+  if (!list.length || typeof fetchPage !== 'function') return out;
+  const pages = await pMap(list, async (p) => {
+    try {
+      const page = await withTimeout(
+        fetchPage(p.url, { timeoutMs: 10000, referer: pageUrl }),
+        11000,
+        'player'
+      );
+      return page && page.body ? { player: p, url: page.url || p.url, body: page.body } : null;
+    } catch (e) {
+      diag.playerErrors = diag.playerErrors || [];
+      diag.playerErrors.push(`${hostOf(p.url)}: ${e.message}`);
+      return null;
+    }
+  }, 2);
+  for (const page of pages) {
+    if (!page) continue;
+    diag.deepPages = (diag.deepPages || 0) + 1;
+    const hits = dm.collectMedia(dm.scanTexts(page.body), page.url, { limit: 8, skipHost: SKIP_HOST });
+    for (const hit of hits) {
+      out.push(dm.mediaResult(hit, {
+        ...meta,
+        audio: page.player.audio || meta.audio,
+        referer: page.url,
+        headers: { Referer: page.url, Origin: `${base()}` },
+      }));
+    }
   }
-  return out.slice(0, 6);
+  return out;
 }
 
 /** URL del episodio pedido (o de la ficha, en películas). */
@@ -420,24 +445,33 @@ async function getStreams(ref, want = {}, opts = {}) {
 
   const pageUrl = diag.finalUrl || targetUrl;
   const out = [];
-
-  for (const url of parseDirectMedia(body, pageUrl)) {
-    out.push({
-      kind: 'video',
-      url,
-      quality: qualityFromUrl(url),
-      audio: 'Latino',
-      source: SOURCE,
-      server: prettyServer(hostOf(url)),
-      headers: { Referer: `${base()}/` },
-    });
-  }
-  diag.media = out.length;
-
   const parsed = parsePlayers(body, pageUrl);
   diag.players = parsed.players.length;
   diag.options = parsed.options.map((o) => o.label);
+  const defaultAudio = (parsed.options[0] && parsed.options[0].audio) || 'Latino';
+  const mediaMeta = {
+    source: SOURCE,
+    audio: defaultAudio,
+    referer: pageUrl,
+    headers: { Referer: pageUrl, Origin: `${base()}` },
+  };
 
+  // 1) Extractor compartido: HLS + MP4 en el HTML, JS empaquetado, `atob`,
+  //    `data-player-url` y claves `file:` del reproductor.
+  const directHits = dm.collectMedia(dm.scanTexts(body), pageUrl, {
+    limit: 12,
+    skipHost: SKIP_HOST,
+  });
+  for (const hit of directHits) out.push(dm.mediaResult(hit, mediaMeta));
+  diag.scanned = directHits.length;
+
+  // 2) Si se pide extracción profunda, leer también el HTML de los wrappers
+  //    (trembed/fastream): a veces solo ahí está el MP4.
+  if (opts.deep) {
+    out.push(...await scanPlayerPages(parsed.players, fetchPage, pageUrl, mediaMeta, diag));
+  }
+
+  // 3) Resolver general para los iframes de las opciones.
   if (parsed.players.length) {
     const list = await resolveEmbedList(
       parsed.players.map((p) => ({ url: p.url, server: p.server, referer: pageUrl, audio: p.audio })),
@@ -445,7 +479,6 @@ async function getStreams(ref, want = {}, opts = {}) {
     ).catch(() => []);
     if (opts.probe && list.diag) diag.resolve = list.diag;
     // `resolveEmbedList` devuelve el `audio` del embed que resolvió (si lo traía).
-    const defaultAudio = (parsed.options[0] && parsed.options[0].audio) || 'Latino';
     const seen = new Set();
     for (const r of list) {
       if (!r || !r.url) continue;
@@ -465,11 +498,13 @@ async function getStreams(ref, want = {}, opts = {}) {
     }
   }
 
-  diag.hls = out.filter((r) => isHlsUrl(r.url)).length;
-  if (!out.length) diag.reason = 'sin reproductores en la ficha';
-  tagDiag(out, diag);
-  if (out.length) streamCache.set(cacheKey, out);
-  return out;
+  const results = dm.dedupeMedia(out);
+  diag.hls = results.filter((r) => isHlsUrl(r.url)).length;
+  diag.media = results.filter((r) => !isHlsUrl(r.url)).length;
+  if (!results.length) diag.reason = 'sin reproductores en la ficha';
+  tagDiag(results, diag);
+  if (results.length) streamCache.set(cacheKey, results);
+  return results;
 }
 
 module.exports = {
@@ -488,6 +523,7 @@ module.exports = {
   parseOptionLabels,
   parsePlayers,
   parseDirectMedia,
+  scanPlayerPages,
   resolveTargetUrl,
   getStreams,
   searchCache,

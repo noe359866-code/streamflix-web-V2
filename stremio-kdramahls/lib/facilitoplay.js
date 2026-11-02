@@ -15,7 +15,9 @@
  * pide un enlace directo… pega el código del iframe") y su política de uso
  * prohíbe recorrer el catálogo con robots, precargar títulos u ocultar el
  * iframe. Por eso este módulo NO hace peticiones al reproductor ni intenta
- * extraer HLS: solo construye la URL documentada y la devuelve como
+ * extraer HLS: v3.9.0 revisó la documentación de nuevo y lo dejó FUERA del
+ * scraper de embeds (`lib/embedScraper.js` devuelve el motivo sin abrir red).
+ * Solo construye la URL documentada y la devuelve como
  * `externalUrl` (Stremio la abre en el navegador) / `embedUrl` (la web la
  * muestra en un iframe visible cuando el usuario pulsa el botón).
  *

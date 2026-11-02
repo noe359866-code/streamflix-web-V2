@@ -20,6 +20,9 @@
  */
 'use strict';
 
+// Mismo proxy saliente que el addon (si HYDRA_PROXY_URL está configurado).
+require('../lib/proxy').installProxy();
+
 const sources = {
   mdh: {
     mod: require('../lib/mundodonghua'),

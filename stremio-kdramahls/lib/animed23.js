@@ -26,6 +26,7 @@
 const { getPageFallback } = require('./http');
 const { Cache } = require('./cache');
 const { resolveEmbedList } = require('./resolvers');
+const dm = require('./directMedia');
 const {
   decodeHtml, stripTags, absoluteUrl, hostOf, isHlsUrl, isAdUrl,
   qualityFromUrl, prettyServer, log, tagDiag,
@@ -383,22 +384,21 @@ async function getStreams(ref, want = {}, opts = {}) {
   }
 
   const out = [];
+  const mediaMeta = {
+    source: SOURCE,
+    audio: 'Sub Español',
+    referer: diag.finalUrl || ep.url,
+    headers: { Referer: `${playerBase()}/` },
+  };
 
-  // 1) MP4/WebM directos en el propio capítulo (poco frecuente, pero gratis).
-  for (const a of String(body).replace(/\\\//g, '/').matchAll(/https?:\/\/[^\s"'<>\\]+\.(?:mp4|m4v|mkv|webm|mov)(?:[?#][^\s"'<>\\]*)?/gi)) {
-    const url = absoluteUrl(a[0], diag.finalUrl || ep.url);
-    if (!url || SKIP_HOST.test(url) || isAdUrl(url) || DOWNLOAD_HOST.test(url)) continue;
-    if (out.some((r) => r.url === url)) continue;
-    out.push({
-      kind: 'video',
-      url,
-      quality: qualityFromUrl(url),
-      audio: 'Sub Español',
-      source: SOURCE,
-      server: prettyServer(hostOf(url)),
-    });
-  }
-  diag.media = out.length;
+  // 1) Extractor compartido: HLS + MP4 en el capítulo (HTML, packer, atob…).
+  //    Los hosts de descarga (MEGA/Gofile/Fireload) quedan fuera.
+  const chapterHits = dm.collectMedia(dm.scanTexts(body), diag.finalUrl || ep.url, {
+    limit: 12,
+    skipHost: DOWNLOAD_HOST,
+  });
+  for (const hit of chapterHits) out.push(dm.mediaResult(hit, mediaMeta));
+  diag.scanned = chapterHits.length;
 
   // 2) Contenedor(es) del reproductor -> idiomas -> servidores
   const containers = parseContainers(body);
@@ -420,10 +420,32 @@ async function getStreams(ref, want = {}, opts = {}) {
     const langs = parseLangs(basePage.body, basePage.url);
     const wanted = langs.length ? langs : ['SUB'];
     diag.langs.push(...wanted.map((l) => `${id}:${l}`));
+
+    // El contenedor base también puede publicar ya un HLS/MP4: se escanea con
+    // el mismo extractor, no solo con el parser de enlaces <a>.
+    const baseHits = dm.collectMedia(dm.scanTexts(basePage.body), basePage.url, {
+      limit: 12,
+      skipHost: DOWNLOAD_HOST,
+    });
+    for (const hit of baseHits) out.push(dm.mediaResult(hit, { ...mediaMeta, referer: basePage.url }));
+    diag.scanned += baseHits.length;
+
     for (const lang of wanted.slice(0, 3)) {
       try {
         // eslint-disable-next-line no-await-in-loop
         const res = await readContainer(id, lang, fetchPage);
+        const containerHits = dm.collectMedia(dm.scanTexts(res.body), res.url, {
+          limit: 12,
+          skipHost: DOWNLOAD_HOST,
+        });
+        for (const hit of containerHits) {
+          out.push(dm.mediaResult(hit, {
+            ...mediaMeta,
+            audio: audioForLang(lang),
+            referer: res.url,
+          }));
+        }
+        diag.scanned += containerHits.length;
         for (const srv of res.servers) {
           if (srv.direct) {
             // El mismo MP4 aparece en cada idioma: se entrega una sola vez.
@@ -486,15 +508,19 @@ async function getStreams(ref, want = {}, opts = {}) {
     }
   }
 
-  diag.hls = out.filter((r) => isHlsUrl(r.url)).length;
-  if (!out.length) {
+  // El mismo HLS/MP4 suele repetirse en el HTML del contenedor, en el <a> del
+  // servidor y en la respuesta del resolver: una sola entrada por URL.
+  const results = dm.dedupeMedia(out);
+  diag.hls = results.filter((r) => isHlsUrl(r.url)).length;
+  diag.media = results.filter((r) => !isHlsUrl(r.url)).length;
+  if (!results.length) {
     diag.reason = containers.length
       ? 'el reproductor no publicó ningún enlace reproducible'
       : 'capítulo sin reproductor enlazado';
   }
-  tagDiag(out, diag);
-  if (out.length) streamCache.set(cacheKey, out);
-  return out;
+  tagDiag(results, diag);
+  if (results.length) streamCache.set(cacheKey, results);
+  return results;
 }
 
 module.exports = {

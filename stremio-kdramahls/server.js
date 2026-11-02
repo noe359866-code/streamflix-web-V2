@@ -7,9 +7,12 @@
  *
  * Rutas:
  *   /manifest.json                     manifiesto para Stremio
+ *   /relay.m3u8?t=…                    relay firmado de HLS/segmentos/MP4
  *   /stream/series/tt1234567:1:3.json  protocolo de addons
  *   /debug/tt1234567:1:3               diagnóstico: título IMDb, búsquedas,
  *                                      coincidencias y streams encontrados
+ *   /extract?url=…                     extractor HLS/MP4 de una URL concreta
+ *   /extractor                         interfaz web del extractor
  *   /health                            estado del servicio
  *   /                                  página de instalación
  */
@@ -17,19 +20,29 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+// Instalar ANTES de cargar módulos que usan fetch(): así IMDb, resolvers,
+// getPage y el scraper comparten el mismo proxy saliente.
+const { installProxy, proxyStatus } = require('./lib/proxy');
+installProxy();
 const { getRouter } = require('stremio-addon-sdk');
 const { builder, manifest } = require('./addon');
 const { resolveStreams } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
 const { blockedHosts } = require('./lib/blocklist');
-const { ALL_SOURCES, effectiveSources } = require('./lib/pipeline');
+const {
+  ALL_SOURCES, SELECTABLE_SOURCES, effectiveSources, scraperEnabled, embedsEnabled,
+} = require('./lib/pipeline');
 const { normalizeId } = require('./lib/stremioIds');
 const diagnostics = require('./lib/diagnostics');
+const extractor = require('./lib/extractor');
+const extractorPage = require('./lib/extractorPage');
+const mediaRelay = require('./lib/mediaRelay');
+const { redactSecrets } = require('./lib/util');
 
 // /debug es un endpoint público: por defecto no expone nombres de fuentes.
 // ?reveal=1 (o HYDRA_DEBUG_REVEAL=1) los muestra para depurar.
 const REVEAL_SOURCES = /^(1|true|si|sí|on)$/i.test(String(process.env.HYDRA_DEBUG_REVEAL || ''));
-const PROVIDER_TERMS = ALL_SOURCES
+const PROVIDER_TERMS = SELECTABLE_SOURCES
   .flatMap((s) => [s.key, s.label])
   .filter((x) => x && String(x).length > 2);
 const HIDDEN_KEYS = new Set(['source', 'label', 'server', 'key', 'provider']);
@@ -82,76 +95,7 @@ function sendJson(res, status, body) {
   res.end(data);
 }
 
-function firstHeader(value) {
-  return String(value || '').split(',')[0].trim();
-}
-
-function isPublicHost(host) {
-  return !!host && host.includes('.')
-    && !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
-}
-
-/**
- * URL pública del addon.
- *
- * BeamUp/Dokku suele entregar el nombre INTERNO del contenedor
- * (`<hash>-<proyecto>`) en `host` o en `x-forwarded-host`, SIN el dominio.
- * Ese enlace no resuelve y Stremio no puede instalar el addon, así que:
- *   - se prefiere un host con dominio público,
- *   - a cualquier host interno (sin punto y no local) se le añade el sufijo
- *     de BeamUp, venga de `x-forwarded-host`, de `host` o de PUBLIC_BASE_URL,
- *   - PUBLIC_BASE_URL / ADDON_BASE_URL permiten fijar la URL completa.
- */
-function beamupSuffix() {
-  return String(process.env.BEAMUP_PUBLIC_SUFFIX || 'baby-beamup.club')
-    .trim().replace(/^\.+/, '');
-}
-
-function isLocalHost(h) {
-  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(String(h || ''));
-}
-
-/** A `<hash>-<proyecto>` (y a su puerto, si trae) le añade el dominio público. */
-function withPublicSuffix(host) {
-  const h = String(host || '');
-  const suffix = beamupSuffix();
-  if (!h || isLocalHost(h) || h.includes('.') || !suffix) return h;
-  const m = /^(.+?)(:\d+)$/.exec(h);
-  return m ? `${m[1]}.${suffix}${m[2]}` : `${h}.${suffix}`;
-}
-
-/** Normaliza PUBLIC_BASE_URL / ADDON_BASE_URL si traen el host interno. */
-function configuredBase() {
-  const raw = String(process.env.PUBLIC_BASE_URL || process.env.ADDON_BASE_URL || '')
-    .trim().replace(/\/+$/, '');
-  if (!raw) return '';
-  try {
-    const u = new URL(raw);
-    if (!isLocalHost(u.hostname) && !u.hostname.includes('.')) {
-      u.hostname = withPublicSuffix(u.hostname);
-    }
-    return u.toString().replace(/\/$/, '');
-  } catch (_) {
-    if (!raw.includes('://') && !raw.includes('.')) return `https://${withPublicSuffix(raw)}`;
-    return raw;
-  }
-}
-
-function baseUrl(req) {
-  const configured = configuredBase();
-  if (configured) return configured;
-
-  const forwardedHost = firstHeader(req.headers['x-forwarded-host']);
-  const directHost = firstHeader(req.headers.host);
-  let host;
-  if (isPublicHost(forwardedHost)) host = forwardedHost;
-  else if (isPublicHost(directHost)) host = directHost;
-  else host = withPublicSuffix(forwardedHost || directHost || `127.0.0.1:${PORT}`);
-
-  const proto = firstHeader(req.headers['x-forwarded-proto'])
-    || (isPublicHost(host) ? 'https' : 'http');
-  return `${proto}://${host}`;
-}
+const { baseUrl, withRequestBase } = require('./lib/publicBase');
 
 function landingPage(req) {
   const base = baseUrl(req);
@@ -207,6 +151,7 @@ function landingPage(req) {
     <a class="btn" href="${installUrl}">Instalar en Stremio</a>
     <a class="btn" style="background:#1f6feb" href="${manifestUrl}">Ver manifest.json</a>
     <a class="btn" style="background:#238636" href="/diagnostico">Comprobar que funciona</a>
+    <a class="btn" style="background:#6f42c1" href="/extractor">Extraer HLS/MP4 de una URL</a>
 
     <ol>
       <li>Copia la URL del manifiesto.</li>
@@ -247,7 +192,14 @@ function publicDebug(result, reveal) {
   if (reveal) return result;
   const scrubText = (text) => {
     let out = String(text);
-    for (const term of PROVIDER_TERMS) out = out.split(String(term)).join('una fuente');
+    // Case-insensitive: un error de red puede traer el dominio en minúsculas
+    // (`pelispedia.is`) aunque el nombre interno tenga mayúsculas.
+    for (const term of PROVIDER_TERMS) {
+      const raw = String(term);
+      if (!raw) continue;
+      const re = new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      out = out.replace(re, 'una fuente');
+    }
     return out;
   };
   const clean = (value, key = '') => {
@@ -264,6 +216,39 @@ function publicDebug(result, reveal) {
     return value;
   };
   return clean(result);
+}
+
+/**
+ * `/extract` es público: por defecto devuelve SOLO los enlaces, sin nombres de
+ * fuentes, sin `Referer` de las webs de origen y sin el diagnóstico interno.
+ * `?reveal=1` (o HYDRA_DEBUG_REVEAL=1) muestra el resultado completo.
+ */
+function publicExtract(result, reveal) {
+  if (reveal) return result;
+  const clean = (s) => ({
+    url: s.url,
+    format: s.format,
+    ext: s.ext,
+    quality: s.quality,
+    audio: s.audio,
+  });
+  const diag = result.diag || {};
+  return publicDebug({
+    ok: result.ok,
+    error: result.error || null,
+    requested: result.requested,
+    hls: (result.hls || []).map(clean),
+    mp4: (result.mp4 || []).map(clean),
+    streams: (result.streams || []).map(clean),
+    diag: {
+      pages: diag.pages || 0,
+      scannedPages: diag.scannedPages || 0,
+      hls: diag.hls || 0,
+      mp4: diag.mp4 || 0,
+      ms: diag.ms || 0,
+      reason: diag.reason || null,
+    },
+  }, false);
 }
 
 async function handleDebug(req, res, url) {
@@ -377,6 +362,52 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Extractor por URL: ficha/capítulo/contendedor de las 3 fuentes nuevas,
+  // reproductor de terceros o un .m3u8/.mp4 ya directo. No pasa por IMDb.
+  if (req.method === 'GET' && url.pathname === '/extract') {
+    const target = url.searchParams.get('url') || '';
+    if (!target) {
+      sendJson(res, 400, { error: 'Falta url', hint: '/extract?url=https://…/capitulo/…' });
+      return;
+    }
+    const reveal = url.searchParams.get('reveal') === '1' || REVEAL_SOURCES;
+    const deepRaw = String(url.searchParams.get('deep') || '1');
+    try {
+      const result = await extractor.extractFromUrl(target, {
+        season: url.searchParams.get('season'),
+        episode: url.searchParams.get('episode'),
+        movie: url.searchParams.get('movie'),
+        format: url.searchParams.get('format') || 'all',
+        deep: !/^(0|false|no|off)$/i.test(deepRaw),
+        probe: url.searchParams.get('probe') === '1',
+        audio: url.searchParams.get('audio') || '',
+        deepBudget: Math.min(12, Math.max(1, Number(url.searchParams.get('deepBudget')) || 6)),
+        timeoutMs: Math.min(20000, Math.max(2000, Number(url.searchParams.get('timeout')) || 12000)),
+        budgetMs: Math.min(60000, Math.max(5000, Number(url.searchParams.get('budget')) || 35000)),
+      });
+      sendJson(res, 200, publicExtract(result, reveal));
+    } catch (e) {
+      sendJson(res, 500, { error: redactSecrets(e.message) });
+    }
+    return;
+  }
+
+  // UI mínima del extractor (sin nombres de fuentes, como la landing).
+  if (req.method === 'GET' && (url.pathname === '/extractor' || url.pathname === '/extractor/')) {
+    applyNoCache(res);
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(extractorPage.page({ version: manifest.version, base: baseUrl(req) }));
+    return;
+  }
+
+  // Relay firmado de HLS/MP4: Stremio pide aquí el manifiesto y los segmentos,
+  // y el addon los reenvía por el proxy saliente con las cabeceras del origen.
+  if ((req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS')
+    && url.pathname.startsWith('/relay')) {
+    await mediaRelay.handleRelay(req, res, url, { base: baseUrl(req) });
+    return;
+  }
+
   if (req.method === 'GET' && url.pathname.startsWith('/debug')) {
     handleDebug(req, res, url);
     return;
@@ -390,8 +421,16 @@ const server = http.createServer(async (req, res) => {
       resources: manifest.resources,
       catalogs: manifest.catalogs.length,
       sources: ALL_SOURCES.length,
-      // Con los embeds apagados (por defecto) FacilitoPlay no participa.
+      // v3.10.0: las 31 fuentes están registradas y activas por defecto.
+      availableSources: SELECTABLE_SOURCES.length,
       activeSources: effectiveSources().length,
+      scrapeEmbeds: scraperEnabled(),
+      // FacilitoPlay se entrega como external; HYDRA_EMBEDS=1 es depuración.
+      embedsEnabled: embedsEnabled(),
+      // Proxy saliente (si está configurado), SIEMPRE con credenciales ocultas.
+      proxy: proxyStatus(),
+      // Relay de streams: URLs firmadas de este mismo addon.
+      relay: mediaRelay.relayStatus(),
       blocked: blockedHosts().length,
       publicBase: baseUrl(req),
       rev: BUILD_REV || null,
@@ -431,9 +470,13 @@ const server = http.createServer(async (req, res) => {
   res.setHeader = (name, value) => (
     String(name).toLowerCase() === 'cache-control' ? res : rawSetHeader(name, value)
   );
-  addonRouter(req, res, () => {
-    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ err: 'not found' }));
+  // La base pública de ESTA petición viaja en AsyncLocalStorage: toStream()
+  // la usa para construir las URLs absolutas del relay que ve Stremio.
+  withRequestBase(baseUrl(req), () => {
+    addonRouter(req, res, () => {
+      res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ err: 'not found' }));
+    });
   });
 });
 
@@ -452,4 +495,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, baseUrl, landingPage, publicDebug };
+module.exports = { server, baseUrl, landingPage, publicDebug, publicExtract };
