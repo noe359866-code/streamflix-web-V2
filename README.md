@@ -94,7 +94,7 @@ Usa `?demo=1&addon=off` para ver solo los enlaces locales.
 
 ---
 
-## Hydra (v3.8.1)
+## Hydra (v3.8.2)
 
 El addon se llama **Hydra** (`com.streamflix.hydra`) y mantiene **las 27
 fuentes activas por defecto**, sin exclusiones experimentales ni filtros
@@ -104,6 +104,23 @@ En cada búsqueda participan **26**: FacilitoPlay solo produce embebidos y los
 embebidos ya no se envían.
 
 ### Sin embebidos (v3.8.1)
+
+**Nuevo en v3.8.2 · `https://<host>/diagnostico`**: una página para el navegador
+que separa los dos problemas que se confunden siempre.
+
+- **BeamUp muestra "Host Error"** → el contenedor no responde (suspendido por
+  inactividad, desplegando o caído). No es el addon: mientras el host no
+  conteste, Stremio tampoco puede pedir streams. Un ping externo a `/health`
+  cada 5 min evita que la app gratuita se duerma.
+- **El host responde pero Stremio no muestra enlaces** → la primera lista de un
+  título tarda; Stremio descarta las lentas. Ahora el presupuesto de la primera
+  respuesta es de **7 s** (`STREAM_BUDGET_MS`), se devuelve lo que haya y la
+  lista se completa en segundo plano (45 s) para que la segunda apertura salga
+  entera y al instante desde caché.
+
+`/diagnostico` comprueba en vivo: `/health`, `/manifest.json`, una película y
+una serie (con tiempos), y permite probar cualquier ID de IMDb.
+
 
 La lista de streams ya **no incluye reproductores embebidos** (`EMBED`): era un
 iframe de otra web que Stremio no puede abrir sin salir del reproductor y que
@@ -157,7 +174,7 @@ la ausencia de nombres de proveedores en manifiesto/landing/streams y el número
 de fuentes activas.
 
 ```
-npm --prefix stremio-kdramahls test        # 342 tests
+npm --prefix stremio-kdramahls test        # 345 tests
 npm --prefix stremio-kdramahls run check:live
 ```
 
@@ -199,7 +216,13 @@ deje una lista vacía pegada.
 Una petición **fría** con ID externo podía tardar más de 30 s (metadatos +
 Cinemeta + 24 fuentes) y el borde de BeamUp respondía `504` antes de devolver
 la lista; Stremio lo interpreta como "sin streams". Se redujo el presupuesto
-por defecto a **16 s** (`STREAM_BUDGET_MS`), los timeouts de búsqueda/info/directos
+por defecto a **7 s** (`STREAM_BUDGET_MS`), los timeouts de búsqueda/info/directos
 a 7/7/9 s y la consulta de metadatos externos se hace **en paralelo** con un
-único timeout de 5 s. El resultado se cachea 10 min, así que la segunda
-apertura es inmediata.
+único timeout de 5 s.
+
+Ese presupuesto es el de la **primera** respuesta: si quedaron fuentes por
+contestar, el pipeline devuelve lo que ya tiene, lo marca `truncated` y el
+addon completa la lista en segundo plano (`STREAM_FULL_BUDGET_MS`, 45 s) para
+que la siguiente apertura del mismo título salga completa y al instante desde
+caché. Antes el presupuesto era de 16 s y Stremio, que descarta las listas
+lentas, mostraba "sin enlaces" aunque `/debug` (45 s) sí los encontrara.

@@ -2,7 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { manifest, parseImdbId, toStream, ADDON_ID, DEFAULT_BUDGET_MS } = require('../addon');
+const {
+  manifest, parseImdbId, toStream, ADDON_ID, DEFAULT_BUDGET_MS, FULL_BUDGET_MS,
+} = require('../addon');
 const pipeline = require('../lib/pipeline');
 
 const PROVIDER_NAMES = [
@@ -147,8 +149,12 @@ test('toStream: un enlace directo sin `kind` tampoco se anuncia como HLS', () =>
 });
 
 test('Hydra: el presupuesto frío cabe en el timeout de Stremio/Cloudflare', () => {
-  assert.ok(DEFAULT_BUDGET_MS > 0 && DEFAULT_BUDGET_MS <= 20000,
-    'un presupuesto de 40 s provoca 504 antes de responder');
+  // Stremio descarta la lista si el addon tarda demasiado y el usuario ve "no
+  // hay enlaces" aunque /debug (45 s) sí los encuentre. 8 s es el techo.
+  assert.ok(DEFAULT_BUDGET_MS > 0 && DEFAULT_BUDGET_MS <= 8000,
+    'una primera respuesta de 16 s llega cuando Stremio ya dejó de esperar');
+  assert.ok(FULL_BUDGET_MS >= 30000, 'la resolución de fondo puede tomarse su tiempo');
+  assert.ok(FULL_BUDGET_MS > DEFAULT_BUDGET_MS);
   assert.ok(pipeline.SEARCH_TIMEOUT <= 8000);
   assert.ok(pipeline.INFO_TIMEOUT <= 8000);
   assert.ok(pipeline.DIRECT_TIMEOUT <= 10000);

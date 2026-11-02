@@ -980,12 +980,18 @@ async function resolveStreams({
     if (hit) return { ...hit, cached: true };
   }
 
-  const deadline = t0 + Math.max(10000, Number(budgetMs) || 16000);
+  // Suelo bajo a propósito: el addon pide 7 s para que Stremio no descarte la
+  // respuesta. El suelo de 10 s que había antes hacía que la primera lista
+  // llegara justo cuando el cliente ya había dejado de esperar.
+  const deadline = t0 + Math.max(6000, Number(budgetMs) || 16000);
 
   // 1) Título desde IMDb
   let info = null;
   try {
-    info = await withTimeout(infoProvider({ imdbId: parsed.imdbId, type: isMovie ? 'movie' : 'series' }), INFO_TIMEOUT, 'info imdb');
+    // La ficha de IMDb nunca puede comerse todo el presupuesto: si tarda, se
+    // responde con lo que quede en vez de agotar el turno.
+    const infoBudget = Math.max(2500, Math.min(INFO_TIMEOUT, deadline - Date.now()));
+    info = await withTimeout(infoProvider({ imdbId: parsed.imdbId, type: isMovie ? 'movie' : 'series' }), infoBudget, 'info imdb');
   } catch (e) {
     log('pipeline', `info ${parsed.imdbId}:`, e.message);
     return {
@@ -1078,7 +1084,7 @@ async function resolveStreams({
     const q = queries[qi];
     if (!q) continue;
     // Deja tiempo suficiente para resolver embeds
-    if (qi > 0 && Date.now() > deadline - 9000) break;
+    if (qi > 0 && Date.now() > deadline - 6000) break;
 
     // eslint-disable-next-line no-await-in-loop
     const round = await Promise.all(searchSources.map((s) => searchSource(s, q, info, want)));
@@ -1095,7 +1101,7 @@ async function resolveStreams({
     if (!chosen.length) continue;
     anyPick = true;
 
-    const remaining = Math.max(4000, deadline - Date.now());
+    const remaining = Math.max(2500, deadline - Date.now());
     // eslint-disable-next-line no-await-in-loop
     const resolvedRound = await Promise.all(chosen.map(async (pick) => {
       const started = Date.now();
@@ -1148,18 +1154,18 @@ async function resolveStreams({
   // Embed69 se recoge SIEMPRE: aporta servidores alternativos aunque las webs
   // ya hayan encontrado HLS. Se le da un margen corto si ya hay resultados.
   if (idPromise) {
-    const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    await collectDirect(idPromise, hasDirectStream(streams) ? Math.min(room, 1500) : room);
+    const room = Math.max(1500, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    await collectDirect(idPromise, hasDirectStream(streams) ? Math.min(room, 1200) : room);
   }
   // CineHax se recoge siempre, igual que Embed69: son proveedores por ID que
   // aportan servidores alternativos aunque las búsquedas ya hayan dado HLS.
   if (tmdbAlwaysPromise) {
-    const room = Math.max(2000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
-    await collectDirect(tmdbAlwaysPromise, hasDirectStream(streams) ? Math.min(room, 1500) : room);
+    const room = Math.max(1500, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    await collectDirect(tmdbAlwaysPromise, hasDirectStream(streams) ? Math.min(room, 1200) : room);
   }
   // Plan B histórico: solo cuando las búsquedas y los directos fallaron.
   if (!hasDirectStream(streams) && tmdbPromise) {
-    const waitMs = Math.max(4000, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
+    const waitMs = Math.max(2500, Math.min(DIRECT_TIMEOUT, deadline - Date.now()));
     await collectDirect(tmdbPromise, waitMs);
   }
 
@@ -1223,6 +1229,9 @@ async function resolveStreams({
     })),
     streams: finalStreams,
     ms: Date.now() - t0,
+    // `true` si se devolvió con el presupuesto agotado: el addon lo usa para
+    // completar la caché en segundo plano (Stremio corta antes que /debug).
+    truncated: Date.now() >= deadline - 250,
   };
 
   if (finalStreams.length) resultCache.set(cacheKey, out);

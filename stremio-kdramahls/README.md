@@ -17,7 +17,7 @@ no vas a ver listas nuevas ni búsquedas dentro del addon.
 > del enlace manda. Lo que no es vídeo (una web, un `.zip`) se sigue
 > descartando.
 
-## Hydra: marca neutra y todas las fuentes activas (v3.8.1)
+## Hydra: marca neutra y todas las fuentes activas (v3.8.2)
 
 - El manifiesto se llama **Hydra** (`id: com.streamflix.hydra`) y su descripción
   es genérica. El logo es el de la hidra de cinco cabezas.
@@ -116,7 +116,8 @@ Si algo no devuelve streams, abre en el navegador:
 | `/debug/tt6751668?type=movie` | Probar una película (solo diagnóstico; el addon se anuncia para series) |
 | `/debug/tt13433812:1:3?fresh=1` | Igual pero ignorando la caché |
 | `/debug/tt13433812:1:3?type=series&budget=60000` | Forzar tipo y presupuesto |
-| `/health` | Estado del servicio |
+| `/health` | Estado del servicio (si devuelve HTML de BeamUp con **Host Error**, el contenedor está dormido o caído) |
+| `/diagnostico` | Comprobación guiada en el navegador: host vivo, manifiesto correcto y cuánto tarda la lista de streams |
 
 Ejemplo de respuesta (resumida):
 
@@ -668,7 +669,36 @@ ADDON_SOURCES=fpl                                                     # solo Fre
 | `READERS` | `r.jina.ai`, allorigins, codetabs | lectores de respaldo, en orden (`{url}` / `{urlenc}`) |
 | `BLOCK_MS` | `1200000` | minutos (ms) que un host bloqueado queda aparcado |
 | `VERIFY_HLS` | `1` | verificar que el `.m3u8` es un manifiesto real |
-| `STREAM_BUDGET_MS` | `40000` | presupuesto por petición de streams |
+| `STREAM_BUDGET_MS` | `7000` | presupuesto de la **primera** respuesta. Stremio descarta las listas lentas: se contesta con lo que haya y el resto se resuelve en segundo plano |
+| `STREAM_FULL_BUDGET_MS` | `45000` | presupuesto de la resolución de fondo que rellena la caché |
+| `HYDRA_PREWARM` | `1` | `0` desactiva esa resolución de fondo |
+
+## Problemas típicos en el despliegue
+
+### BeamUp muestra "Host Error"
+
+Esa página **no la sirve el addon**: es el proxy de BeamUp diciendo que el
+contenedor no responde. Pasa en tres casos y en ninguno hay nada que arreglar
+en el código:
+
+| Causa | Cómo se reconoce | Qué hacer |
+|---|---|---|
+| La app está **suspendida** por inactividad (planes gratuitos) | la primera visita tarda ~30 s y luego ya carga | ping externo cada 5 min a `/health` (cron-job.org, UptimeRobot…) |
+| El despliegue está **en curso** o ha fallado | `/health` sigue fallando minutos después | revisa los logs del deploy y vuelve a desplegar |
+| El proceso **murió** (excepción, OOM) | `/health` responde tras reiniciarse solo, con `uptime` muy bajo | revisa los logs; el servidor ya captura `unhandledRejection`/`uncaughtException` para no caerse porque una fuente falle |
+
+Mientras el host no responda, **Stremio tampoco puede pedir streams**: "no
+aparece nada al elegir una película" es la consecuencia, no otra avería.
+
+### El host está vivo pero Stremio no muestra enlaces
+
+1. Abre `/diagnostico`: dice si el manifiesto es el correcto y cuánto tarda la
+   lista. Si pasa de ~9 s, Stremio la descarta.
+2. La primera petición de un título resuelve en vivo (hasta 7 s); la segunda,
+   dentro de los 5 min de caché, es instantánea. Si el navegador ve enlaces y
+   Stremio no, **reinstala el addon** con la URL del manifiesto
+   (`stremio://…/manifest.json`): Stremio guarda la URL del momento de instalar.
+3. `/debug/<imdb>` dice en qué paso se quedó (IMDb, búsqueda, reproductores).
 
 ## Despliegue
 
@@ -773,7 +803,7 @@ npm start   # http://127.0.0.1:7000/manifest.json
 ## Desarrollo
 
 ```bash
-npm test    # 342 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy, fpl, mdh, ppd, ad23, Hydra)
+npm test    # 345 tests unitarios (parsers, IMDb, emparejamiento, pipeline, HLS, fpy, fpl, mdh, ppd, ad23, Hydra)
 ```
 
 Estructura:
@@ -809,7 +839,9 @@ Variables de entorno:
 | Variable | Defecto | Uso |
 |---|---|---|
 | `PORT` | `7000` | Puerto HTTP |
-| `STREAM_BUDGET_MS` | `40000` | Presupuesto máximo por petición de streams |
+| `STREAM_BUDGET_MS` | `7000` | Presupuesto de la primera respuesta de streams |
+| `STREAM_FULL_BUDGET_MS` | `45000` | Presupuesto de la resolución de fondo (rellena la caché) |
+| `HYDRA_PREWARM` | `1` | `0` desactiva la resolución de fondo |
 | `DFX_BASES` | `doramasflix.co,.in` | Bases de DoramasFlix separadas por coma |
 | `DFX_API` | `doramasflix-api…workers.dev` | API GraphQL de búsqueda |
 
@@ -837,7 +869,9 @@ Variables de entorno:
 - **Caché:** títulos IMDb 2 h · búsquedas 10 min · fichas 30 min ·
   resultados con streams 10 min.
 - **Tiempos:** título ~1-4 s (Cinemeta + TMDB); búsquedas en paralelo; la
-  petición se corta a los `STREAM_BUDGET_MS` (40 s por defecto).
+  petición se corta a los `STREAM_BUDGET_MS` (7 s por defecto) y, si quedaron
+  fuentes por responder, se completan en segundo plano para la siguiente
+  apertura (la lista se cachea 5 min en el cliente).
 
 ## Alcance y honestidad
 

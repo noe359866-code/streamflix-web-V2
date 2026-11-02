@@ -24,6 +24,7 @@ const { parseImdbId } = require('./lib/imdb');
 const { blockedHosts } = require('./lib/blocklist');
 const { ALL_SOURCES, effectiveSources } = require('./lib/pipeline');
 const { normalizeId } = require('./lib/stremioIds');
+const diagnostics = require('./lib/diagnostics');
 
 // /debug es un endpoint público: por defecto no expone nombres de fuentes.
 // ?reveal=1 (o HYDRA_DEBUG_REVEAL=1) los muestra para depurar.
@@ -194,16 +195,18 @@ function landingPage(req) {
     <h1>${manifest.name}</h1>
     <p><strong>Hydra</strong> reúne en un solo addon todo lo que Stremio puede
        reproducir de una película o serie: HLS <code>.m3u8</code>, archivos
-       directos (<code>.mp4</code>, <code>.mkv</code>, <code>.webm</code>…),
-       reproductores embebidos y enlaces externos. Todas las fuentes están
-       activas y sus nombres no se muestran: solo verás una lista limpia,
-       ordenada por calidad.</p>
+       directos (<code>.mp4</code>, <code>.mkv</code>, <code>.webm</code>…) y,
+       si no hay nada mejor, el enlace a la ficha original. Nada de
+       reproductores embebidos: solo enlaces que el reproductor de Stremio abre
+       de verdad. Todas las fuentes están activas y sus nombres no se muestran:
+       solo verás una lista limpia, ordenada por calidad.</p>
     <p>Este addon <strong>no añade catálogos</strong>: no verás listas ni fichas
        nuevas. Abre cualquier película o serie en Stremio y Hydra resolverá su
        título de IMDb y devolverá los enlaces disponibles.</p>
 
     <a class="btn" href="${installUrl}">Instalar en Stremio</a>
     <a class="btn" style="background:#1f6feb" href="${manifestUrl}">Ver manifest.json</a>
+    <a class="btn" style="background:#238636" href="/diagnostico">Comprobar que funciona</a>
 
     <ol>
       <li>Copia la URL del manifiesto.</li>
@@ -228,6 +231,10 @@ function landingPage(req) {
       <li><a class="mono" href="/debug/tt13433812:1:3">/debug/tt13433812:1:3</a> — serie, T1E3</li>
       <li><a class="mono" href="/debug/tt13433812:1:3?fresh=1">…?fresh=1</a> — sin caché</li>
     </ul>
+    <p class="muted">¿No cargan los enlaces en Stremio? Abre
+       <a class="mono" href="/diagnostico">/diagnostico</a>: comprueba desde tu
+       navegador si el host responde, si el manifiesto es el correcto y cuánto
+       tarda en devolver enlaces (Stremio descarta las listas lentas).</p>
     <p class="muted">Estado: <a class="mono" href="/health">/health</a></p>
   </div>
 </main>
@@ -305,6 +312,17 @@ async function handleDebug(req, res, url) {
   }
 }
 
+// Red de seguridad: Node 15+ MATA el proceso ante una promesa rechazada sin
+// capturar. Cualquier `fetch` de fondo (una fuente que cae, un preview que
+// tarda) tumbaba el contenedor y BeamUp pasaba a mostrar "Host Error" hasta
+// el siguiente reinicio. Se registra y se sigue sirviendo.
+process.on('unhandledRejection', (e) => {
+  console.error('[hydra] promesa rechazada sin capturar:', (e && e.stack) || e);
+});
+process.on('uncaughtException', (e) => {
+  console.error('[hydra] excepción no capturada:', (e && e.stack) || e);
+});
+
 const server = http.createServer(async (req, res) => {
   let url;
   try {
@@ -380,6 +398,16 @@ const server = http.createServer(async (req, res) => {
       node: process.version,
       uptime: Math.round(process.uptime()),
     });
+    return;
+  }
+
+  // Página de comprobación pensada para el navegador del usuario: distingue
+  // "el host está caído" (Host Error de BeamUp) de "el host responde pero no
+  // hay enlaces". Todo se ejecuta en el cliente contra este mismo origen.
+  if (req.method === 'GET' && (url.pathname === '/diagnostico' || url.pathname === '/diagnostico/')) {
+    applyNoCache(res);
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(diagnostics.page({ version: manifest.version, base: baseUrl(req) }));
     return;
   }
 

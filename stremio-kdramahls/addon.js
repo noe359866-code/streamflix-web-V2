@@ -6,8 +6,8 @@
  * Stremio llama al addon cuando abres cualquier película o serie y le pasa el
  * ID de IMDb (`tt1234567` o `tt1234567:1:3`). Hydra resuelve el título,
  * consulta TODAS sus fuentes en paralelo y devuelve una lista neutral de
- * enlaces reproducibles: HLS (.m3u8), MP4 directos, reproductores embebidos
- * y enlaces externos.
+ * enlaces reproducibles: HLS (.m3u8), archivos directos (MP4/MKV/WebM) y, como
+ * último recurso, el enlace a la ficha original. Los embeds no se envían.
  *
  * Regla de marca: los nombres de las fuentes son internos (pipeline, logs y
  * /debug con `reveal=1`). Nunca aparecen en el manifiesto, en la landing, en
@@ -26,9 +26,17 @@ const PKG = require('./package.json');
 
 const ADDON_ID = 'com.streamflix.hydra';
 const ADDON_NAME = 'Hydra';
-// Stremio/Cloudflare cortan la petición alrededor de los 30 s. Un presupuesto
-// corto devuelve la primera lista útil; el resultado se cachea 10 min.
-const DEFAULT_BUDGET_MS = Number(process.env.STREAM_BUDGET_MS) || 16000;
+// Stremio descarta la lista de un addon que tarda demasiado (y entonces parece
+// que "no hay enlaces", aunque el navegador sí los vea porque /debug espera
+// 45 s). Por eso el presupuesto de la PRIMERA respuesta es corto: se contesta
+// con lo que haya y el resto se resuelve en segundo plano para dejarlo en
+// caché; a la siguiente apertura del mismo título la lista ya llega completa.
+const DEFAULT_BUDGET_MS = Number(process.env.STREAM_BUDGET_MS) || 7000;
+// Presupuesto de la resolución de fondo (la que rellena la caché).
+const FULL_BUDGET_MS = Number(process.env.STREAM_FULL_BUDGET_MS) || 45000;
+// En los tests no se lanza trabajo de fondo (no hay red y alargaría el proceso).
+const PREWARM = !/^(0|false|no|off)$/i.test(String(process.env.HYDRA_PREWARM ?? '1'))
+  && !process.env.NODE_TEST_CONTEXT;
 
 const manifest = {
   id: ADDON_ID,
@@ -36,8 +44,8 @@ const manifest = {
   name: ADDON_NAME,
   description:
     'Hydra reúne en un solo addon todo lo que Stremio puede reproducir de ' +
-    'cualquier película o serie: HLS (.m3u8), archivos directos (MP4/MKV/WebM), ' +
-    'reproductores embebidos y enlaces externos. Sin catálogo, sin ajustes y sin ' +
+    'cualquier película o serie: HLS (.m3u8) y archivos directos (MP4/MKV/WebM), ' +
+    'más el enlace a la ficha original cuando no hay otra cosa. Sin catálogo, sin ajustes y sin ' +
     'nombres de proveedores: muchas cabezas, una sola lista de streams. ' +
     'Compatible con catálogos de IMDb, anime (Kitsu/MAL/AniList) y TMDB. ' +
     'Abre un título y elige un enlace.',
@@ -155,6 +163,24 @@ function toStream(r, index = 0) {
   return stream;
 }
 
+/**
+ * Resolución de fondo: sin límite de tiempo para Stremio, deja la lista
+ * completa en `resultCache` para la siguiente apertura. Nunca lanza.
+ */
+function prewarm(id, type) {
+  if (!PREWARM) return;
+  try {
+    const p = resolveStreams({ id, type, budgetMs: FULL_BUDGET_MS, fresh: true });
+    Promise.resolve(p).then((full) => {
+      if (full && (full.streams || []).length) {
+        log('stream', id, `caché completada: ${full.streams.length} streams`);
+      }
+    }).catch((e) => log('stream', id, 'prewarm:', e.message));
+  } catch (e) {
+    log('stream', id, 'prewarm:', e.message);
+  }
+}
+
 builder.defineStreamHandler(async (args) => {
   const { type, id } = args || {};
   // Stremio puede pedir `type: 'anime'` desde catálogos de Kitsu/MAL.
@@ -174,6 +200,9 @@ builder.defineStreamHandler(async (args) => {
     const streams = (result.streams || []).map((r, i) => toStream(r, i)).slice(0, MAX_STREAMS);
     if (!streams.length) {
       log('stream', id, 'sin streams:', result.reason || 'sin enlaces en las fuentes');
+    } else if (result.truncated) {
+      // Quedaban fuentes por responder: se completan fuera de la petición.
+      prewarm(target.id, target.type);
     }
     // NO cachear respuestas vacías: si durante un despliegue el contenedor
     // no respondió, Stremio repetía la lista vacía durante horas.
@@ -190,5 +219,6 @@ builder.defineStreamHandler(async (args) => {
 });
 
 module.exports = {
-  builder, manifest, toStream, mediaExt, parseImdbId, ADDON_ID, DEFAULT_BUDGET_MS,
+  builder, manifest, toStream, mediaExt, parseImdbId, ADDON_ID,
+  DEFAULT_BUDGET_MS, FULL_BUDGET_MS, prewarm,
 };

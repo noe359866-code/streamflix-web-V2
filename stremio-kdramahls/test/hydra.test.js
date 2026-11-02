@@ -95,6 +95,14 @@ test('Hydra: /health y /manifest.json públicos sin nombres de proveedores', asy
       'sin embeds, FacilitoPlay no cuenta como activa');
     assert.deepEqual(leaks(JSON.stringify(health)), []);
 
+    const diag = await fetch(`http://127.0.0.1:${port}/diagnostico`);
+    assert.equal(diag.status, 200);
+    assert.match(diag.headers.get('content-type') || '', /text\/html/);
+    const diagHtml = await diag.text();
+    assert.match(diagHtml, /Host Error/, 'la página explica el error de BeamUp');
+    assert.match(diagHtml, /\/health/);
+    assert.deepEqual(leaks(diagHtml), [], 'tampoco en la página de diagnóstico');
+
     const publicManifest = await (await fetch(`http://127.0.0.1:${port}/manifest.json`)).json();
     assert.equal(publicManifest.name, 'Hydra');
     assert.equal(publicManifest.id, 'com.streamflix.hydra');
