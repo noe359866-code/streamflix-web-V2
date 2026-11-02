@@ -81,6 +81,29 @@ function isHttpUrl(u) {
   return /^https?:\/\/[^/\s]+\/\S*/i.test(u.trim()) || /^https?:\/\/[^/\s]+$/i.test(u.trim());
 }
 
+/**
+ * Extensiones de vídeo que Stremio reproduce como `url` directa: HLS, MP4,
+ * MKV, WebM, AVI, MOV… Antes el addon solo admitía `.m3u8` (y un MP4 marcado
+ * por una única fuente); ahora cualquier fuente puede entregar un archivo
+ * reproducible. No se admiten páginas HTML sin extensión: eso es un
+ * `externalUrl`, no un stream.
+ */
+const MEDIA_EXT = 'm3u8|mp4|m4v|mkv|webm|avi|mov|mpg|mpeg|wmv|flv|3gp|ogv|m2ts';
+const MEDIA_RE = new RegExp(`\\.(?:${MEDIA_EXT})(?:[?#]|$)`, 'i');
+
+function mediaExt(u) {
+  const m = MEDIA_RE.exec(String(u || '').split(/[?#]/)[0]);
+  if (!m) return '';
+  return /\.([a-z0-9]+)$/i.exec(String(u || '').split(/[?#]/)[0])?.[1]?.toLowerCase() || '';
+}
+
+function isMediaUrl(u) {
+  if (!u || typeof u !== 'string') return false;
+  const v = u.trim();
+  if (!/^https?:\/\//i.test(v) || /^(javascript|data|blob):/i.test(v)) return false;
+  return MEDIA_RE.test(v);
+}
+
 /** Calidad solo si hay marcador explícito (no inventar). */
 function qualityFromUrl(u) {
   const path = String(u || '').split(/[?#]/)[0].toLowerCase();
@@ -238,6 +261,9 @@ module.exports = {
   originOf,
   isHlsUrl,
   isHttpUrl,
+  isMediaUrl,
+  mediaExt,
+  MEDIA_RE,
   qualityFromUrl,
   qualityRank,
   prettyServer,

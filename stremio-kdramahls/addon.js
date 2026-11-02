@@ -20,7 +20,7 @@ const { toStremioSubs } = require('./lib/resolvers');
 const { resolveStreams, MAX_STREAMS } = require('./lib/pipeline');
 const { parseImdbId } = require('./lib/imdb');
 const { normalizeId } = require('./lib/stremioIds');
-const { slugify, log } = require('./lib/util');
+const { slugify, log, isHlsUrl, isMediaUrl, mediaExt } = require('./lib/util');
 
 const PKG = require('./package.json');
 
@@ -36,8 +36,8 @@ const manifest = {
   name: ADDON_NAME,
   description:
     'Hydra reúne en un solo addon los enlaces de vídeo de cualquier película o ' +
-    'serie de Stremio: HLS (.m3u8), MP4 directos, reproductores embebidos y ' +
-    'enlaces externos. Sin catálogo, sin ajustes y sin nombres de proveedores: ' +
+    'serie de Stremio: HLS, MP4, MKV, WebM y otros archivos directos, ' +
+    'reproductores embebidos y enlaces externos. Sin catálogo, sin ajustes y sin nombres de proveedores: ' +
     'muchas cabezas, una sola lista de streams. Compatible con catálogos de IMDb, ' +
     'anime (Kitsu/MAL/AniList) y TMDB. Abre un título y elige un enlace.',
   // Ruta relativa: server.js la convierte en URL pública en /manifest.json.
@@ -61,8 +61,9 @@ const builder = new addonBuilder(manifest);
 
 /**
  * Convierte un resultado del pipeline en un stream de Stremio con marca neutra.
- * Los HLS llevan proxyHeaders para el Referer del servidor de origen; los MP4
- * (`kind: 'video'`) van como URL directa y sin proxy, para que los abra el
+ * Los HLS llevan proxyHeaders para el Referer del servidor de origen; los
+ * archivos directos (MP4, MKV, WebM, AVI…, `kind: 'video'` odetectados por su
+ * extensión) van como URL directa y sin proxy, para que los abra el
  * reproductor nativo; `iframe` y `external` van como externalUrl.
  *
  * `index` solo numera los enlaces: permite distinguir opciones sin revelar de
@@ -78,12 +79,16 @@ function toStream(r, index = 0) {
     epTag = Number.isFinite(season) && season > 1 ? `T${season}E${episode}` : `E${episode}`;
   }
 
-  const isVideo = r.kind === 'video';
+  const isHls = isHlsUrl(r.url);
+  // Stremio reproduce cualquier archivo de vídeo directo; la extensión se
+  // muestra en la etiqueta (MP4, MKV, WEBM…) y en el nombre de archivo.
+  const isVideo = r.kind === 'video' || (!isHls && isMediaUrl(r.url));
+  const format = isVideo ? (mediaExt(r.url) || 'mp4').toUpperCase() : 'HLS';
   const isExternal = r.kind === 'external';
   const isEmbed = r.kind === 'iframe';
   const label = isEmbed ? 'Reproductor embebido'
     : isExternal ? 'Abrir en el navegador'
-      : `Hydra · ${quality} · ${isVideo ? 'MP4' : 'HLS'}`;
+      : `Hydra · ${quality} · ${format}`;
   const line2 = [audio, epTag, `Enlace ${index + 1}`].filter(Boolean).join(' · ');
   const title = isEmbed || isExternal
     ? `${ADDON_NAME} · ${label}\n${[audio, epTag, `Enlace ${index + 1}`].filter(Boolean).join(' · ')}`
@@ -115,17 +120,18 @@ function toStream(r, index = 0) {
     };
   }
 
-  // Un MP4 se reproduce directamente: sin proxy y con notWebReady:false.
+  // Un archivo directo se reproduce sin proxy y con notWebReady:false.
   // Los HLS sí necesitan proxyHeaders para el Referer del servidor de origen.
   const hints = isVideo
-    ? { notWebReady: false, bingeGroup: 'hydra-mp4' }
+    ? { notWebReady: false, bingeGroup: 'hydra-video' }
     : {
       notWebReady: true, // necesario para que el proxy aplique proxyHeaders
       bingeGroup: 'hydra-hls',
       proxyHeaders: { request: reqHeaders },
     };
   if (r.url) {
-    hints.filename = `hydra-${slugify(r.matchTitle || 'video')}${epTag ? `-${epTag.toLowerCase()}` : ''}.${isVideo ? 'mp4' : 'm3u8'}`;
+    const ext = isVideo ? (mediaExt(r.url) || 'mp4') : 'm3u8';
+    hints.filename = `hydra-${slugify(r.matchTitle || 'video')}${epTag ? `-${epTag.toLowerCase()}` : ''}.${ext}`;
   }
 
   const stream = {
@@ -133,7 +139,7 @@ function toStream(r, index = 0) {
     name: ADDON_NAME,
     title,
     description: isVideo
-      ? `${description} — MP4 directo; el sitio de origen puede pedir una cuenta al reproducir.`
+      ? `${description} — ${format} directo; el sitio de origen puede pedir una cuenta al reproducir.`
       : description,
     behaviorHints: hints,
   };

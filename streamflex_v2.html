@@ -1211,14 +1211,15 @@
               ...(isExternal ? { external: true } : { embed: true }),
             };
           }
+          // Stremio reproduce cualquier archivo de vídeo directo, no solo
+          // MP4: MKV, WebM, AVI, MOV… se abren con <video> sin hls.js.
+          const directExt = (/\.(mp4|m4v|mkv|webm|avi|mov|mpg|mpeg|wmv|flv|3gp|ogv)(?:[?#]|$)/i.exec(String(st.url)) || [])[1];
           return {
             url: st.url,
             label,
             detail: extra ? `Hydra · ${extra}` : "Hydra · enlace directo",
             addon: true,
-            // Los MP4 se reproducen en Stremio y en <video> sin hls.js.
-            // Se etiquetan para que no parezcan HLS.
-            ...(/\.mp4/i.test(String(st.url)) ? { mp4: true } : {}),
+            ...(directExt ? { mp4: true, videoExt: directExt.toLowerCase() } : {}),
           };
         });
         const sources = dedupeSources(list);
@@ -1901,7 +1902,7 @@
       btn.dataset.url = src.url;
       btn.innerHTML = `
         <span class="source-icon"><i class="ph ph-play-fill"></i></span>
-        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">HYDRA</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.external ? '<span class="source-badge external">EXTERNO</span>' : ""}${src.mp4 ? '<span class="source-badge mp4">MP4</span>' : ""}${src.hls && !src.embed && !src.external && !src.mp4 ? '<span class="source-badge">HLS</span>' : ""}</span>
+        <span><span class="source-name">${escapeHtml(src.label || `Video ${index + 1}`)}${src.addon ? '<span class="source-badge addon">HYDRA</span>' : ""}${src.embed ? '<span class="source-badge embed">EMBED</span>' : ""}${src.external ? '<span class="source-badge external">EXTERNO</span>' : ""}${src.mp4 ? `<span class="source-badge mp4">${escapeHtml((src.videoExt || "MP4").toUpperCase())}</span>` : ""}${src.hls && !src.embed && !src.external && !src.mp4 ? '<span class="source-badge">HLS</span>' : ""}</span>
         <span class="source-detail">${escapeHtml(src.detail || hostOf(src.url))}</span></span>`;
       btn.addEventListener("click", () => {
         closeModal();
@@ -2008,7 +2009,7 @@
       if (added.length && !container.querySelector(".addon-note")) {
         const note = document.createElement("div");
         note.className = "sources-note addon-note";
-        note.innerHTML = "<strong>Enlaces de Hydra.</strong> Los HLS pueden exigir cabeceras Referer/Origin o el proxy de Stremio; los MP4 se reproducen directamente. Las fuentes EMBED abren un reproductor embebido aquí; las EXTERNO se abren en una pestaña nueva y pueden pedir cuenta en esa web. Si no carga, prueba otro enlace o pega uno manual.";
+        note.innerHTML = "<strong>Enlaces de Hydra.</strong> Los HLS pueden exigir cabeceras Referer/Origin o el proxy de Stremio; los archivos directos (MP4, MKV, WebM…) se reproducen con el reproductor nativo. Las fuentes EMBED abren un reproductor embebido aquí; las EXTERNO se abren en una pestaña nueva y pueden pedir cuenta en esa web. Si no carga, prueba otro enlace o pega uno manual.";
         grid.after(note);
       }
       return added;

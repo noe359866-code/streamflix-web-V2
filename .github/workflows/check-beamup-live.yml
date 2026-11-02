@@ -6,7 +6,7 @@ on:
   # GitHub solo registra `workflow_dispatch` desde la rama por defecto; en la
   # rama de trabajo se ejecuta al pushear este mismo archivo.
   push:
-    branches: [arena/db4dac3e-streamflix-web-v2]
+    branches: [arena/65d41b09-streamflix-web-v2]
     paths:
       - '.github/workflows/check-beamup-live.yml'
       - 'stremio-kdramahls/scripts/probe-embed69.js'
@@ -25,6 +25,12 @@ on:
       - 'stremio-kdramahls/scripts/check-beamup.mjs'
       - 'streamflex_v2.html'
       - 'stremio-kdramahls/scripts/probe-freepelis.js'
+      - 'stremio-kdramahls/scripts/probe-new-sources.js'
+      - 'stremio-kdramahls/lib/directMedia.js'
+      - 'stremio-kdramahls/lib/mundodonghua.js'
+      - 'stremio-kdramahls/lib/pelispedia.js'
+      - 'stremio-kdramahls/lib/animed23.js'
+      - 'stremio-kdramahls/test/newSources.test.js'
       - 'stremio-kdramahls/lib/freepelis.js'
       - 'stremio-kdramahls/test/freepelis.test.js'
   workflow_dispatch:
@@ -47,7 +53,7 @@ jobs:
           node-version: 22
       - name: Instalar dependencias
         run: npm --prefix stremio-kdramahls ci --no-audit --no-fund
-      - name: Tests unitarios (307, incluye IDs de anime/TMDB)
+      - name: Tests unitarios (326, incluye los 3 proveedores nuevos)
         run: npm --prefix stremio-kdramahls test
 
       - name: Comprobar endpoints en vivo
@@ -72,3 +78,7 @@ jobs:
       - name: Sonda del proveedor FreePelis contra el sitio real
         continue-on-error: true
         run: npm --prefix stremio-kdramahls run probe:freepelis
+
+      - name: Reconocimiento HTML de los proveedores nuevos
+        continue-on-error: true
+        run: npm --prefix stremio-kdramahls run probe:new-sources

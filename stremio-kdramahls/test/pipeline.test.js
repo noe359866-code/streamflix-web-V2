@@ -36,17 +36,19 @@ function fakeSource(overrides = {}) {
 
 const infoProvider = async () => INFO;
 
-test('resolveStreams: coincide, solo HLS, sin duplicados, mejor calidad primero', async () => {
+test('resolveStreams: coincide, HLS + MP4, sin duplicados, mejor calidad primero', async () => {
   resultCache.clear();
   const res = await resolveStreams({
     id: 'tt1342967:1:3', type: 'series', fresh: true, budgetMs: 20000,
     infoProvider, sources: [fakeSource()],
   });
   assert.equal(res.ok, true);
-  assert.equal(res.streams.length, 2);
-  assert.equal(res.streams[0].quality, '720p');
-  assert.equal(res.streams[0].server, 'Filemoon');
-  assert.equal(res.streams[1].quality, '480p');
+  assert.equal(res.streams.length, 3);
+  assert.equal(res.streams[0].quality, '1080p');
+  assert.match(res.streams[0].url, /\.mp4$/);
+  assert.equal(res.streams[1].quality, '720p');
+  assert.equal(res.streams[1].server, 'Filemoon');
+  assert.equal(res.streams[2].quality, '480p');
   assert.equal(res.streams[0].matchedEpisode, 3);
   assert.equal(res.streams[0].matchTitle, 'Vincenzo');
   assert.equal(res.info.name, 'Vincenzo');
@@ -255,7 +257,7 @@ test('resolveStreams: pasa el episodio absoluto a las fuentes', async () => {
   assert.equal(seen.cands, 1);
 });
 
-test('resolveStreams: solo MP4 ⇒ []', async () => {
+test('resolveStreams: solo MP4 ⇒ se acepta como url directa', async () => {
   const source = fakeSource({
     resolve: async () => [{ url: 'https://x.com/a.mp4', quality: '1080p' }],
   });
@@ -263,8 +265,9 @@ test('resolveStreams: solo MP4 ⇒ []', async () => {
     id: 'tt1342967:1:1', type: 'series', fresh: true, budgetMs: 20000,
     infoProvider, sources: [source],
   });
-  assert.equal(res.ok, false);
-  assert.deepEqual(res.streams, []);
+  assert.equal(res.ok, true);
+  assert.equal(res.streams.length, 1);
+  assert.equal(res.streams[0].url, 'https://x.com/a.mp4');
 });
 
 test('resolveStreams: ID inválido no toca la red', async () => {
