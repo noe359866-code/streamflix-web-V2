@@ -10,7 +10,8 @@
     "check:live": "node scripts/check-beamup.mjs",
     "probe:embed69": "node scripts/probe-embed69.js",
     "probe:cinehax": "node scripts/probe-cinehax.js",
-    "probe:freepelis": "node scripts/probe-freepelis.js"
+    "probe:freepelis": "node scripts/probe-freepelis.js",
+    "probe:new-sources": "node scripts/probe-new-sources.js"
   },
   "engines": {
     "node": ">=18"
