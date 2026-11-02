@@ -10,8 +10,9 @@ test('UnlimPlay: rutas de película y episodio TMDB', () => {
   assert.equal(provider.getStreams({}).length, 0);
 });
 test('selección pública: no permite reactivar proveedores retirados por entorno', () => {
-  assert.deepEqual(pipeline.SELECTABLE_SOURCES.map(s => s.key), ['vim', 'vap', 'fpy', 'ulp']);
-  assert.deepEqual(pipeline.effectiveSources(undefined, false).map(s => s.key), ['fpy']);
+  assert.equal(pipeline.SELECTABLE_SOURCES.length, 13);
+  assert.ok(!pipeline.SELECTABLE_SOURCES.some(s => s.key === 'chx' || s.key === 'e69'));
+  assert.deepEqual(pipeline.effectiveSources(undefined, false).map(s => s.key), ['fpy', ...pipeline.DORAMA_SOURCES.map(s => s.key)]);
 });
 test('UnlimPlay: extrae HLS a través del adaptador compartido', async () => {
   const streams = await pipeline.UNLIMPLAY.resolveByTmdbId('550', { movie: true }, {

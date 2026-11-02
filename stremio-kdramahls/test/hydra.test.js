@@ -31,9 +31,9 @@ const PROVIDER_NAMES = [
 const leaks = text => PROVIDER_NAMES.filter(
   n => String(text || '').toLowerCase().includes(n.toLowerCase()));
 
-test('Hydra: solo las cuatro fuentes elegidas están activas', () => {
-  assert.deepEqual(DEFAULT_SOURCES.map(s => s.key), ['vim', 'vap', 'fpy', 'ulp']);
-  assert.deepEqual(effectiveSources().map(s => s.key), ['vim', 'vap', 'fpy', 'ulp']);
+test('Hydra: players y doramas están activos, sin otras fuentes', () => {
+  assert.deepEqual(DEFAULT_SOURCES.map(s => s.key), ['vim', 'vap', 'fpy', 'ulp', 'dyt', 'dfx-dfx', 'dfx-dfi', 'dfx-dsa', 'wp-tdr', 'wp-dex', 'wp-dfb', 'dr-prs', 'dr-lat']);
+  assert.equal(effectiveSources().length, 13);
   assert.ok(MAX_STREAMS >= 4);
   assert.equal(scraperEnabled(), true);
   assert.equal(embedsEnabled(), false);
@@ -89,10 +89,10 @@ test('Hydra: /health y /manifest.json públicos sin nombres de proveedores', asy
     const health = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
     assert.equal(health.name, 'Hydra');
     assert.equal(health.sources, ALL_SOURCES.length);
-    assert.equal(health.availableSources, 4);
+    assert.equal(health.availableSources, 13);
     assert.equal(health.activeSources, effectiveSources().length,
-      'solo cuatro fuentes activas, sin iframes');
-    assert.equal(health.activeSources, 4);
+      'players y doramas activos, sin iframes');
+    assert.equal(health.activeSources, 13);
     assert.equal(health.scrapeEmbeds, true);
     assert.equal(health.embedsEnabled, false);
     // v3.10.1: el proxy del repo está activo por defecto, pero /health y

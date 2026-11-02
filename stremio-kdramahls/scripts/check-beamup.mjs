@@ -104,8 +104,8 @@ const checks = [
         // se apaga a mano, los 4 players que solo darían iframes salen (27).
         // Con HYDRA_EMBEDS=1 también cuentan las cuatro.
         && h.sources === 32
-        && h.availableSources === 4
-        && h.activeSources === (h.scrapeEmbeds || h.embedsEnabled ? 4 : 1)
+        && h.availableSources === 13
+        && h.activeSources === (h.scrapeEmbeds || h.embedsEnabled ? 13 : 10)
         && h.proxy && typeof h.proxy.enabled === 'boolean'
         && (!h.proxy.enabled || /\*\*\*:\*\*\*/.test(h.proxy.target || ''))
         && h.relay && typeof h.relay.enabled === 'boolean'

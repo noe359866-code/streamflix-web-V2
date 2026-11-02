@@ -38,6 +38,8 @@ jobs:
         title: [pelicula, episodio]
     env:
       HYDRA_PROXY_DISABLE: ${{ matrix.network == 'directa' && '1' || '0' }}
+      # La matriz compara proxy puro con directo; producción usa política mixta.
+      HYDRA_PLAYERS_DIRECT: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

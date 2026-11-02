@@ -1028,7 +1028,7 @@ function effectiveSources(sources = DEFAULT_SOURCES, scrapeOn = scraperEnabled()
       || (scrapeOn && SCRAPE_KEYS.has(s.key)));
 }
 
-// ADDON_SOURCES solo puede reducir las cuatro fuentes permitidas.
+// ADDON_SOURCES solo puede reducir los cuatro players y las webs de doramas permitidas.
 // Las implementaciones históricas quedan para utilidades y pruebas, no para
 // consultas del addon público ni para selección mediante variables de entorno.
 const CORE_SOURCES = [
@@ -1040,7 +1040,8 @@ const EXTRA_EMBED_SOURCES = [TUKIPLAY, VIDEOAPI, VIMEUS, TONPLAYER];
 // Se conserva el registro histórico para tests y utilidades internas, pero
 // ni el entorno ni el addon público pueden reactivar las fuentes retiradas.
 const ALL_SOURCES = [...CORE_SOURCES, ...EXTRA_EMBED_SOURCES, UNLIMPLAY];
-const SELECTABLE_SOURCES = [VIMEUS, VIDEOAPI, FACILITOPLAY, UNLIMPLAY];
+const DORAMA_SOURCES = [DYT, ...DFX_SOURCES, ...WP_SOURCES, PRINCESS, DORAMASLAT];
+const SELECTABLE_SOURCES = [VIMEUS, VIDEOAPI, FACILITOPLAY, UNLIMPLAY, ...DORAMA_SOURCES];
 const ONLY = process.env.ADDON_SOURCES
   ? String(process.env.ADDON_SOURCES).split(',').map((x) => x.trim()).filter(Boolean)
   : null;
@@ -1348,6 +1349,7 @@ module.exports = {
   DEFAULT_SOURCES,
   ALL_SOURCES,
   SELECTABLE_SOURCES,
+  DORAMA_SOURCES,
   EXTRA_EMBED_SOURCES,
   MAX_STREAMS,
   makeSeriesAdapter,

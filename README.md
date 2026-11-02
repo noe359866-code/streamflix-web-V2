@@ -1,5 +1,23 @@
 # StreamFlex Web V2 · addon **Hydra**
 
+## Configuración publicada prevista: 3.11.3 — players + doramas
+
+Se mantienen Vimeus, VideoAPI, FacilitoPlay y UnlimPlay y se activan **9 webs
+adicionales de doramas**: DoramasYT, DoramasFlix, DoramasFlix.in, Doramasia,
+TuDorama, DoramaExpress, DoramasFlix.beer, DoramasPrincess y DoramasLat.
+Son **13 fuentes seleccionables/activas** con el scraper habilitado. Las demás
+fuentes históricas permanecen fuera de las consultas normales.
+
+Los hosts de los cuatro players usan conexión directa por defecto, de acuerdo
+con las sondas de GitHub Actions. Los doramas y CDN de terceros mantienen el
+proxy existente; esto no garantiza que un CDN con sesión/IP vinculada acepte
+el cambio de salida. `HYDRA_PLAYERS_DIRECT=0` restaura proxy también para esos
+hosts. Se respetan los orígenes personalizados de cada player. FacilitoPlay
+sigue siendo enlace externo, no extracción HLS/MP4.
+
+Las secciones históricas de abajo corresponden a configuraciones anteriores.
+
+
 ## Fuentes activas — selección actual
 
 Solo se consultan **Vimeus (`vim`), VideoAPI (`vap`), FacilitoPlay (`fpy`) y

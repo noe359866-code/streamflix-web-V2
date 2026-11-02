@@ -13,7 +13,7 @@ if (!/^\d+$/.test(id || '')) {
   const movie = process.argv[3] == null;
   const want = { movie, season: movie ? null : Number(process.argv[3]),
     episode: movie ? null : Number(process.argv[4] || 1) };
-  Promise.all(SELECTABLE_SOURCES.map(async (source) => {
+  Promise.all(SELECTABLE_SOURCES.filter(source => ['vim', 'vap', 'fpy', 'ulp'].includes(source.key)).map(async (source) => {
     const diag = [];
     const start = Date.now();
     try {
