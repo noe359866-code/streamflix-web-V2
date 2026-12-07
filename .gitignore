@@ -2,3 +2,4 @@ node_modules/
 npm-debug.log*
 beamup.json
 nuvio-plugins/node_modules/
+nuvio-plugins/_site/

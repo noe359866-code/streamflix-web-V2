@@ -80,6 +80,22 @@ npm run test:live -- --provider=cuevana --id=1399 --type=tv --season=1 --episode
 CDN responde (y si el cuerpo empieza con `#EXTM3U`). `--subs` llama a
 `getSubtitles(type, "tmdb:<id>", {…})` y lista lo que llega.
 
+### GitHub Actions
+
+Cada push corre **Pruebas** (`.github/workflows/pruebas.yml`): dos trabajos en
+paralelo, **Compilar providers** (`npm run build` + `npm run check` + revisión de
+que el manifest tenga los 8 providers con `getStreams`/`getSubtitles`) y
+**Pruebas sin red** (`npm test`: 20 pruebas + 8 cadenas de integración). En `main`
+se suma **publicar**, que deja `manifest.json` y `providers/` en GitHub Pages:
+
+```
+https://TU_USUARIO.github.io/streamflix-web-V2/manifest.json
+```
+
+Para que Pages funcione: **Settings → Pages → Build and deployment → Source:
+GitHub Actions** (una sola vez). Las pruebas no necesitan ninguna clave: usan un
+`fetch` simulado, así que no dependen de que los sitios estén arriba.
+
 ### Estructura
 
 ```
@@ -95,6 +111,7 @@ build.js               esbuild CJS, target es2016 (generadores en vez de async/a
 dev/test.js            prueba en vivo contra los sitios
 dev/offline.test.js    pruebas sin red (+ integración con fetch simulado)
 dev/serve.js           servidor local para el Plugin Tester
+.github/workflows/     CI: build + test en cada push, Pages en main
 ```
 
 ### Reglas del runtime (por qué el código se ve así)
