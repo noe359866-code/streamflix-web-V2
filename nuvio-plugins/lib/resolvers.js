@@ -557,8 +557,26 @@ function readGrant(html) {
   return { credential: credential || null, url: core.decodeEntities(url).replace(/\\\//g, "/") };
 }
 
+/**
+ * vimeos sirve el mismo CDN bajo alias `*.vimeos.zip`. El host real es
+ * `.vimeos.net` y, si la URL lleva `?srv=sN`, ése es el subdominio firmado que
+ * hay que usar (asi lo hace la referencia del stack). Sin esta reescritura el
+ * player acaba pidiendo a un host que no responde al rango/segmentos.
+ */
+function normalizeVimeosHost(url) {
+  var u = String(url || "");
+  // El subdominio es opcional: también llega `https://vimeos.zip/...` a secas.
+  var re = /https?:\/\/(?:[a-zA-Z0-9_.-]+\.)?vimeos\.(?:zip|net)/i;
+  if (!re.test(u)) return u;
+  var srv = (u.match(/[?&]srv=(s\d+)/i) || [])[1];
+  if (srv) {
+    return u.replace(re, "https://" + srv.toLowerCase() + ".vimeos.net");
+  }
+  return u.replace(re, "https://vimeos.net");
+}
+
 function videoAppStream(baseUrl, mediaUrl, credential) {
-  var url = core.absoluteUrl(baseUrl, mediaUrl);
+  var url = normalizeVimeosHost(core.absoluteUrl(baseUrl, mediaUrl));
   var headers = { "User-Agent": UA };
   if (credential) headers["X-XVS-Playback"] = credential;
   return {
@@ -842,6 +860,7 @@ module.exports = {
   extractDataLink: extractDataLink,
   parseVideoPage: parseVideoPage,
   normalizeStreamwish: normalizeStreamwish,
+  normalizeVimeosHost: normalizeVimeosHost,
   deriveKey: deriveKey,
   resolveOne: resolveOne,
   resolveEmbedList: resolveEmbedList,
