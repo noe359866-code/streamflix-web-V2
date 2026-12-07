@@ -15,12 +15,12 @@ on:
   workflow_dispatch:
     inputs:
       provider:
-        description: "Un solo provider (vacío = los 9)"
-        required: false
-        default: ""
+        description: "Provider a probar"
+        required: true
+        default: todos
         type: choice
         options:
-          - ""
+          - todos
           - cuevana
           - lamovie
           - sololatino
@@ -66,10 +66,10 @@ jobs:
         working-directory: nuvio-plugins
         # GITHUB_STEP_SUMMARY ya lo define el runner; no se debe redefinir.
         run: |
-          if [ -n "${{ inputs.provider }}" ]; then
-            node dev/live.js "${{ inputs.provider }}"
-          else
+          if [ "${{ inputs.provider }}" = "todos" ]; then
             node dev/live.js
+          else
+            node dev/live.js "${{ inputs.provider }}"
           fi
 
       - name: Guardar la salida
