@@ -140,8 +140,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     })
     .then(function (list) {
       var streams = [];
-      for (var i = 0; i < (list || []).length; i++) {
-        var item = list[i];
+      var ordered = core.sortByLang(list);
+      for (var i = 0; i < ordered.length; i++) {
+        var item = ordered[i];
         if (!item || !item.url) continue;
         var quality = item.quality || core.qualityFromUrl(item.url);
         var server = item.server || "Youplex";

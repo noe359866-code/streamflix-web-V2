@@ -64,12 +64,28 @@ npm install            # esbuild + quickjs-emscripten (ambos de desarrollo)
 npm run build          # plugins/*.js -> providers/*.js (transpila async/await)
 npm run build -- flixlatam
 npm run check          # falla si queda async/await en la salida
-npm test               # sin red: 30 pruebas (crypto, base64, packer, dataLink, subtítulos, path traversal) + 10 cadenas con fetch simulado
+npm test               # sin red: 37 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
 npm run validate       # manifest + bundles: campos, exports y APIs prohibidas
 npm run test:sandbox   # ejecuta cada provider en QuickJS, sin atob/Buffer/process
 npm run test:all       # las tres cosas en orden (lo mismo que corre el CI)
 npm run serve          # http://0.0.0.0:3000/manifest.json para el Plugin Tester
 ```
+
+### Presupuesto de tiempo por búsqueda
+
+Cada provider prueba varios títulos y tipos de post **en serie** contra el sitio,
+y cada petición lleva su propio `timeout`. Sin un tope global eso podía sumar
+más de un minuto (LaMovie: 2 tipos × 3 slugs × 11 s + 4 búsquedas × 11 s), y
+Nuvio corta el provider antes de que devuelva nada. Por eso cada búsqueda crea
+
+```js
+var budget = core.deadline(9000);
+if (budget.expired()) return Promise.resolve(null);
+return budget.guard(core.request(url, opts), []);
+```
+
+`guard()` resuelve el valor por defecto si se acaba el tiempo, así que la cadena
+para pronto y el provider responde con lo que haya encontrado.
 
 ### Por qué hay un sandbox de QuickJS
 
@@ -133,7 +149,8 @@ plugins/*.js           código fuente (un archivo por provider)
 providers/*.js         salida compilada — es lo que descarga Nuvio
 lib/core.js            HTTP con timeout/reintentos, TMDB, normalización, scoring
 lib/crypto.js          SHA-256, AES-256-CBC, HMAC, base64 (JS puro)
-lib/resolvers.js       embed69/vidurl (dataLink), P.A.C.K.E.R., VidHide, Vimeos, VOE, netu
+lib/resolvers.js       embed69/vidurl (dataLink y video-page), P.A.C.K.E.R.,
+                       VidHide, Vimeos/vimeus, videoapp.mov, VOE, netu
 lib/players.js         player de MovieMaster (PM_UI → /servers → /video)
 lib/subs.js            subtítulos es/en de OpenSubtitles v3 + attach() a los streams
 build.js               esbuild CJS, target es2016 (generadores en vez de async/await)
@@ -189,10 +206,14 @@ puede romperse primero:
 - **MovieMaster**: el handshake `PM_UI → /servers → /video`. Los endpoints están
   en `lib/players.js`.
 - **PelisJuanita**: API REST estable, pero el `player_url` apunta a
-  `videoapp.mov`, que a su vez embebe Vimeos/VideoAPI; si ese host desaparece, el
-  provider devuelve vacío.
+  `videoapp.mov`, que a su vez embebe Vimeos/VideoAPI. Ese flujo (iframe →
+  vimeos → formulario `#playback` por POST → m3u8, con la cabecera
+  `X-XVS-Playback` cuando el CDN la exige) vive en
+  `resolveVideoApp()`/`submitPlaybackForm()` de `lib/resolvers.js`; si ese host
+  desaparece, el provider devuelve vacío.
 - **SoloLatino**: el token de `server-btn` (`POST /api/player-url` con
-  `X-CSRF-TOKEN`) y, si el sitio cambia, el respaldo `embed69.org/f/<imdb>`.
+  `X-CSRF-TOKEN`) y, si el sitio cambia, el respaldo `embed69.org/video/<imdb>`
+  (la ruta `/f/<imdb>` antigua se prueba como segundo intento).
 - **Cuevana 3 / LaMovie**: el API `wp-api/v1` (`search`, `single`,
   `single/episodes/list`, `player`). Si lo cierran, quedan el HTML de búsqueda
   (respaldos ya incluidos) y los resolvers de los embeds.

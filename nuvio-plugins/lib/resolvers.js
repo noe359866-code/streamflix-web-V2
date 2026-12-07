@@ -18,10 +18,11 @@ var cryptoLib = require("./crypto.js");
 var UA = core.UA;
 
 var HOST_LABELS = [
+  [/vimeus/i, "Vimeus"],
   [/vimeos/i, "Vimeos"],
   [/mokame|mokahy/i, "Moka"],
   [/vidhide|minochinos|dintezuvio|dramiyos|vhide|hidephp/i, "VidHide"],
-  [/streamwish|hlswish|strwish|hglink|ghbrisk|ghbrisk|swish/i, "StreamWish"],
+  [/streamwish|hlswish|strwish|hglink|ghbrisk|swish|awish|flaswish|wishembed/i, "StreamWish"],
   [/filemoon|moonplayer/i, "Filemoon"],
   [/filelions|lulustream|luluvdo/i, "Lulu"],
   [/voe/i, "VOE"],
@@ -146,15 +147,55 @@ function headersFor(embedUrl) {
 
 /* ------------------------------------------------- embed69 / vidurl (AES) */
 
+/**
+ * Recorta el array JS `dataLink` contando corchetes.
+ *
+ * El sitio lo escribe como `let dataLink = […];`, pero la referencia lo extrae
+ * buscando literalmente `dataLink = ` (sin exigir declaración). El regex
+ * anterior (`let|var\s+dataLink…`) devolvía null si el HTML venía con
+ * `const dataLink`, sin espacios (`dataLink=[…]`) o sin `;` final, que es
+ * exactamente cómo lo sirven algunos mirrors del player.
+ */
 function extractDataLink(html) {
   var text = String(html || "");
-  var m = text.match(/let\s+dataLink\s*=\s*(\[[\s\S]*?\]);/) || text.match(/var\s+dataLink\s*=\s*(\[[\s\S]*?\]);/);
-  if (!m) return null;
-  try {
-    return JSON.parse(m[1]);
-  } catch (e) {
-    return null;
+  var starts = ["dataLink = ", "dataLink=", "let dataLink", "var dataLink", "const dataLink"];
+  var from = -1;
+  for (var s = 0; s < starts.length && from === -1; s++) {
+    var found = text.indexOf(starts[s]);
+    if (found !== -1) from = text.indexOf("[", found);
   }
+  if (from === -1) return null;
+
+  var depth = 0;
+  var inString = false;
+  var quote = "";
+  var escaped = false;
+  for (var i = from; i < text.length && i < from + 800000; i++) {
+    var ch = text.charAt(i);
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === quote) inString = false;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inString = true;
+      quote = ch;
+      continue;
+    }
+    if (ch === "[") depth += 1;
+    else if (ch === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          return JSON.parse(text.slice(from, i + 1));
+        } catch (e) {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 /** Clave AES: SHA-256(LINK_CHALLENGE + LINK_SALT) o el PoW clásico. */
@@ -181,41 +222,109 @@ function deriveKey(html) {
 }
 
 /** Descifra la lista de embeds de una página vidurl/embed69. */
-function parseVidurlPage(html) {
+function parseVidurlPage(html, options) {
+  var opts = options || {};
   var dataLink = extractDataLink(html);
   if (!dataLink) return [];
   var key = deriveKey(html);
   if (!key) return [];
+  var d = 0;
+  var z = 0;
   var out = [];
   for (var f = 0; f < dataLink.length; f++) {
-    var entry = dataLink[f] || {};
-    var lists = [entry.sortedEmbeds || [], entry.embeds || [], entry.downloadEmbeds || []];
-    for (var l = 0; l < lists.length; l++) {
-      var list = lists[l];
+    var entry = dataLink[f];
+    if (!entry || typeof entry !== "object") continue;
+    var blocks = [entry.sortedEmbeds, entry.embeds, entry.downloadEmbeds];
+    for (var l = 0; l < blocks.length; l++) {
+      var list = blocks[l];
+      if (!list || typeof list.length !== "number") continue;
       for (var e = 0; e < list.length; e++) {
-        var embed = list[e] || {};
-        if (!embed.link) continue;
+        var embed = list[e];
+        if (!embed || typeof embed !== "object" || !embed.link) continue;
+        // sortedEmbeds mezcla "video" y "download"; solo el vídeo se reproduce
+        // (los servidores de descarga dan 403 al resolver).
+        if (embed.type && embed.type !== "video") {
+          d += 1;
+          continue;
+        }
         var plain = cryptoLib.decryptIvPrefixed(embed.link, key);
-        if (!plain || !/^https?:\/\//i.test(plain)) continue;
+        if (!plain || !/^https?:\/\//i.test(plain)) {
+          z += 1;
+          continue;
+        }
         out.push({
           link: plain,
           server: String(embed.servername || "").toLowerCase(),
           lang: String(entry.video_language || "").toUpperCase(),
+          type: embed.type || "video",
         });
       }
     }
   }
+  if (!out.length && (d || z)) {
+    core.log("[vidurl] sin links", "descargas:" + d, "indescifrables:" + z);
+  }
   return out;
 }
 
-/** Pide la página del player y resuelve sus embeds cifrados. */
+/**
+ * Página "video" de embed69 (`/video/<imdb>`), que no usa `dataLink`:
+ * cada idioma es un `<li class="SLD_X" data-lang="n">` con su bandera
+ * `…/lang/LAT.png`, y cada servidor va en un `playServerVast('<url>')` cuyo
+ * `data-lang="n"` lo asocia al idioma. Sin este parser, los proveedores que
+ * caen en la ruta `/video/` se quedaban sin ninguna fuente.
+ *
+ *   { language: "LAT", server: "vidhide", url: "https://…" }
+ */
+function parseVideoPage(html) {
+  var text = String(html || "");
+  var languages = {};
+  var liRe = /<li[^>]*class=["']SLD_[A-Z]["'][^>]*data-lang=["'](\d+)["'][^>]*>\s*<img[^>]*\/lang\/([A-Z]+)\.png/g;
+  var m;
+  while ((m = liRe.exec(text)) !== null) languages[m[1]] = m[2];
+
+  var out = [];
+  var seen = {};
+  var playRe = /playServerVast\(\s*['"]([^'"]+)['"]\s*\)[^>]*?data-lang=["'](\d+)["']/g;
+  while ((m = playRe.exec(text)) !== null) {
+    var url = core.decodeEntities(m[1]).replace(/\\\//g, "/");
+    if (!/^https?:\/\//i.test(url) || seen[url]) continue;
+    seen[url] = true;
+    var host = String(url).replace(/^https?:\/\/([^/]+).*$/i, "$1");
+    var server = host;
+    if (/vidhide/i.test(host)) server = "vidhide";
+    else if (/streamwish|hglink|vibuxer/i.test(host)) server = "streamwish";
+    out.push({ language: languages[m[2]] || "LAT", server: server, url: url });
+  }
+  return out;
+}
+
+/**
+ * streamwish/vibuxer: el reproductor real vive en vibuxer.com con el último
+ * segmento del enlace (así lo hace la implementación de referencia). Sirve para
+ * normalizar antes de resolver.
+ */
+function normalizeStreamwish(url) {
+  var text = String(url || "");
+  var m = text.match(/^https?:\/\/(?:[a-z0-9-]+\.)*(?:streamwish|hglink|hlswish|strwish|awish|flaswish)\.[a-z]+\/(?:e|f|v)\/([A-Za-z0-9]+)/i);
+  if (!m) return url;
+  return "https://vibuxer.com/e/" + m[1];
+}
+
 function resolveVidurlPage(url, options) {
   var opts = options || {};
   return core
     .request(url, { headers: { "User-Agent": UA, Referer: core.originOf(url) + "/" }, timeout: 15000 })
     .then(function (res) {
-      if (!res.ok || !res.text || res.text.indexOf("dataLink") === -1) return [];
-      var embeds = parseVidurlPage(res.text);
+      if (!res.ok || !res.text) return [];
+      // Página con dataLink (formato clásico) o video-page (SLD_/playServerVast).
+      var embeds = res.text.indexOf("dataLink") !== -1 ? parseVidurlPage(res.text) : [];
+      if (!embeds.length) {
+        var videoEmbeds = parseVideoPage(res.text);
+        embeds = videoEmbeds.map(function (e) {
+          return { link: normalizeStreamwish(e.url), lang: e.language, server: e.server };
+        });
+      }
       if (!embeds.length) return [];
       var links = [];
       for (var i = 0; i < embeds.length && links.length < 8; i++) {
@@ -261,22 +370,215 @@ function resolveVidhide(embedUrl) {
   });
 }
 
+/** Los CDN de vimeos/vimeus rechazan el Referer (403): solo User-Agent. */
+var NO_REFERER = { "User-Agent": UA };
+
+/** Extrae el stream del HTML de vimeos (grant nuevo o m3u8 clásico). */
+function vimeosFromHtml(html, baseUrl) {
+  var grant = readGrant(html);
+  if (grant) return videoAppStream(baseUrl, grant.url, grant.credential);
+  var blocks = unpackAll(html);
+  var candidates = [];
+  for (var i = 0; i < blocks.length; i++) candidates = candidates.concat(collectMedia(blocks[i], baseUrl));
+  candidates = candidates.concat(lookupJsonMedia(html)).concat(collectMedia(html, baseUrl));
+  var best = pickBest(candidates.filter(Boolean));
+  if (!best) return null;
+  return videoAppStream(baseUrl, best, null);
+}
+
 function resolveVimeos(embedUrl) {
-  return core.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14000 }).then(function (res) {
+  return core.request(embedUrl, { headers: { "User-Agent": UA }, timeout: 14000 }).then(function (res) {
     if (!res.ok || !res.text) return null;
-    var blocks = unpackAll(res.text);
-    var candidates = [];
-    for (var i = 0; i < blocks.length; i++) candidates = candidates.concat(collectMedia(blocks[i], embedUrl));
-    candidates = candidates.concat(lookupJsonMedia(res.text)).concat(collectMedia(res.text, embedUrl));
-    var best = pickBest(candidates.filter(Boolean));
-    if (!best) return null;
-    return {
-      url: core.absoluteUrl(embedUrl, best),
-      quality: core.qualityFromUrl(best),
-      headers: { "User-Agent": UA, Referer: "https://vimeos.net/" },
-      server: "Vimeos",
-    };
+    var direct = vimeosFromHtml(res.text, embedUrl);
+    if (direct) return direct;
+    // Página con el formulario #playback: hay que enviarlo por POST.
+    var posted = submitPlaybackForm(res.text, embedUrl);
+    if (!posted) return null;
+    return posted.then(function (r2) {
+      if (!r2 || !r2.ok || !r2.text) return null;
+      return vimeosFromHtml(r2.text, embedUrl);
+    });
   });
+}
+
+/**
+ * vimeus.com sirve un `<script type="text/json" id="data">` con la lista de
+ * embeds internos (vidhide, streamwish/vibuxer…). Antes se ignoraba y el
+ * provider no reconocía este host, que es el que usan Cuevana/LaMovie.
+ */
+function resolveVimeusPayload(embedUrl) {
+  return core.request(embedUrl, { headers: { "User-Agent": UA }, timeout: 14000 }).then(function (res) {
+    if (!res.ok || !res.text) return null;
+    var m = res.text.match(
+      /<script[^>]*type=["']text\/json["'][^>]*id=["']data["'][^>]*>([\s\S]*?)<\/script>/i
+    );
+    if (!m) return null;
+    var payload = null;
+    try {
+      payload = JSON.parse(m[1]);
+    } catch (e) {
+      return null;
+    }
+    var list = (payload && payload.embeds) || [];
+    var inner = [];
+    for (var i = 0; i < list.length && inner.length < 4; i++) {
+      var url = String((list[i] && list[i].url) || "");
+      if (!/^https?:\/\//i.test(url)) continue;
+      if (/vimeus/i.test(url)) continue;
+      if (inner.indexOf(url) === -1) inner.push(url);
+    }
+    if (!inner.length) return null;
+    return resolveEmbedList(inner, { concurrency: 2, budgetMs: 14000 }).then(function (resolved) {
+      var first = (resolved || [])[0];
+      if (!first) return null;
+      return {
+        url: first.url,
+        quality: first.quality || core.qualityFromUrl(first.url),
+        headers: joinHeaders(NO_REFERER, first.url),
+        server: first.server || "Vimeus",
+      };
+    });
+  });
+}
+
+/**
+ * videoapp.mov (el player que usan PelisJuanita/LaMovie) no publica el m3u8:
+ * devuelve un HTML con un iframe a vimeos.net, y vimeos puede responder con un
+ * intersticial `#playback` que hay que enviar por POST para obtener el player.
+ *
+ * Dos modos de reproducción conviven:
+ *   · antiguo: el HTML trae el .m3u8 (o un packer con él);
+ *   · nuevo: el HTML trae `{"credential":"<sha256>","url":"….m3u8"}` y el CDN
+ *     exige la cabecera `X-XVS-Playback: <credential>`.
+ */
+function resolveVideoApp(embedUrl) {
+  var noRef = { "User-Agent": UA };
+  return core.request(embedUrl, { headers: noRef, timeout: 14000 }).then(function (res) {
+    if (!res.ok || !res.text) return null;
+
+    // A veces el propio player ya sirve el m3u8.
+    var direct = pickBest(collectMedia(res.text, embedUrl).concat(lookupJsonMedia(res.text)));
+    if (direct) return videoAppStream(embedUrl, direct, null);
+
+    // Modo directo: player.php?server=videoapp sirve el intersticial #playback
+    // en la propia página, sin iframe intermedio (comprobado en cuevanas3.pro).
+    if (/id=["']playback["']/i.test(res.text)) return finishVideoApp(res.text, embedUrl);
+
+    var iframe = res.text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+    if (!iframe) {
+      // Sin iframe pero con un grant/JSON de vídeo: servirlo igual.
+      var grant0 = readGrant(res.text);
+      if (grant0) return videoAppStream(embedUrl, grant0.url, grant0.credential);
+      return null;
+    }
+    var innerUrl = core.absoluteUrl(embedUrl, core.decodeEntities(iframe[1]));
+    if (!innerUrl) return null;
+
+    var origin = "";
+    try {
+      origin = embedUrl.replace(/^(https?:\/\/[^/]+).*$/i, "$1") + "/";
+    } catch (e) {
+      origin = "";
+    }
+
+    return core
+      .request(innerUrl, { headers: { "User-Agent": UA, Referer: origin }, timeout: 14000 })
+      .then(function (inner) {
+        if (!inner.ok || !inner.text) return null;
+        return finishVideoApp(inner.text, innerUrl);
+      });
+  });
+}
+
+/** Grant, intersticial o m3u8 dentro de un HTML que YA está en la mano. */
+function finishVideoApp(html, baseUrl) {
+  var grant = readGrant(html);
+  if (grant) return videoAppStream(baseUrl, grant.url, grant.credential);
+
+  var posted = submitPlaybackForm(html, baseUrl);
+  if (posted) {
+    return posted.then(function (r3) {
+      if (!r3 || !r3.ok || !r3.text) return null;
+      var g2 = readGrant(r3.text);
+      if (g2) return videoAppStream(baseUrl, g2.url, g2.credential);
+      var media = pickBest(collectMedia(r3.text, baseUrl).concat(lookupJsonMedia(r3.text)));
+      return media ? videoAppStream(baseUrl, media, null) : null;
+    });
+  }
+
+  var media2 = pickBest(collectMedia(html, baseUrl).concat(lookupJsonMedia(html)));
+  return media2 ? videoAppStream(baseUrl, media2, null) : null;
+}
+
+/**
+ * Envía el formulario intersticial `#playback` de vimeos (y similares) y
+ * devuelve el HTML resultante. Sin este POST el HTML sólo trae el formulario y
+ * nunca aparece el .m3u8.
+ */
+function submitPlaybackForm(html, pageUrl) {
+  var form = String(html || "").match(/<form[^>]*id=["']playback["'][^>]*>([\s\S]*?)<\/form>/i);
+  if (!form) return null;
+  var action = (form[0].match(/action=["']([^"']+)["']/i) || [])[1] || pageUrl;
+  var pairs = [];
+  var inputRe = /<input\b[^>]*>/gi;
+  var input;
+  while ((input = inputRe.exec(form[1])) !== null) {
+    var name = (input[0].match(/name=["']([^"']*)["']/i) || [])[1];
+    if (!name) continue;
+    var value = (input[0].match(/value=["']([^"']*)["']/i) || [])[1] || "";
+    pairs.push(encodeURIComponent(name) + "=" + encodeURIComponent(core.decodeEntities(value)));
+  }
+  var origin = "";
+  try {
+    origin = pageUrl.replace(/^(https?:\/\/[^/]+).*$/i, "$1");
+  } catch (e) {
+    origin = "";
+  }
+  return core.request(core.absoluteUrl(pageUrl, core.decodeEntities(action)), {
+    method: "POST",
+    headers: {
+      "User-Agent": UA,
+      Referer: pageUrl,
+      Origin: origin,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: pairs.join("&"),
+    timeout: 14000,
+    retries: 0,
+  });
+}
+
+/** `{"credential":"<hex64>","url":" ….m3u8"}` del vimeos nuevo. */
+function readGrant(html) {
+  var text = String(html || "");
+  var credential = (text.match(/"credential"\s*:\s*"([0-9a-f]{64})"/i) || [])[1];
+  var url = (text.match(/"url"\s*:\s*"([^"]+\.m3u8[^"]*)"/i) || [])[1];
+  if (!url) return null;
+  return { credential: credential || null, url: core.decodeEntities(url).replace(/\\\//g, "/") };
+}
+
+function videoAppStream(baseUrl, mediaUrl, credential) {
+  var url = core.absoluteUrl(baseUrl, mediaUrl);
+  var headers = { "User-Agent": UA };
+  if (credential) headers["X-XVS-Playback"] = credential;
+  return {
+    url: url,
+    quality: core.qualityFromUrl(url),
+    headers: headers,
+    server: "Vimeos",
+  };
+}
+
+/** Une cabeceras sin Referer/Origin: `base` manda y nunca se filtra el referer. */
+function joinHeaders(base, unusedUrl) {
+  var out = {};
+  for (var key in base) {
+    if (Object.prototype.hasOwnProperty.call(base, key)) {
+      if (/^referer$|^origin$/i.test(key)) continue;
+      out[key] = base[key];
+    }
+  }
+  return out;
 }
 
 function resolvePacked(embedUrl, label) {
@@ -368,6 +670,7 @@ function pickVoeUrl(text, base) {
 }
 
 function resolveGeneric(embedUrl, depth) {
+
   var level = depth === undefined ? 1 : depth;
   return core.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14000 }).then(function (res) {
     if (!res.ok || !res.text) return null;
@@ -438,6 +741,15 @@ function pickBest(list) {
 
 function detectResolver(url) {
   var u = String(url || "");
+  // player.php?server=… de Cuevana: el host visible es el del sitio, así que
+  // hay que mirar el parámetro `server=` para saber qué resolver.
+  var serverParam = (u.match(/[?&]server=([^&]+)/i) || [])[1] || "";
+  if (/^videoapp/i.test(serverParam)) return resolveVideoApp;
+  if (/^vimeos/i.test(serverParam)) return resolveVimeos;
+  // videoapp.mov es el player-envoltorio de PelisJuanita/LaMovie.
+  if (/videoapp\.(mov|zip|com\/e)/i.test(u)) return resolveVideoApp;
+  // vimeus (host vivo) antes que vimeos: son dominios distintos.
+  if (/vimeus/i.test(u)) return resolveVimeusPayload;
   if (/vimeos/i.test(u)) return resolveVimeos;
   if (/vidhide|minochinos|dintezuvio|dramiyos|hidephp|vhide/i.test(u)) return resolveVidhide;
   if (/waaw|netu/i.test(u)) return resolveNetu;
@@ -519,6 +831,8 @@ module.exports = {
   pickBest: pickBest,
   resolveVidhide: resolveVidhide,
   resolveVimeos: resolveVimeos,
+  resolveVimeus: resolveVimeusPayload,
+  resolveVideoApp: resolveVideoApp,
   resolveNetu: resolveNetu,
   resolveVoe: resolveVoe,
   resolvePacked: resolvePacked,
@@ -526,6 +840,8 @@ module.exports = {
   resolveVidurlPage: resolveVidurlPage,
   parseVidurlPage: parseVidurlPage,
   extractDataLink: extractDataLink,
+  parseVideoPage: parseVideoPage,
+  normalizeStreamwish: normalizeStreamwish,
   deriveKey: deriveKey,
   resolveOne: resolveOne,
   resolveEmbedList: resolveEmbedList,

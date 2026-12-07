@@ -10,6 +10,7 @@
  */
 var core = require("../lib/core.js");
 var players = require("../lib/players.js");
+var resolvers = require("../lib/resolvers.js");
 var subs = require("../lib/subs.js");
 
 var BASE = "https://pelisjuanita.org";
@@ -61,9 +62,10 @@ function findEntry(tmdbId, tmdb, isMovie) {
   var titles = core.searchTitles(tmdb);
   var index = 0;
 
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= titles.length) return Promise.resolve(null);
-    return search(titles[index++]).then(function (items) {
+    if (index >= titles.length || budget.expired()) return Promise.resolve(null);
+    return budget.guard(search(titles[index++]), []).then(function (items) {
       var exact = null;
       for (var i = 0; i < items.length; i++) {
         if (String(items[i].tmdbId) === String(tmdbId)) {
@@ -138,18 +140,31 @@ function embedsOf(html, pageUrl) {
   return found;
 }
 
+/**
+ * Hosts que necesitan un flujo propio (no basta con leer iframes del HTML).
+ * videoapp.mov: iframe -> vimeos -> formulario #playback por POST -> m3u8, y el
+ * CDN puede exigir la cabecera X-XVS-Playback. Si se resolviera "a mano" aquí
+ * se perderían el POST y la credencial, y el stream daría 403.
+ */
+var DEDICATED = /videoapp\.(mov|zip)|vimeus\.|vimeos\./i;
+
 function playerStreams(playerUrl, referer) {
   if (!playerUrl) return Promise.resolve([]);
+  if (DEDICATED.test(playerUrl)) {
+    return resolvers.resolveOne(playerUrl).then(function (one) {
+      return one ? [one] : [];
+    });
+  }
   var headers = { "User-Agent": core.UA, Referer: referer || BASE + "/" };
   return core.request(playerUrl, { headers: headers, timeout: 16000 }).then(function (res) {
     if (!res || !res.text) return [];
-    var direct = players.resolvers.collectMedia(res.text, playerUrl);
+    var direct = resolvers.collectMedia(res.text, playerUrl);
     if (direct.length) {
-      return players.resolvers.resolveEmbedList(direct.slice(0, 2), { concurrency: 2, budgetMs: 12000 });
+      return resolvers.resolveEmbedList(direct.slice(0, 2), { concurrency: 2, budgetMs: 12000 });
     }
     var embeds = embedsOf(res.text, playerUrl);
     if (!embeds.length) return [];
-    return players.resolvers.resolveEmbedList(embeds, { concurrency: 4, budgetMs: 18000 });
+    return resolvers.resolveEmbedList(embeds, { concurrency: 4, budgetMs: 18000 });
   });
 }
 

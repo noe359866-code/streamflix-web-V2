@@ -48,10 +48,11 @@ function search(query) {
 function findEntry(tmdb, isMovie) {
   var titles = core.searchTitles(tmdb);
   var index = 0;
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= titles.length) return Promise.resolve(null);
-    return search(titles[index++]).then(function (results) {
-      return core.pickCandidate(results, tmdb, isMovie, 40) || step();
+    if (index >= titles.length || budget.expired()) return Promise.resolve(null);
+    return budget.guard(search(titles[index++]), []).then(function (results) {
+      return core.pickCandidate(results || [], tmdb, isMovie, 40) || step();
     });
   }
   return step();
@@ -118,8 +119,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     })
     .then(function (list) {
       var streams = [];
-      for (var i = 0; i < (list || []).length; i++) {
-        var item = list[i];
+      var ordered = core.sortByLang(list);
+      for (var i = 0; i < ordered.length; i++) {
+        var item = ordered[i];
         if (!item || !item.url) continue;
         var quality = item.quality || core.qualityFromUrl(item.url);
         var lang = players.langLabel(item.lang);

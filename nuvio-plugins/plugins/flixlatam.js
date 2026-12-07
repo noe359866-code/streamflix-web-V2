@@ -50,12 +50,13 @@ function findEntry(tmdb, isMovie) {
   var titles = core.searchTitles(tmdb);
   var index = 0;
 
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= titles.length) return Promise.resolve(null);
+    if (index >= titles.length || budget.expired()) return Promise.resolve(null);
     var query = titles[index++];
-    return search(query).then(function (results) {
-      core.log("[FlixLatam] búsqueda", query, "->", results.length);
-      return core.pickCandidate(results, tmdb, isMovie, 40) || step();
+    return budget.guard(search(query), []).then(function (results) {
+      core.log("[FlixLatam] búsqueda", query, "->", (results || []).length);
+      return core.pickCandidate(results || [], tmdb, isMovie, 40) || step();
     });
   }
 

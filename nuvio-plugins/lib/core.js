@@ -76,6 +76,57 @@ function merge() {
 }
 
 /**
+ * Orden estable de streams por idioma preferido: Latino > Castellano >
+ * Subtitulado > resto. El API de los sitios no garantiza orden, así que sin
+ * esto el primer resultado podía ser un subtitulado aunque existiera el latino.
+ */
+var LANG_ORDER = { LAT: 0, LATINO: 0, ESP: 1, CASTELLANO: 1, SUB: 2, VOSE: 2, ENG: 3 };
+
+function langRank(lang) {
+  var key = String(lang || "").toUpperCase();
+  return Object.prototype.hasOwnProperty.call(LANG_ORDER, key) ? LANG_ORDER[key] : 9;
+}
+
+function sortByLang(list) {
+  return (list || []).slice().sort(function (a, b) {
+    var ra = langRank(a && (a.lang || a.language));
+    var rb = langRank(b && (b.lang || b.language));
+    return ra === rb ? 0 : ra < rb ? -1 : 1;
+  });
+}
+
+/**
+ * Presupuesto de tiempo para una búsqueda.
+ *
+ * Los sitios se prueban en serie (varios títulos, varios slugs, varios tipos de
+ * post). Sin tope, un sitio lento podía encadenar 6 peticiones de 11 s y pasar
+ * de un minuto; Nuvio corta el provider y el usuario acaba sin resultados.
+ *
+ *   var budget = core.deadline(9000);
+ *   while (!budget.expired()) { … }
+ *   budget.guard(promise, [])   // resuelve `[]` si se acaba el tiempo
+ */
+function deadline(ms) {
+  var started = Date.now();
+  // Ojo con `ms || 9000`: un 0 explícito es un presupuesto agotado, no "sin
+  // valor". Se distingue undefined/null de 0.
+  var total = ms === undefined || ms === null ? 9000 : Math.max(0, Number(ms) || 0);
+  return {
+    left: function () {
+      return Math.max(0, total - (Date.now() - started));
+    },
+    expired: function () {
+      return Date.now() - started >= total;
+    },
+    guard: function (promise, fallback) {
+      var left = this.left();
+      if (left <= 0) return Promise.resolve(fallback);
+      return withTimeout(promise, left, fallback);
+    },
+  };
+}
+
+/**
  * Petición HTTP con reintentos y cabeceras de navegador.
  * Devuelve { ok, status, url, text, headers } y nunca lanza salvo que se pida.
  */
@@ -496,6 +547,9 @@ module.exports = {
   log: log,
   sleep: sleep,
   withTimeout: withTimeout,
+  deadline: deadline,
+  langRank: langRank,
+  sortByLang: sortByLang,
   merge: merge,
   request: request,
   requestJson: requestJson,

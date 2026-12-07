@@ -144,17 +144,18 @@ function findAnime(tmdb, isMovie, targetSeason) {
   var bestScore = -9999;
   var index = 0;
 
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= targets.length) {
+    if (index >= targets.length || budget.expired()) {
       var minimum = isMovie ? 280 : 650;
       core.log("[LatAnime] mejor", best && best.title, bestScore);
       return Promise.resolve(best && bestScore >= minimum ? best : null);
     }
     var query = targets[index++];
-    return core
-      .request(BASE + "/buscar?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 })
+    return budget
+      .guard(core.request(BASE + "/buscar?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 }), { ok: false })
       .then(function (res) {
-        var list = res.ok ? parseSearch(res.text) : [];
+        var list = res && res.ok ? parseSearch(res.text) : [];
         for (var i = 0; i < list.length; i++) {
           if (!isEpisodeEntry(list[i].title, targetSeason, isMovie)) continue;
           var score = scoreTitle(list[i].title, targets);
@@ -308,8 +309,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     })
     .then(function (list) {
       var streams = [];
-      for (var i = 0; i < (list || []).length; i++) {
-        var item = list[i];
+      var ordered = core.sortByLang(list);
+      for (var i = 0; i < ordered.length; i++) {
+        var item = ordered[i];
         if (!item || !item.url) continue;
         var quality = item.quality || qualityOf(item.url);
         var server = item.server || embedKind(item.url);

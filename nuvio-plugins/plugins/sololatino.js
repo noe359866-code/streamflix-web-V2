@@ -6,7 +6,7 @@
  *   serie:   ficha -> panel data-season-panel="<n>" -> a.ep-item (o por número)
  *   ficha:   data-server-url (directo) o button.server-btn (sin "premium")
  *            -> POST /api/player-url { t } + X-CSRF-TOKEN / Cookie -> { url }
- *   respaldo: Embed69 (https://embed69.org/f/<imdb>[-T x EE]) cifrado AES.
+ *   respaldo: Embed69 (https://embed69.org/video/<imdb>[-T x EE]) cifrado AES.
  *   Cada embed pasa por lib/resolvers.js (VOE, StreamWish, VidHide, Vimeus…).
  *
  * Subtítulos: los que el sitio publica en su reproductor (*.vtt junto al
@@ -113,13 +113,14 @@ function findEntry(tmdb, isMovie) {
     return bestScore >= 0.8 ? best : null;
   }
 
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= titles.length) return Promise.resolve(null);
+    if (index >= titles.length || budget.expired()) return Promise.resolve(null);
     var query = titles[index++];
-    return core
-      .request(BASE + "/buscar?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 })
+    return budget
+      .guard(core.request(BASE + "/buscar?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 }), { ok: false })
       .then(function (res) {
-        var found = res.ok ? byScore(parseSearch(res.text, isMovie)) : null;
+        var found = res && res.ok ? byScore(parseSearch(res.text, isMovie)) : null;
         return found || step();
       })
       .catch(function () {
@@ -266,13 +267,21 @@ function siteServers(pageUrl) {
   });
 }
 
-/** Respaldo: el catálogo de Embed69 indexado por IMDb. */
+/**
+ * Respaldo: el catálogo de Embed69 indexado por IMDb.
+ *
+ * La ruta vigente es `/video/<imdb>[-<T>x<EE>]` (la que usa también el provider
+ * de referencia para este mismo sitio). `/f/<imdb>` es la antigua y ya no
+ * publica los `dataLink`, así que se prueba la nueva primero y la vieja después
+ * solo por si el sitio vuelve atrás.
+ */
 function embed69Urls(tmdb, isMovie, season, episode) {
   var imdb = (tmdb && tmdb.imdb) || "";
   if (!imdb) return [];
-  if (isMovie) return ["https://embed69.org/f/" + imdb];
   var ep = episode < 10 ? "0" + episode : String(episode);
-  return ["https://embed69.org/f/" + imdb + "-" + season + "x" + ep];
+  var video = isMovie ? "/video/" + imdb : "/video/" + imdb + "-" + season + "x" + ep;
+  var legacy = isMovie ? "/f/" + imdb : "/f/" + imdb + "-" + season + "x" + ep;
+  return ["https://embed69.org" + video, "https://embed69.org" + legacy];
 }
 
 function resolveTarget(target) {

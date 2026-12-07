@@ -170,6 +170,9 @@ function bySlug(postType, slug) {
 function findPost(tmdb, isMovie) {
   var titles = core.searchTitles(tmdb);
   var types = isMovie ? TYPES.movie : TYPES.series;
+  // Tope global: sin él, 2 tipos x 3 slugs + 4 búsquedas de 11 s podían pasar
+  // de 100 s de reloj, y Nuvio corta el provider antes de devolver nada.
+  var budget = core.deadline(9000);
 
   // 1) slug directo: título es + año, luego el título original (es el que usa el sitio).
   var slugs = [];
@@ -183,7 +186,8 @@ function findPost(tmdb, isMovie) {
       for (var i = 0; i < slugs.length; i++) {
         (function (slug) {
           chain = chain.then(function (hit) {
-            return hit || bySlug(postType, slug);
+            if (hit || budget.expired()) return hit || null;
+            return budget.guard(bySlug(postType, slug), null);
           });
         })(slugs[i]);
       }
@@ -198,11 +202,13 @@ function findPost(tmdb, isMovie) {
     for (var i = 0; i < titles.length && i < 4; i++) {
       (function (query, postType) {
         searchChain = searchChain.then(function () {
-          if (found) return null;
-          return searchApi(query, postType, 1).then(function (posts) {
-            found = pickPost(posts, tmdb, isMovie);
-            return null;
-          });
+          if (found || budget.expired()) return null;
+          return budget
+            .guard(searchApi(query, postType, 1), [])
+            .then(function (posts) {
+              found = pickPost(posts || [], tmdb, isMovie);
+              return null;
+            });
         });
       })(titles[i], types[0]);
     }
@@ -249,10 +255,15 @@ function pickEmbeds(postId) {
       var embed = list[i] || {};
       var target = embed.url || embed.link || "";
       if (!target || /^magnet:/i.test(target)) continue;
-      if (seen[target]) continue;
-      seen[target] = true;
+      // El API lista también su propio reproductor interno
+      // (BASE + "/embed.html?..."), que no lo es: sólo devuelve otra página.
+      // La implementación de referencia lo excluye igual.
+      var absolute = core.absoluteUrl(BASE, target);
+      if (!absolute || absolute.indexOf(BASE + "/embed.html") === 0) continue;
+      if (seen[absolute]) continue;
+      seen[absolute] = true;
       out.push({
-        url: core.absoluteUrl(BASE, target),
+        url: absolute,
         lang: langCode(embed.language || embed.lang || embed.legacyLanguageLabel || ""),
         quality: qualityFromText(embed.quality),
         server: String(embed.server || "").trim(),
@@ -322,8 +333,10 @@ function getStreams(tmdbId, mediaType, season, episode) {
     })
     .then(function (list) {
       var streams = [];
-      for (var i = 0; i < (list || []).length; i++) {
-        var item = list[i];
+      // Latino primero: el API mezcla idiomas y no los ordena.
+      var ordered = core.sortByLang(list);
+      for (var i = 0; i < ordered.length; i++) {
+        var item = ordered[i];
         if (!item || !item.url) continue;
         var quality = item.quality || qualityOf(item.url);
         var server = item.server || resolvers.serverLabel(item.url);

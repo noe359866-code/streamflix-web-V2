@@ -71,6 +71,36 @@ var require_core = __commonJS({
       }
       return out;
     }
+    var LANG_ORDER = { LAT: 0, LATINO: 0, ESP: 1, CASTELLANO: 1, SUB: 2, VOSE: 2, ENG: 3 };
+    function langRank(lang) {
+      var key = String(lang || "").toUpperCase();
+      return Object.prototype.hasOwnProperty.call(LANG_ORDER, key) ? LANG_ORDER[key] : 9;
+    }
+    function sortByLang(list) {
+      return (list || []).slice().sort(function(a, b) {
+        var ra = langRank(a && (a.lang || a.language));
+        var rb = langRank(b && (b.lang || b.language));
+        return ra === rb ? 0 : ra < rb ? -1 : 1;
+      });
+    }
+    function deadline(ms) {
+      var started = Date.now();
+      var total = ms === void 0 || ms === null ? 9e3 : Math.max(0, Number(ms) || 0);
+      return {
+        left: function() {
+          return Math.max(0, total - (Date.now() - started));
+        },
+        expired: function() {
+          return Date.now() - started >= total;
+        },
+        guard: function(promise, fallback) {
+          var left = this.left();
+          if (left <= 0)
+            return Promise.resolve(fallback);
+          return withTimeout(promise, left, fallback);
+        }
+      };
+    }
     function request(url, opts) {
       var o = opts || {};
       var headers = merge(
@@ -436,6 +466,9 @@ var require_core = __commonJS({
       log,
       sleep,
       withTimeout,
+      deadline,
+      langRank,
+      sortByLang,
       merge,
       request,
       requestJson,
@@ -1156,10 +1189,11 @@ var require_resolvers = __commonJS({
     var cryptoLib = require_crypto();
     var UA = core2.UA;
     var HOST_LABELS = [
+      [/vimeus/i, "Vimeus"],
       [/vimeos/i, "Vimeos"],
       [/mokame|mokahy/i, "Moka"],
       [/vidhide|minochinos|dintezuvio|dramiyos|vhide|hidephp/i, "VidHide"],
-      [/streamwish|hlswish|strwish|hglink|ghbrisk|ghbrisk|swish/i, "StreamWish"],
+      [/streamwish|hlswish|strwish|hglink|ghbrisk|swish|awish|flaswish|wishembed/i, "StreamWish"],
       [/filemoon|moonplayer/i, "Filemoon"],
       [/filelions|lulustream|luluvdo/i, "Lulu"],
       [/voe/i, "VOE"],
@@ -1280,14 +1314,49 @@ var require_resolvers = __commonJS({
     }
     function extractDataLink(html) {
       var text = String(html || "");
-      var m = text.match(/let\s+dataLink\s*=\s*(\[[\s\S]*?\]);/) || text.match(/var\s+dataLink\s*=\s*(\[[\s\S]*?\]);/);
-      if (!m)
-        return null;
-      try {
-        return JSON.parse(m[1]);
-      } catch (e) {
-        return null;
+      var starts = ["dataLink = ", "dataLink=", "let dataLink", "var dataLink", "const dataLink"];
+      var from = -1;
+      for (var s = 0; s < starts.length && from === -1; s++) {
+        var found = text.indexOf(starts[s]);
+        if (found !== -1)
+          from = text.indexOf("[", found);
       }
+      if (from === -1)
+        return null;
+      var depth = 0;
+      var inString = false;
+      var quote = "";
+      var escaped = false;
+      for (var i = from; i < text.length && i < from + 8e5; i++) {
+        var ch = text.charAt(i);
+        if (inString) {
+          if (escaped)
+            escaped = false;
+          else if (ch === "\\")
+            escaped = true;
+          else if (ch === quote)
+            inString = false;
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          inString = true;
+          quote = ch;
+          continue;
+        }
+        if (ch === "[")
+          depth += 1;
+        else if (ch === "]") {
+          depth -= 1;
+          if (depth === 0) {
+            try {
+              return JSON.parse(text.slice(from, i + 1));
+            } catch (e) {
+              return null;
+            }
+          }
+        }
+      }
+      return null;
     }
     function deriveKey(html) {
       var text = String(html || "");
@@ -1311,42 +1380,97 @@ var require_resolvers = __commonJS({
       }
       return null;
     }
-    function parseVidurlPage(html) {
+    function parseVidurlPage(html, options) {
+      var opts = options || {};
       var dataLink = extractDataLink(html);
       if (!dataLink)
         return [];
       var key = deriveKey(html);
       if (!key)
         return [];
+      var d = 0;
+      var z = 0;
       var out = [];
       for (var f = 0; f < dataLink.length; f++) {
-        var entry = dataLink[f] || {};
-        var lists = [entry.sortedEmbeds || [], entry.embeds || [], entry.downloadEmbeds || []];
-        for (var l = 0; l < lists.length; l++) {
-          var list = lists[l];
+        var entry = dataLink[f];
+        if (!entry || typeof entry !== "object")
+          continue;
+        var blocks = [entry.sortedEmbeds, entry.embeds, entry.downloadEmbeds];
+        for (var l = 0; l < blocks.length; l++) {
+          var list = blocks[l];
+          if (!list || typeof list.length !== "number")
+            continue;
           for (var e = 0; e < list.length; e++) {
-            var embed = list[e] || {};
-            if (!embed.link)
+            var embed = list[e];
+            if (!embed || typeof embed !== "object" || !embed.link)
               continue;
+            if (embed.type && embed.type !== "video") {
+              d += 1;
+              continue;
+            }
             var plain = cryptoLib.decryptIvPrefixed(embed.link, key);
-            if (!plain || !/^https?:\/\//i.test(plain))
+            if (!plain || !/^https?:\/\//i.test(plain)) {
+              z += 1;
               continue;
+            }
             out.push({
               link: plain,
               server: String(embed.servername || "").toLowerCase(),
-              lang: String(entry.video_language || "").toUpperCase()
+              lang: String(entry.video_language || "").toUpperCase(),
+              type: embed.type || "video"
             });
           }
         }
       }
+      if (!out.length && (d || z)) {
+        core2.log("[vidurl] sin links", "descargas:" + d, "indescifrables:" + z);
+      }
       return out;
+    }
+    function parseVideoPage(html) {
+      var text = String(html || "");
+      var languages = {};
+      var liRe = /<li[^>]*class=["']SLD_[A-Z]["'][^>]*data-lang=["'](\d+)["'][^>]*>\s*<img[^>]*\/lang\/([A-Z]+)\.png/g;
+      var m;
+      while ((m = liRe.exec(text)) !== null)
+        languages[m[1]] = m[2];
+      var out = [];
+      var seen = {};
+      var playRe = /playServerVast\(\s*['"]([^'"]+)['"]\s*\)[^>]*?data-lang=["'](\d+)["']/g;
+      while ((m = playRe.exec(text)) !== null) {
+        var url = core2.decodeEntities(m[1]).replace(/\\\//g, "/");
+        if (!/^https?:\/\//i.test(url) || seen[url])
+          continue;
+        seen[url] = true;
+        var host = String(url).replace(/^https?:\/\/([^/]+).*$/i, "$1");
+        var server = host;
+        if (/vidhide/i.test(host))
+          server = "vidhide";
+        else if (/streamwish|hglink|vibuxer/i.test(host))
+          server = "streamwish";
+        out.push({ language: languages[m[2]] || "LAT", server, url });
+      }
+      return out;
+    }
+    function normalizeStreamwish(url) {
+      var text = String(url || "");
+      var m = text.match(/^https?:\/\/(?:[a-z0-9-]+\.)*(?:streamwish|hglink|hlswish|strwish|awish|flaswish)\.[a-z]+\/(?:e|f|v)\/([A-Za-z0-9]+)/i);
+      if (!m)
+        return url;
+      return "https://vibuxer.com/e/" + m[1];
     }
     function resolveVidurlPage(url, options) {
       var opts = options || {};
       return core2.request(url, { headers: { "User-Agent": UA, Referer: core2.originOf(url) + "/" }, timeout: 15e3 }).then(function(res) {
-        if (!res.ok || !res.text || res.text.indexOf("dataLink") === -1)
+        if (!res.ok || !res.text)
           return [];
-        var embeds = parseVidurlPage(res.text);
+        var embeds = res.text.indexOf("dataLink") !== -1 ? parseVidurlPage(res.text) : [];
+        if (!embeds.length) {
+          var videoEmbeds = parseVideoPage(res.text);
+          embeds = videoEmbeds.map(function(e) {
+            return { link: normalizeStreamwish(e.url), lang: e.language, server: e.server };
+          });
+        }
         if (!embeds.length)
           return [];
         var links = [];
@@ -1392,25 +1516,195 @@ var require_resolvers = __commonJS({
         };
       });
     }
+    var NO_REFERER = { "User-Agent": UA };
+    function vimeosFromHtml(html, baseUrl) {
+      var grant = readGrant(html);
+      if (grant)
+        return videoAppStream(baseUrl, grant.url, grant.credential);
+      var blocks = unpackAll(html);
+      var candidates = [];
+      for (var i = 0; i < blocks.length; i++)
+        candidates = candidates.concat(collectMedia(blocks[i], baseUrl));
+      candidates = candidates.concat(lookupJsonMedia(html)).concat(collectMedia(html, baseUrl));
+      var best = pickBest(candidates.filter(Boolean));
+      if (!best)
+        return null;
+      return videoAppStream(baseUrl, best, null);
+    }
     function resolveVimeos(embedUrl) {
-      return core2.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14e3 }).then(function(res) {
+      return core2.request(embedUrl, { headers: { "User-Agent": UA }, timeout: 14e3 }).then(function(res) {
         if (!res.ok || !res.text)
           return null;
-        var blocks = unpackAll(res.text);
-        var candidates = [];
-        for (var i = 0; i < blocks.length; i++)
-          candidates = candidates.concat(collectMedia(blocks[i], embedUrl));
-        candidates = candidates.concat(lookupJsonMedia(res.text)).concat(collectMedia(res.text, embedUrl));
-        var best = pickBest(candidates.filter(Boolean));
-        if (!best)
+        var direct = vimeosFromHtml(res.text, embedUrl);
+        if (direct)
+          return direct;
+        var posted = submitPlaybackForm(res.text, embedUrl);
+        if (!posted)
           return null;
-        return {
-          url: core2.absoluteUrl(embedUrl, best),
-          quality: core2.qualityFromUrl(best),
-          headers: { "User-Agent": UA, Referer: "https://vimeos.net/" },
-          server: "Vimeos"
-        };
+        return posted.then(function(r2) {
+          if (!r2 || !r2.ok || !r2.text)
+            return null;
+          return vimeosFromHtml(r2.text, embedUrl);
+        });
       });
+    }
+    function resolveVimeusPayload(embedUrl) {
+      return core2.request(embedUrl, { headers: { "User-Agent": UA }, timeout: 14e3 }).then(function(res) {
+        if (!res.ok || !res.text)
+          return null;
+        var m = res.text.match(
+          /<script[^>]*type=["']text\/json["'][^>]*id=["']data["'][^>]*>([\s\S]*?)<\/script>/i
+        );
+        if (!m)
+          return null;
+        var payload = null;
+        try {
+          payload = JSON.parse(m[1]);
+        } catch (e) {
+          return null;
+        }
+        var list = payload && payload.embeds || [];
+        var inner = [];
+        for (var i = 0; i < list.length && inner.length < 4; i++) {
+          var url = String(list[i] && list[i].url || "");
+          if (!/^https?:\/\//i.test(url))
+            continue;
+          if (/vimeus/i.test(url))
+            continue;
+          if (inner.indexOf(url) === -1)
+            inner.push(url);
+        }
+        if (!inner.length)
+          return null;
+        return resolveEmbedList(inner, { concurrency: 2, budgetMs: 14e3 }).then(function(resolved) {
+          var first = (resolved || [])[0];
+          if (!first)
+            return null;
+          return {
+            url: first.url,
+            quality: first.quality || core2.qualityFromUrl(first.url),
+            headers: joinHeaders(NO_REFERER, first.url),
+            server: first.server || "Vimeus"
+          };
+        });
+      });
+    }
+    function resolveVideoApp(embedUrl) {
+      var noRef = { "User-Agent": UA };
+      return core2.request(embedUrl, { headers: noRef, timeout: 14e3 }).then(function(res) {
+        if (!res.ok || !res.text)
+          return null;
+        var direct = pickBest(collectMedia(res.text, embedUrl).concat(lookupJsonMedia(res.text)));
+        if (direct)
+          return videoAppStream(embedUrl, direct, null);
+        if (/id=["']playback["']/i.test(res.text))
+          return finishVideoApp(res.text, embedUrl);
+        var iframe = res.text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+        if (!iframe) {
+          var grant0 = readGrant(res.text);
+          if (grant0)
+            return videoAppStream(embedUrl, grant0.url, grant0.credential);
+          return null;
+        }
+        var innerUrl = core2.absoluteUrl(embedUrl, core2.decodeEntities(iframe[1]));
+        if (!innerUrl)
+          return null;
+        var origin = "";
+        try {
+          origin = embedUrl.replace(/^(https?:\/\/[^/]+).*$/i, "$1") + "/";
+        } catch (e) {
+          origin = "";
+        }
+        return core2.request(innerUrl, { headers: { "User-Agent": UA, Referer: origin }, timeout: 14e3 }).then(function(inner) {
+          if (!inner.ok || !inner.text)
+            return null;
+          return finishVideoApp(inner.text, innerUrl);
+        });
+      });
+    }
+    function finishVideoApp(html, baseUrl) {
+      var grant = readGrant(html);
+      if (grant)
+        return videoAppStream(baseUrl, grant.url, grant.credential);
+      var posted = submitPlaybackForm(html, baseUrl);
+      if (posted) {
+        return posted.then(function(r3) {
+          if (!r3 || !r3.ok || !r3.text)
+            return null;
+          var g2 = readGrant(r3.text);
+          if (g2)
+            return videoAppStream(baseUrl, g2.url, g2.credential);
+          var media = pickBest(collectMedia(r3.text, baseUrl).concat(lookupJsonMedia(r3.text)));
+          return media ? videoAppStream(baseUrl, media, null) : null;
+        });
+      }
+      var media2 = pickBest(collectMedia(html, baseUrl).concat(lookupJsonMedia(html)));
+      return media2 ? videoAppStream(baseUrl, media2, null) : null;
+    }
+    function submitPlaybackForm(html, pageUrl) {
+      var form = String(html || "").match(/<form[^>]*id=["']playback["'][^>]*>([\s\S]*?)<\/form>/i);
+      if (!form)
+        return null;
+      var action = (form[0].match(/action=["']([^"']+)["']/i) || [])[1] || pageUrl;
+      var pairs = [];
+      var inputRe = /<input\b[^>]*>/gi;
+      var input;
+      while ((input = inputRe.exec(form[1])) !== null) {
+        var name = (input[0].match(/name=["']([^"']*)["']/i) || [])[1];
+        if (!name)
+          continue;
+        var value = (input[0].match(/value=["']([^"']*)["']/i) || [])[1] || "";
+        pairs.push(encodeURIComponent(name) + "=" + encodeURIComponent(core2.decodeEntities(value)));
+      }
+      var origin = "";
+      try {
+        origin = pageUrl.replace(/^(https?:\/\/[^/]+).*$/i, "$1");
+      } catch (e) {
+        origin = "";
+      }
+      return core2.request(core2.absoluteUrl(pageUrl, core2.decodeEntities(action)), {
+        method: "POST",
+        headers: {
+          "User-Agent": UA,
+          Referer: pageUrl,
+          Origin: origin,
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: pairs.join("&"),
+        timeout: 14e3,
+        retries: 0
+      });
+    }
+    function readGrant(html) {
+      var text = String(html || "");
+      var credential = (text.match(/"credential"\s*:\s*"([0-9a-f]{64})"/i) || [])[1];
+      var url = (text.match(/"url"\s*:\s*"([^"]+\.m3u8[^"]*)"/i) || [])[1];
+      if (!url)
+        return null;
+      return { credential: credential || null, url: core2.decodeEntities(url).replace(/\\\//g, "/") };
+    }
+    function videoAppStream(baseUrl, mediaUrl, credential) {
+      var url = core2.absoluteUrl(baseUrl, mediaUrl);
+      var headers = { "User-Agent": UA };
+      if (credential)
+        headers["X-XVS-Playback"] = credential;
+      return {
+        url,
+        quality: core2.qualityFromUrl(url),
+        headers,
+        server: "Vimeos"
+      };
+    }
+    function joinHeaders(base, unusedUrl) {
+      var out = {};
+      for (var key in base) {
+        if (Object.prototype.hasOwnProperty.call(base, key)) {
+          if (/^referer$|^origin$/i.test(key))
+            continue;
+          out[key] = base[key];
+        }
+      }
+      return out;
     }
     function resolvePacked(embedUrl, label) {
       return core2.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14e3 }).then(function(res) {
@@ -1571,6 +1865,15 @@ var require_resolvers = __commonJS({
     }
     function detectResolver(url) {
       var u = String(url || "");
+      var serverParam = (u.match(/[?&]server=([^&]+)/i) || [])[1] || "";
+      if (/^videoapp/i.test(serverParam))
+        return resolveVideoApp;
+      if (/^vimeos/i.test(serverParam))
+        return resolveVimeos;
+      if (/videoapp\.(mov|zip|com\/e)/i.test(u))
+        return resolveVideoApp;
+      if (/vimeus/i.test(u))
+        return resolveVimeusPayload;
       if (/vimeos/i.test(u))
         return resolveVimeos;
       if (/vidhide|minochinos|dintezuvio|dramiyos|hidephp|vhide/i.test(u))
@@ -1652,6 +1955,8 @@ var require_resolvers = __commonJS({
       pickBest,
       resolveVidhide,
       resolveVimeos,
+      resolveVimeus: resolveVimeusPayload,
+      resolveVideoApp,
       resolveNetu,
       resolveVoe,
       resolvePacked,
@@ -1659,6 +1964,8 @@ var require_resolvers = __commonJS({
       resolveVidurlPage,
       parseVidurlPage,
       extractDataLink,
+      parseVideoPage,
+      normalizeStreamwish,
       deriveKey,
       resolveOne,
       resolveEmbedList
@@ -2077,13 +2384,14 @@ function findPost(tmdb, isMovie) {
   var types = isMovie ? TYPES.movie : TYPES.series;
   var found = null;
   var chain = Promise.resolve();
+  var budget = core.deadline(9e3);
   for (var i = 0; i < titles.length; i++) {
     (function(query) {
       chain = chain.then(function() {
-        if (found)
+        if (found || budget.expired())
           return null;
-        return searchApi(query, types, 1).then(function(posts) {
-          found = pickPost(posts, tmdb, isMovie);
+        return budget.guard(searchApi(query, types, 1), []).then(function(posts) {
+          found = pickPost(posts || [], tmdb, isMovie);
           return null;
         });
       });
@@ -2199,22 +2507,42 @@ function pickEmbeds(postId) {
     return [];
   });
 }
+var DEDICATED_HOST = /videoapp\.(mov|zip)|vimeos\.|vimeus\./i;
+var HOST_HINT = /https?:\/\/(?:[a-z0-9-]+\.)*(?:voe|streamwish|hlswish|filemoon|vidhide|streamtape|dood|uqload|vimeos|vimeus|mixdrop|vidara|vibuxer|videoapp|waaw|netu)\.[a-z]{2,}(?::\d+)?\/[^\s"'<>()\\]*/i;
 function unwrapPlayer(item) {
   var target = item.url;
   if (!/player\.php|\/e\/|embed/i.test(target) || /\.(m3u8|mp4)/i.test(target)) {
     return Promise.resolve(item);
   }
+  if (DEDICATED_HOST.test(target)) {
+    return Promise.resolve(item);
+  }
   return core.request(target, { headers: core.merge(HEADERS, { Accept: "text/html", Referer: BASE + "/" }), timeout: 13e3, retries: 0 }).then(function(res) {
     if (!res.ok || !res.text)
       return item;
-    var m = res.text.match(/var\s+url\s*=\s*['"]([^'"]+)['"]/);
-    if (!m) {
-      var iframe = res.text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-      if (!iframe)
-        return item;
-      return core.merge(item, { url: core.absoluteUrl(target, core.decodeEntities(iframe[1])) });
+    var html = res.text;
+    var m = html.match(/var\s+url\s*=\s*['"]([^'"]+)['"]/);
+    if (m)
+      return core.merge(item, { url: core.absoluteUrl(target, m[1]) });
+    var iframeRe = /<iframe[^>]+(?:data-src|src)=["']([^"']+)["']/gi;
+    var hit;
+    while ((hit = iframeRe.exec(html)) !== null) {
+      var src = core.absoluteUrl(target, core.decodeEntities(hit[1]));
+      if (!src || /^about:|^javascript:/i.test(src))
+        continue;
+      if (/cuevanas3\.|cuevana/i.test(src))
+        continue;
+      return core.merge(item, { url: src });
     }
-    return core.merge(item, { url: core.absoluteUrl(target, m[1]) });
+    var direct = html.replace(/\\\//g, "/").match(HOST_HINT);
+    if (direct) {
+      var candidate = direct[0];
+      if (/\.(m3u8|mp4)/i.test(candidate)) {
+        return core.merge(item, { url: candidate, direct: true });
+      }
+      return core.merge(item, { url: candidate });
+    }
+    return item;
   }).catch(function() {
     return item;
   });
@@ -2275,8 +2603,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
   }).then(function(list) {
     var streams = [];
-    for (var i = 0; i < (list || []).length; i++) {
-      var item = list[i];
+    var ordered = core.sortByLang(list);
+    for (var i = 0; i < ordered.length; i++) {
+      var item = ordered[i];
       if (!item || !item.url)
         continue;
       var quality = item.quality || qualityOf(item.url);

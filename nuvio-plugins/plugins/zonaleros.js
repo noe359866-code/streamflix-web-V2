@@ -130,13 +130,14 @@ function pickEntry(list, tmdb) {
 function findEntry(tmdb, isMovie) {
   var titles = core.searchTitles(tmdb);
   var index = 0;
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= titles.length) return Promise.resolve(null);
+    if (index >= titles.length || budget.expired()) return Promise.resolve(null);
     var query = titles[index++];
-    return core
-      .request(BASE + "/search?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 })
+    return budget
+      .guard(core.request(BASE + "/search?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 }), { ok: false })
       .then(function (res) {
-        var found = res.ok ? pickEntry(parseSearch(res.text, isMovie), tmdb) : null;
+        var found = res && res.ok ? pickEntry(parseSearch(res.text, isMovie), tmdb) : null;
         return found || step();
       })
       .catch(function () {
