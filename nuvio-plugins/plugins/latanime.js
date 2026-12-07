@@ -14,6 +14,7 @@
  * subtítulos en español de lib/subs.js.
  */
 var core = require("../lib/core.js");
+var cryptoLib = require("../lib/crypto.js");
 var resolvers = require("../lib/resolvers.js");
 var players = require("../lib/players.js");
 var subs = require("../lib/subs.js");
@@ -191,19 +192,15 @@ function parseEpisodes(html) {
   return out;
 }
 
-/** data-player="<base64 de la URL del reproductor>". */
+/** data-player="<base64 de la URL del reproductor>" (base64 propio: sin atob). */
 function parsePlayers(html) {
   var out = [];
   var re = /data-player="([^"]+)"/g;
   var m;
   while ((m = re.exec(String(html || ""))) !== null) {
     var raw = m[1];
-    var decoded = "";
-    try {
-      decoded = atob(raw);
-    } catch (e) {
-      continue;
-    }
+    var decoded = cryptoLib.b64ToUtf8(raw);
+    if (!decoded) continue;
     decoded = decoded
       .replace("https://monoschinos2.com/reproductor?url=", "")
       .replace("https://mojon.latanime.org/aqua/fn?url=", "");
@@ -323,7 +320,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
             quality + " · " + lang + " · " + server + (isMovie ? "" : " · T" + t + "E" + e),
             item.url,
             quality,
-            item.headers || { "User-Agent": core.UA, Referer: anime ? anime.url : BASE + "/" }
+            item.headers || { "User-Agent": core.UA, Referer: anime ? anime.url : BASE + "/" },
+            "latanime"
           )
         );
       }

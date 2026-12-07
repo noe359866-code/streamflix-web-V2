@@ -387,7 +387,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
             quality + " · " + lang + " · " + server + (isMovie ? "" : " · T" + t + "E" + e),
             item.url,
             quality,
-            item.headers || { "User-Agent": core.UA, Referer: BASE + "/" }
+            item.headers || { "User-Agent": core.UA, Referer: BASE + "/" },
+            "cuevana"
           )
         );
       }

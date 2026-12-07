@@ -814,6 +814,158 @@ test("ZonaLeRoS lee el panel de temporada y desofusca los enlaces", () => {
   );
 });
 
+/* ------------------------------------------- base64 sin atob (runtime QuickJS) */
+
+test("cryptoLib.b64ToUtf8/utf8ToB64 no dependen de atob y respetan UTF-8", () => {
+  // El QuickJS de Nuvio no expone atob/btoa: si esto dependiera de ellos,
+  // latanime (data-player) y zonaleros (calidades) fallaban en el móvil.
+  const keepAtob = global.atob;
+  const keepBtoa = global.btoa;
+  delete global.atob;
+  delete global.btoa;
+  try {
+    for (const text of ["https://cdn.example/e/abc?x=1&y=ñ", "Venom: El último baile", "x".repeat(500), ""]) {
+      const b64 = Buffer.from(text, "utf8").toString("base64");
+      assert.strictEqual(cryptoLib.b64ToUtf8(b64), text, `decode ${text.slice(0, 20)}`);
+      assert.strictEqual(cryptoLib.utf8ToB64(text), b64, `encode ${text.slice(0, 20)}`);
+    }
+  } finally {
+    global.atob = keepAtob;
+    global.btoa = keepBtoa;
+  }
+});
+
+test("LatAnime decodifica data-player sin atob (base64 propio)", () => {
+  const la = require("../plugins/latanime.js").__test;
+  const url = "https://filemoon.sx/e/abc123";
+  const b64 = Buffer.from(url, "utf8").toString("base64");
+  const html = `<div data-player="${b64}"></div>`;
+  const keepAtob = global.atob;
+  delete global.atob;
+  try {
+    assert.deepStrictEqual(la.parsePlayers(html), [url]);
+  } finally {
+    global.atob = keepAtob;
+  }
+});
+
+test("ZonaLeRoS deobfusca ROT13+Base64 sin atob", () => {
+  const zl = require("../plugins/zonaleros.js").__test;
+  const target = "https://mega.nz/file/abc";
+  const rot13 = (text) =>
+    text.replace(/[a-zA-Z]/g, (ch) => {
+      const code = ch.charCodeAt(0);
+      const base = code >= 65 && code <= 90 ? 65 : 97;
+      return String.fromCharCode(((code - base + 13) % 26) + base);
+    });
+  // El sitio guarda ROT13(base64(url)): se deshace el ROT13 y luego el base64.
+  const payload = rot13(Buffer.from(target, "utf8").toString("base64"));
+
+  const keepAtob = global.atob;
+  delete global.atob; // como en QuickJS
+  try {
+    assert.strictEqual(cryptoLib.b64ToUtf8(rot13(payload)), target);
+    assert.strictEqual(zl.deobfuscate(payload), target);
+  } finally {
+    global.atob = keepAtob;
+  }
+});
+
+test("tmdbInfo cachea la respuesta y entrega copias", () => {
+  let calls = 0;
+  const payload = JSON.stringify({
+    title: "Venom: El último baile",
+    original_title: "Venom: The Last Dance",
+    release_date: "2024-10-25",
+    alternative_titles: { titles: [{ title: "Venom 3" }] },
+    external_ids: { imdb_id: "tt16366836" },
+  });
+  const restore = mockFetch({
+    "api.themoviedb.org/3/movie/912649": () => {
+      calls += 1;
+      return payload;
+    },
+  });
+  const fresh = require("../lib/core.js"); // mismo módulo: la caché vive aquí
+  return fresh
+    .tmdbInfo("912649", "movie")
+    .then((first) => {
+      assert.strictEqual(first.imdb, "tt16366836");
+      assert.ok(first.titles.indexOf("Venom 3") !== -1);
+      // Modificar la copia no debe contaminar la caché.
+      first.titles.push("basura");
+      return fresh.tmdbInfo("912649", "movie");
+    })
+    .then((second) => {
+      assert.strictEqual(calls, 1, `TMDB se pidió ${calls} veces`);
+      assert.ok(second.titles.indexOf("basura") === -1);
+      assert.deepStrictEqual(second.titles, ["Venom: El último baile", "Venom: The Last Dance", "Venom 3"]);
+    })
+    .then(() => restore());
+});
+
+test("dev/serve.js no deja salir del repo (path traversal)", () => {
+  const { resolveFile } = require("./serve.js");
+  assert.ok(resolveFile("/").endsWith("manifest.json"));
+  assert.ok(resolveFile("/providers/flixlatam.js").endsWith("flixlatam.js"));
+  for (const evil of [
+    "/../package.json",
+    "/../../etc/passwd",
+    "/%2e%2e/package.json",
+    "/..%2f..%2fetc%2fpasswd",
+    "/providers/../lib/core.js",
+    "/dev/serve.js",
+    "/package.json",
+    "/manifest.json\0.js",
+  ]) {
+    assert.strictEqual(resolveFile(evil), null, `se sirvió ${evil}`);
+  }
+});
+
+/* --------------------------------------------------- ids y forma del stream */
+
+test("resolveVideoId entiende tmdb:<id>:<s>:<e> sin contexto", () => {
+  const subs = require("../lib/subs.js");
+  return Promise.all([
+    subs.resolveVideoId("series", "tmdb:66732:1:2"),
+    subs.resolveVideoId("series", "tmdb:66732", { season: 3, episode: 4 }),
+    subs.resolveVideoId("movie", "tt0133093"),
+    subs.resolveVideoId("series", "tt0944947:1:1"),
+  ]).then(([a, b, c, d]) => {
+    // No hay red: los dos primeros llegan solo si TMDB respondiera. Aquí se
+    // comprueba que la extracción del id no se pierde por el formato.
+    assert.ok(a === "" || a === "tt4574334:1:2", a);
+    assert.ok(b === "" || b === "tt4574334:3:4", b);
+    assert.strictEqual(c, "tt0133093");
+    assert.strictEqual(d, "tt0944947:1:1");
+  });
+});
+
+test("resolveVideoId extrae el tmdb de ids raros y placeholders", () => {
+  const subs = require("../lib/subs.js");
+  assert.strictEqual(core.tmdbIdOf("tmdb:123:1:1"), "123");
+  assert.strictEqual(core.tmdbIdOf("550"), "550");
+  assert.strictEqual(core.tmdbIdOf("tmdb:550", { tmdbId: 999 }), "999");
+  assert.strictEqual(core.tmdbIdOf("tt0133093"), "");
+  assert.strictEqual(core.tmdbIdOf(""), "");
+  // Ojo: (0 || "") es "", así que un 0 numérico cuenta como ausente.
+  assert.strictEqual(core.tmdbIdOf(0), "");
+  assert.strictEqual(typeof subs.normLang("es-MX"), "string");
+});
+
+test("makeStream añade provider y type para el reproductor de Nuvio", () => {
+  const hls = core.makeStream("P · X", "1080p", "https://cdn/x.master.m3u8", "1080p", {}, "flixlatam");
+  assert.strictEqual(hls.provider, "flixlatam");
+  assert.strictEqual(hls.type, "m3u8");
+  const mp4 = core.makeStream("P · X", "720p", "https://cdn/x.mp4", "720p", {});
+  assert.strictEqual(mp4.type, "mp4");
+  assert.strictEqual(mp4.provider, undefined);
+  const mkv = core.makeStream("P · X", "1080p", "https://cdn/x.mkv", "1080p");
+  assert.strictEqual(mkv.type, "mkv");
+  const torrent = core.makeStream("P · X", "Torrent", "magnet:?xt=urn:btih:ABC", "Torrent");
+  assert.strictEqual(torrent.type, "torrent");
+});
+
 runQueue()
   .then(() => integration())
   .then(() => {

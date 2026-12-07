@@ -23,14 +23,38 @@ const TYPES = {
   ".md": "text/markdown; charset=utf-8",
 };
 
-const server = http.createServer((req, res) => {
-  const pathname = decodeURIComponent(String(req.url || "/").split("?")[0]);
-  const relative = pathname === "/" ? "/manifest.json" : pathname;
-  const file = path.join(ROOT, path.normalize(relative).replace(/^(\.\.[/\\])+/, ""));
+/** Solo se sirve lo que Nuvio necesita: manifest y providers compilados. */
+const ALLOWED = [/^\/manifest\.json$/, /^\/providers\/[A-Za-z0-9._-]+\.js$/, /^\/README\.md$/];
 
-  if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+/**
+ * Convierte la ruta de la petición en un archivo dentro de ROOT.
+ * Devuelve null si la ruta sale del repo o no está permitida: antes
+ * `GET /../../etc/passwd` o `/../package.json` servían cualquier archivo.
+ */
+function resolveFile(rawUrl) {
+  let pathname;
+  try {
+    pathname = decodeURIComponent(String(rawUrl || "/").split("?")[0].split("#")[0]);
+  } catch (err) {
+    return null; // %-escape inválido
+  }
+  if (pathname === "/") pathname = "/manifest.json";
+  if (pathname.indexOf("\0") !== -1) return null;
+  if (!ALLOWED.some((rule) => rule.test(pathname))) return null;
+
+  const file = path.join(ROOT, path.normalize(pathname));
+  const inside = file === ROOT || file.startsWith(ROOT + path.sep);
+  if (!inside) return null;
+  return file;
+}
+
+const server = http.createServer((req, res) => {
+  const pathname = String(req.url || "/").split("?")[0];
+  const file = resolveFile(req.url);
+
+  if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end(`404 ${relative}\n`);
+    res.end(`404 ${pathname}\n`);
     return;
   }
 
@@ -42,8 +66,14 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Nuvio plugins en http://0.0.0.0:${PORT}`);
-  console.log(`  manifest: http://localhost:${PORT}/manifest.json`);
-  console.log("En el Plugin Tester usa la IP de tu compu en la misma red.");
-});
+// Solo se abre el puerto al ejecutar el script: las pruebas lo importan para
+// comprobar resolveFile() y no deben quedarse con un servidor vivo.
+if (require.main === module) {
+  server.listen(PORT, "0.0.0.0", () => {
+    console.log(`Nuvio plugins en http://0.0.0.0:${PORT}`);
+    console.log(`  manifest: http://localhost:${PORT}/manifest.json`);
+    console.log("En el Plugin Tester usa la IP de tu compu en la misma red.");
+  });
+}
+
+module.exports = { server, resolveFile, PORT };

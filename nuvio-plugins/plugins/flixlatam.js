@@ -179,7 +179,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
                 quality + " · " + server + (isMovie ? "" : " · T" + season + "E" + episode),
                 item.url,
                 quality,
-                item.headers
+                item.headers,
+                "flixlatam"
               )
             );
           }

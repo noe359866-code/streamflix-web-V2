@@ -95,14 +95,20 @@ function callApi(type, tmdbId, season, episode) {
     });
 }
 
-/** Último recurso: ficha del sitio -> iframes -> resolutores. */
-function fallbackFromSite(tmdb, isMovie, season, episode) {
-  var slug = String(tmdb.titles[0] || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
+/**
+ * Slug del sitio. Se arma con core.normalize porque
+ * `String.prototype.normalize("NFD")` no está en el QuickJS de Nuvio.
+ */
+function slugOf(text) {
+  return core
+    .normalize(text || "")
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, "-");
+}
+
+/** Último recurso: ficha del sitio -> iframes -> resolutores. */
+function fallbackFromSite(tmdb, isMovie, season, episode) {
+  var slug = slugOf(tmdb.titles[0]);
   var path = isMovie ? "/watch/movie/" : "/watch/tv/";
   var url = BASE + path + slug + "?id=" + tmdb.tmdbId;
   if (!isMovie) url += "&sn=" + (season || 1) + "&ep=" + (episode || 1);
@@ -145,7 +151,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
             quality + " · " + server + (isMovie ? "" : " · T" + season + "E" + episode),
             item.url,
             quality,
-            item.headers
+            item.headers,
+            "youplex"
           )
         );
       }
@@ -169,4 +176,9 @@ module.exports = {
 };
 
 // Solo para pruebas locales (dev/offline.test.js); Nuvio ignora esta propiedad.
-module.exports.__test = { decryptPayload: decryptPayload, authHeaders: authHeaders, normalize: normalize };
+module.exports.__test = {
+  decryptPayload: decryptPayload,
+  authHeaders: authHeaders,
+  normalize: normalize,
+  slugOf: slugOf,
+};

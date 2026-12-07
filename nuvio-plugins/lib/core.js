@@ -4,8 +4,9 @@
  * Reglas duras del runtime (Hermes / QuickJS dentro de la app):
  *  - Nada de `async/await` en el archivo final: build.js transpila a generadores.
  *  - Nada de `require()` dinámico, `Buffer`, `crypto`, `URL`, `URLSearchParams`.
- *  - `fetch`, `console`, `setTimeout`, `atob`, `btoa` existen; `TextDecoder` se usa
- *    solo si está (las respuestas se leen como texto).
+ *  - `fetch`, `console`, `setTimeout` existen. `atob`/`btoa` NO: el QuickJS de
+ *    Nuvio no los trae, así que el base64 vive en lib/crypto.js. Además
+ *    `TextDecoder`, `AbortController` y `Headers` tampoco están.
  */
 
 var TMDB_API_KEY = "439c478a771f35c05022f9feabcca01c";
@@ -288,9 +289,23 @@ function pickCandidate(list, tmdb, isMovie, minScore) {
   return null;
 }
 
-/** Metadatos TMDB traducidos al español + títulos alternativos para buscar en el sitio. */
+/**
+ * Metadatos TMDB traducidos al español + títulos alternativos para buscar en
+ * el sitio. Se cachean en memoria: Nuvio puede pedir varios providers para el
+ * mismo título y no tiene sentido repetir la petición a TMDB.
+ */
+var TMDB_CACHE = {};
+var TMDB_CACHE_MAX = 40;
+var TMDB_CACHE_TTL = 30 * 60 * 1000;
+
 function tmdbInfo(tmdbId, mediaType) {
   var kind = mediaType === "tv" ? "tv" : "movie";
+  var cacheKey = kind + ":" + tmdbId;
+  var hit = TMDB_CACHE[cacheKey];
+  if (hit && Date.now() - hit.at < TMDB_CACHE_TTL) {
+    return Promise.resolve(hit.info ? merge({}, hit.info, { titles: hit.info.titles.slice() }) : null);
+  }
+
   var url =
     TMDB_BASE +
     "/" +
@@ -303,7 +318,10 @@ function tmdbInfo(tmdbId, mediaType) {
 
   return requestJson(url, { timeout: 12000, retries: 0, headers: { Accept: "application/json" } })
     .then(function (data) {
-      if (!data) return null;
+      if (!data) {
+        TMDB_CACHE[cacheKey] = { at: Date.now(), info: null };
+        return null;
+      }
       var titles = [];
       var push = function (value) {
         var text = String(value || "").trim();
@@ -318,13 +336,24 @@ function tmdbInfo(tmdbId, mediaType) {
       var alt = (data.alternative_titles && (data.alternative_titles.titles || data.alternative_titles.results)) || [];
       for (var i = 0; i < alt.length; i++) push(alt[i] && alt[i].title);
 
-      return {
+      var info = {
         titles: titles,
         year: yearOf(data.release_date || data.first_air_date),
         tmdbId: parseInt(tmdbId, 10),
         mediaType: kind,
         imdb: (data.external_ids && data.external_ids.imdb_id) || data.imdb_id || "",
       };
+
+      // Limpieza simple: si el mapa crece, se tira lo más viejo.
+      var keys = [];
+      for (var key in TMDB_CACHE) {
+        if (Object.prototype.hasOwnProperty.call(TMDB_CACHE, key)) keys.push(key);
+      }
+      if (keys.length >= TMDB_CACHE_MAX) {
+        delete TMDB_CACHE[keys[0]];
+      }
+      TMDB_CACHE[cacheKey] = { at: Date.now(), info: info };
+      return merge({}, info, { titles: titles.slice() });
     })
     .catch(function () {
       return null;
@@ -413,15 +442,36 @@ function isHls(url) {
   return /\.m3u8(\?|$)/i.test(String(url || ""));
 }
 
-/** Crea el stream con la forma que espera Nuvio. */
-function makeStream(name, title, url, quality, headers) {
-  return {
+/** Extrae el id de TMDB de "tmdb:123", "123" o de un contexto con tmdbId. */
+function tmdbIdOf(id, context) {
+  var raw = String((context && context.tmdbId) || id || "");
+  var direct = raw.match(/^tmdb:(\d+)/i) || raw.match(/^(\d+)$/);
+  if (direct) return direct[1];
+  var anywhere = raw.match(/tmdb:(\d+)/i);
+  return anywhere ? anywhere[1] : "";
+}
+
+/**
+ * Crea el stream con la forma que espera Nuvio:
+ *   { name, title, url, quality, headers, provider, type }
+ * `provider` es el id del scraper y `type` el contenedor (m3u8/mp4/mkv/torrent):
+ * Nuvio los usa para ordenar y para decidir el reproductor.
+ */
+function makeStream(name, title, url, quality, headers, providerId) {
+  var type = "mp4";
+  if (isHls(url)) type = "m3u8";
+  else if (/\.mkv(\?|$)/i.test(String(url || ""))) type = "mkv";
+  else if (/^magnet:/i.test(String(url || "")) || /\.torrent(\?|$)/i.test(String(url || ""))) type = "torrent";
+  var stream = {
     name: name,
     title: title,
     url: url,
     quality: quality || qualityFromUrl(url),
     headers: headers || {},
+    type: type,
   };
+  if (providerId) stream.provider = providerId;
+  return stream;
 }
 
 /** Deduplica emitiendo solo la primera aparición de cada URL. */
@@ -462,6 +512,7 @@ module.exports = {
   scoreCandidate: scoreCandidate,
   pickCandidate: pickCandidate,
   tmdbInfo: tmdbInfo,
+  tmdbIdOf: tmdbIdOf,
   searchTitles: searchTitles,
   qualityFromUrl: qualityFromUrl,
   isHls: isHls,

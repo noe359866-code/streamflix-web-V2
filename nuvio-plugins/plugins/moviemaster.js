@@ -129,7 +129,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
             quality + " · " + lang + (isMovie ? "" : " · T" + season + "E" + episode),
             item.url,
             quality,
-            item.headers || { "User-Agent": core.UA, Referer: BASE + "/" }
+            item.headers || { "User-Agent": core.UA, Referer: BASE + "/" },
+            "moviemaster"
           )
         );
       }

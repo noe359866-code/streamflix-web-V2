@@ -10,9 +10,13 @@
     "check": "node build.js --check",
     "test": "node dev/offline.test.js",
     "serve": "node dev/serve.js",
-    "test:live": "node dev/test.js"
+    "test:live": "node dev/test.js",
+    "test:sandbox": "node dev/sandbox.js",
+    "validate": "node dev/validate.js",
+    "test:all": "node dev/offline.test.js && node dev/validate.js && node dev/sandbox.js"
   },
   "devDependencies": {
-    "esbuild": "0.20.2"
+    "esbuild": "0.20.2",
+    "quickjs-emscripten": "0.31.0"
   }
 }

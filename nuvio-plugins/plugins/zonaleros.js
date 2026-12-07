@@ -19,6 +19,7 @@
  * Subtítulos: los .vtt que publique el player + catálogo de lib/subs.js.
  */
 var core = require("../lib/core.js");
+var cryptoLib = require("../lib/crypto.js");
 var resolvers = require("../lib/resolvers.js");
 var players = require("../lib/players.js");
 var subs = require("../lib/subs.js");
@@ -203,10 +204,13 @@ function deobfuscate(value) {
   return "";
 }
 
+/**
+ * Base64 -> texto. Se usa el decodificador de lib/crypto.js: QuickJS (Nuvio)
+ * no expone ni `atob` ni `Buffer`.
+ */
 function b64(value) {
   try {
-    if (typeof Buffer !== "undefined" && Buffer.from) return Buffer.from(String(value), "base64").toString("utf8");
-    return atob(String(value));
+    return cryptoLib.b64ToUtf8(String(value));
   } catch (e) {
     return "";
   }
@@ -537,7 +541,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
             quality + " · " + lang + " · " + server + tag,
             item.url,
             quality,
-            item.headers || {}
+            item.headers || {},
+            "zonaleros"
           )
         );
       }

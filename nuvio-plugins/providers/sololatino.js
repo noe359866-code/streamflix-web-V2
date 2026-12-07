@@ -254,12 +254,22 @@ var require_core = __commonJS({
         return best;
       return null;
     }
+    var TMDB_CACHE = {};
+    var TMDB_CACHE_MAX = 40;
+    var TMDB_CACHE_TTL = 30 * 60 * 1e3;
     function tmdbInfo(tmdbId, mediaType) {
       var kind = mediaType === "tv" ? "tv" : "movie";
+      var cacheKey = kind + ":" + tmdbId;
+      var hit = TMDB_CACHE[cacheKey];
+      if (hit && Date.now() - hit.at < TMDB_CACHE_TTL) {
+        return Promise.resolve(hit.info ? merge({}, hit.info, { titles: hit.info.titles.slice() }) : null);
+      }
       var url = TMDB_BASE + "/" + kind + "/" + encodeURIComponent(tmdbId) + "?api_key=" + TMDB_API_KEY + "&language=es-MX&append_to_response=alternative_titles,external_ids";
       return requestJson(url, { timeout: 12e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
-        if (!data)
+        if (!data) {
+          TMDB_CACHE[cacheKey] = { at: Date.now(), info: null };
           return null;
+        }
         var titles = [];
         var push = function(value) {
           var text = String(value || "").trim();
@@ -277,13 +287,23 @@ var require_core = __commonJS({
         var alt = data.alternative_titles && (data.alternative_titles.titles || data.alternative_titles.results) || [];
         for (var i = 0; i < alt.length; i++)
           push(alt[i] && alt[i].title);
-        return {
+        var info = {
           titles,
           year: yearOf(data.release_date || data.first_air_date),
           tmdbId: parseInt(tmdbId, 10),
           mediaType: kind,
           imdb: data.external_ids && data.external_ids.imdb_id || data.imdb_id || ""
         };
+        var keys = [];
+        for (var key in TMDB_CACHE) {
+          if (Object.prototype.hasOwnProperty.call(TMDB_CACHE, key))
+            keys.push(key);
+        }
+        if (keys.length >= TMDB_CACHE_MAX) {
+          delete TMDB_CACHE[keys[0]];
+        }
+        TMDB_CACHE[cacheKey] = { at: Date.now(), info };
+        return merge({}, info, { titles: titles.slice() });
       }).catch(function() {
         return null;
       });
@@ -366,14 +386,33 @@ var require_core = __commonJS({
     function isHls(url) {
       return /\.m3u8(\?|$)/i.test(String(url || ""));
     }
-    function makeStream(name, title, url, quality, headers) {
-      return {
+    function tmdbIdOf(id, context) {
+      var raw = String(context && context.tmdbId || id || "");
+      var direct = raw.match(/^tmdb:(\d+)/i) || raw.match(/^(\d+)$/);
+      if (direct)
+        return direct[1];
+      var anywhere = raw.match(/tmdb:(\d+)/i);
+      return anywhere ? anywhere[1] : "";
+    }
+    function makeStream(name, title, url, quality, headers, providerId) {
+      var type = "mp4";
+      if (isHls(url))
+        type = "m3u8";
+      else if (/\.mkv(\?|$)/i.test(String(url || "")))
+        type = "mkv";
+      else if (/^magnet:/i.test(String(url || "")) || /\.torrent(\?|$)/i.test(String(url || "")))
+        type = "torrent";
+      var stream = {
         name,
         title,
         url,
         quality: quality || qualityFromUrl(url),
-        headers: headers || {}
+        headers: headers || {},
+        type
       };
+      if (providerId)
+        stream.provider = providerId;
+      return stream;
     }
     function dedupe(streams) {
       var seen = {};
@@ -413,6 +452,7 @@ var require_core = __commonJS({
       scoreCandidate,
       pickCandidate,
       tmdbInfo,
+      tmdbIdOf,
       searchTitles,
       qualityFromUrl,
       isHls,
@@ -459,6 +499,12 @@ var require_crypto = __commonJS({
         out += b2 === void 0 ? "=" : B64_CHARS[b2 & 63];
       }
       return out;
+    }
+    function b64ToUtf8(input) {
+      return bytesToUtf8(b64ToBytes(input));
+    }
+    function utf8ToB64(text) {
+      return bytesToB64(utf8ToBytes(text));
     }
     function bytesToUtf8(bytes) {
       var out = "";
@@ -1087,6 +1133,8 @@ var require_crypto = __commonJS({
     module2.exports = {
       b64ToBytes,
       bytesToB64,
+      b64ToUtf8,
+      utf8ToB64,
       bytesToUtf8,
       utf8ToBytes,
       bytesToHex,
@@ -1745,6 +1793,15 @@ var require_subs = __commonJS({
     function labelOf(lang) {
       return LABELS[lang] || String(lang || "Sub").toUpperCase();
     }
+    function iso2Of(lang) {
+      if (lang === "spa" || lang === "es")
+        return "es";
+      if (lang === "eng" || lang === "en")
+        return "en";
+      if (lang === "por" || lang === "pt")
+        return "pt";
+      return String(lang || "");
+    }
     function imdbFromId(id) {
       var m = String(id || "").match(/tt\d{5,}/);
       return m ? m[0] : "";
@@ -1763,26 +1820,25 @@ var require_subs = __commonJS({
     function resolveVideoId(type, id, context) {
       var ctx = context || {};
       var isSeries = type === "series" || type === "tv";
-      var embedded = String(id || "").match(/:(\d+):(\d+)/);
+      var raw = String(id || "");
+      var embedded = raw.match(/:(\d+):(\d+)\s*$/);
       var season = parseInt(ctx.season, 10) || (embedded ? parseInt(embedded[1], 10) : 0);
       var episode = parseInt(ctx.episode, 10) || (embedded ? parseInt(embedded[2], 10) : 0);
-      var direct = imdbFromId(id);
-      if (direct) {
+      function withEpisode(imdb) {
         if (isSeries && season && episode)
-          return Promise.resolve(direct + ":" + season + ":" + episode);
-        return Promise.resolve(direct);
+          return imdb + ":" + season + ":" + episode;
+        return imdb;
       }
-      if (ctx.imdbId && imdbFromId(ctx.imdbId)) {
-        var imdb = imdbFromId(ctx.imdbId);
-        return Promise.resolve(isSeries && season && episode ? imdb + ":" + season + ":" + episode : imdb);
-      }
-      var numeric = String(id || ctx.tmdbId || "").replace(/^tmdb:/i, "").match(/^(\d+)$/);
-      if (!numeric)
+      var direct = imdbFromId(raw);
+      if (direct)
+        return Promise.resolve(withEpisode(direct));
+      if (ctx.imdbId && imdbFromId(ctx.imdbId))
+        return Promise.resolve(withEpisode(imdbFromId(ctx.imdbId)));
+      var tmdb = core2.tmdbIdOf(raw, ctx);
+      if (!tmdb)
         return Promise.resolve("");
-      return imdbFromTmdb(numeric[1], isSeries ? "tv" : "movie").then(function(imdb2) {
-        if (!imdb2)
-          return "";
-        return isSeries && season && episode ? imdb2 + ":" + season + ":" + episode : imdb2;
+      return imdbFromTmdb(tmdb, isSeries ? "tv" : "movie").then(function(imdb) {
+        return imdb ? withEpisode(imdb) : "";
       });
     }
     function extraPath(context) {
@@ -1820,6 +1876,7 @@ var require_subs = __commonJS({
             out.push({
               url: item.url,
               lang,
+              language: iso2Of(lang),
               label: labelOf(lang) + " \xB7 " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles")
             });
           }
@@ -1861,6 +1918,7 @@ var require_subs = __commonJS({
       attach,
       resolveVideoId,
       normLang,
+      iso2Of,
       imdbFromId
     };
   }
@@ -2272,7 +2330,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
           quality + " \xB7 " + lang + " \xB7 " + server + (isMovie ? "" : " \xB7 T" + t + "E" + e),
           item.url,
           quality,
-          item.headers || { "User-Agent": core.UA, Referer: BASE + "/" }
+          item.headers || { "User-Agent": core.UA, Referer: BASE + "/" },
+          "sololatino"
         )
       );
     }

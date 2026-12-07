@@ -60,13 +60,33 @@ Para probar sin subir nada: **Ajustes → Developer → Plugin Tester**, carga
 
 ```bash
 cd nuvio-plugins
-npm install            # solo esbuild (dev)
+npm install            # esbuild + quickjs-emscripten (ambos de desarrollo)
 npm run build          # plugins/*.js -> providers/*.js (transpila async/await)
 npm run build -- flixlatam
 npm run check          # falla si queda async/await en la salida
-npm test               # sin red: crypto, packer, dataLink, subtítulos y los 8 providers con fetch simulado
+npm test               # sin red: 30 pruebas (crypto, base64, packer, dataLink, subtítulos, path traversal) + 10 cadenas con fetch simulado
+npm run validate       # manifest + bundles: campos, exports y APIs prohibidas
+npm run test:sandbox   # ejecuta cada provider en QuickJS, sin atob/Buffer/process
+npm run test:all       # las tres cosas en orden (lo mismo que corre el CI)
 npm run serve          # http://0.0.0.0:3000/manifest.json para el Plugin Tester
 ```
+
+### Por qué hay un sandbox de QuickJS
+
+Nuvio ejecuta los providers en **QuickJS**, no en Node. Node sí tiene `atob`,
+`btoa`, `Buffer` y `TextDecoder`, así que un provider puede pasar todas las
+pruebas locales y fallar en el teléfono con
+`ReferenceError: 'atob' is not defined` (pasaba en LatAnime y ZonaLeRoS).
+`npm run test:sandbox` carga cada bundle en un QuickJS real con la API mínima
+de la app (`fetch`, `console`, `setTimeout`) y comprueba que:
+
+- el módulo evalúa y exporta `getStreams`/`getSubtitles`;
+- con `fetch` devolviendo 404, `getStreams` resuelve `[]` (no lanza, no cuelga);
+- todo stream que llegue tiene `name`, `title`, `url` y `quality`.
+
+`npm run validate` además rechaza `atob()`, `Buffer`, `process`, `TextDecoder`,
+`AbortController`, `String.normalize("NFD")`, `require()` en runtime y
+`async/await` en el código compilado.
 
 Prueba real contra los sitios (desde la compu, no dentro de la app):
 
@@ -84,18 +104,26 @@ CDN responde (y si el cuerpo empieza con `#EXTM3U`). `--subs` llama a
 ### GitHub Actions
 
 Cada push corre **Pruebas** (`.github/workflows/pruebas.yml`): dos trabajos en
-paralelo, **Compilar providers** (`npm run build` + `npm run check` + revisión de
-que el manifest tenga los 9 providers con `getStreams`/`getSubtitles`) y
-**Pruebas sin red** (`npm test`: 22 pruebas + 10 cadenas de integración). En `main`
-se suma **publicar**, que deja `manifest.json` y `providers/` en GitHub Pages:
+paralelo, **Compilar providers** (`npm run build` + `npm run check` +
+`npm run validate` + `npm run test:sandbox`) y **Pruebas sin red** (`npm test`:
+30 pruebas + 10 cadenas de integración). En `main` se suma **publicar**, que deja
+`manifest.json` y `providers/` en GitHub Pages:
 
 ```
 https://TU_USUARIO.github.io/streamflix-web-V2/manifest.json
 ```
 
 Para que Pages funcione: **Settings → Pages → Build and deployment → Source:
-GitHub Actions** (una sola vez). Las pruebas no necesitan ninguna clave: usan un
-`fetch` simulado, así que no dependen de que los sitios estén arriba.
+GitHub Actions** (una sola vez). Si no está habilitado, el trabajo **publicar**
+ya no rompe el CI: avisa en el resumen del job y se sigue usando la URL raw
+(la que funciona igual para instalar en Nuvio):
+
+```
+https://raw.githubusercontent.com/TU_USUARIO/streamflix-web-V2/main/nuvio-plugins/manifest.json
+```
+
+Las pruebas no necesitan ninguna clave ni red: usan un `fetch` simulado y un
+QuickJS embebido, así que no dependen de que los sitios estén arriba.
 
 ### Estructura
 
@@ -111,6 +139,8 @@ lib/subs.js            subtítulos es/en de OpenSubtitles v3 + attach() a los st
 build.js               esbuild CJS, target es2016 (generadores en vez de async/await)
 dev/test.js            prueba en vivo contra los sitios
 dev/offline.test.js    pruebas sin red (+ integración con fetch simulado)
+dev/validate.js        manifest + bundles: campos, exports y APIs prohibidas
+dev/sandbox.js         ejecuta cada provider en QuickJS (el motor real de Nuvio)
 dev/serve.js           servidor local para el Plugin Tester
 .github/workflows/     CI: build + test en cada push, Pages en main
 ```
@@ -121,23 +151,32 @@ dev/serve.js           servidor local para el Plugin Tester
   `SyntaxError: async functions are unsupported`. `build.js` transpila a
   generadores con `esbuild --target=es2016`.
 - **Sin** `require()` dinámico, `Buffer`, `crypto`, `URL`, `URLSearchParams`,
-  `TextDecoder` obligatorio. Solo `fetch`, `console`, `setTimeout`, `atob`/`btoa`.
-  Por eso el SHA-256/AES/HMAC están escritos a mano en `lib/crypto.js`.
-- **Sin `AbortController`**: los timeouts se hacen con `Promise.race` +
-  `setTimeout`.
+  `TextDecoder`, `AbortController` ni `Headers`.
+- **Sin `atob`/`btoa`**: el QuickJS de Nuvio no los expone (Node sí, y por eso
+  el fallo no salía en local: rompía LatAnime y ZonaLeRoS en el teléfono). Todo
+  el base64 está en `lib/crypto.js` (`b64ToUtf8`/`utf8ToB64`), y
+  `npm run test:sandbox` lo verifica dentro de QuickJS.
+- **Sin `String.prototype.normalize("NFD")`**: tampoco existe; se usa
+  `core.normalize`, que quita los acentos a mano.
+- Los timeouts se hacen con `Promise.race` + `setTimeout` (`core.withTimeout`).
+- El SHA-256/AES/HMAC están escritos a mano en `lib/crypto.js`.
 - Cada provider devuelve `[]` (nunca lanza) si el sitio cambia o está caído.
 
 ### Formato del stream
 
 ```js
 {
-  name: "FlixLatam · VidHide",   // proveedor + servidor
-  title: "1080p · VidHide",       // calidad + idioma/servidor
+  name: "FlixLatam · VidHide",     // proveedor + servidor
+  title: "1080p · VidHide",         // calidad + idioma/servidor
   url: "https://…/master.m3u8",
   quality: "1080p",
-  headers: { "User-Agent": "…", Referer: "…" }
+  headers: { "User-Agent": "…", Referer: "…" },
+  provider: "flixlatam",            // id del scraper
+  type: "m3u8"                      // m3u8 | mp4 | mkv | torrent
 }
 ```
+
+Cada subtítulo adjunto lleva `{ url, lang: "spa", language: "es", label }`.
 
 ## Estado y mantenimiento
 
