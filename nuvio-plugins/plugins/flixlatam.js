@@ -202,7 +202,25 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
+/** Diagnóstico (sólo dev/live.js): ¿el sitio devuelve tarjetas o un WAF? */
+function searchProbe(tmdb) {
+  var query = (core.searchTitles(tmdb) || [])[0] || "";
+  if (!query) return Promise.resolve("sin título que buscar");
+  return core.request(BASE + "/search?s=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000, retries: 0 }).then(function (res) {
+    if (!res) return "sin respuesta";
+    if (!res.ok) return "HTTP " + res.status;
+    var cards = (res.text.match(/\/(pelicula|serie|anime)\//gi) || []).length;
+    var waf = /cloudflare|just a moment|attention required/i.test(res.text);
+    return "HTTP 200, " + cards + " enlaces" + (waf ? " [WAF]" : "");
+  }).catch(function (e) {
+    return "error: " + e.message;
+  });
+}
+
 module.exports = {
   getStreams: getStreams,
   getSubtitles: subs.getSubtitles,
+  __test: {
+    searchProbe: searchProbe,
+  },
 };
