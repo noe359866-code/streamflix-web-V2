@@ -1,8 +1,8 @@
 name: Pruebas
 
 # Dos trabajos independientes, en paralelo:
-#   build   — compila los 8 providers y falla si queda async/await (Hermes).
-#   test    — corre las 20 pruebas + las 8 cadenas de integración, sin red.
+#   build   — compila los 9 providers y falla si queda async/await (Hermes).
+#   test    — corre las 22 pruebas + las 10 cadenas de integración, sin red.
 # El tercero (publicar) solo corre en main, después de los dos, y deja
 # manifest.json + providers/ en GitHub Pages para instalar el repo en Nuvio.
 #

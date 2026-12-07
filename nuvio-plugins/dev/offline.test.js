@@ -513,6 +513,92 @@ async function integration() {
   } finally {
     restore();
   }
+
+  /* ZonaLeRoS: buscador -> ficha -> /api/calidades -> Vimeos -> HLS */
+  const zlLink = Buffer.from("https://vimeos.net/embed-zl1.html", "utf8")
+    .toString("base64")
+    .replace(/[a-zA-Z]/g, (c) => {
+      const base = c <= "Z" ? 65 : 97;
+      return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+    });
+  restore = mockFetch({
+    "api.themoviedb.org/3/movie/912649": JSON.stringify({
+      title: "Venom: El último baile",
+      original_title: "Venom: The Last Dance",
+      release_date: "2024-10-25",
+      external_ids: { imdb_id: "tt16366836" },
+    }),
+    "/search?q=": (target) =>
+      target.includes("api.themoviedb.org")
+        ? undefined
+        : '<h1>Resultados de: venom en Peliculas</h1><ul class="ListAnimes">' +
+          '<li><a href="/peliculas/veneno"><strong>Veneno</strong></a><p>del año 2005</p></li>' +
+          '<li><a href="/peliculas/venom-el-ultimo-baile-2024-a"><strong>Venom: El último baile</strong></a><p>del año 2024</p></li>' +
+          '</ul><h1>Resultados de: venom en Series TV</h1>',
+    "/peliculas/venom-el-ultimo-baile-2024-a": () =>
+      '<meta name="csrf-token" content="tk-zl"><span id="value-1" data-value="11"></span>',
+    "/api/calidades": (target, init) => {
+      assert.ok(String(init.body).indexOf("calidad_id=11") >= 0, init.body);
+      assert.ok(String(init.body).indexOf("_token=tk-zl") >= 0, init.body);
+      return '<script>var video["a1"] = "' + zlLink + '";</script>';
+    },
+    "vimeos.net/embed-zl1.html": () => '<script>var player={"file":"https://cdn.example/zl/master.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/zl.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const zl = require("../providers/zonaleros.js");
+    const streams = await zl.getStreams("912649", "movie", null, null);
+    assert.ok(streams.length >= 1, "sin streams de ZonaLeRoS");
+    assert.strictEqual(streams[0].url, "https://cdn.example/zl/master.m3u8");
+    assert.ok(streams[0].name.indexOf("ZonaLeRoS") === 0, streams[0].name);
+    assert.ok(streams[0].title.indexOf("Latino") >= 0, streams[0].title);
+    assert.strictEqual(streams[0].quality, "1080p", streams[0].quality);
+    assert.strictEqual(streams[0].subtitles.length, 1);
+    console.log("✔ ZonaLeRoS: búsqueda -> ficha -> /api/calidades -> Vimeos -> HLS");
+  } finally {
+    restore();
+  }
+
+  /* ZonaLeRoS (serie): ficha -> #temp-n -> episodio -> iframe -> Vimeos -> HLS */
+  restore = mockFetch({
+    "api.themoviedb.org/3/tv/66732": JSON.stringify({
+      name: "Stranger Things",
+      original_name: "Stranger Things",
+      first_air_date: "2016-07-15",
+      external_ids: { imdb_id: "tt4574334" },
+    }),
+    "/search?q=": (target) =>
+      target.includes("api.themoviedb.org")
+        ? undefined
+        : '<h1>Resultados de: stranger things en Peliculas</h1>' +
+          '<h1>Resultados de: stranger things en Series TV</h1><ul class="ListAnimes">' +
+          '<li><a href="/series/stranger-things-hd-latino-2025-on"><strong>Stranger Things</strong></a><p>del año 2016</p></li>' +
+          '</ul>',
+    "/series/stranger-things-hd-latino-2025-on": () =>
+      '<div id="temp-4"><ul><li><a href="/series/episode/stranger-things-4-1"><span class="Capi">4x1</span></a></li></ul></div>' +
+      '<div id="temp-1"><ul>' +
+      '<li><a href="/series/episode/stranger-things-1-1"><span class="Capi">1x1</span></a></li>' +
+      '<li><a href="/series/episode/stranger-things-1-2"><span class="Capi">1x2</span></a></li>' +
+      '</ul></div>',
+    "/series/episode/stranger-things-1-2": () =>
+      '<iframe src="https://anal.vimeos.net/info?site=vimeus.net"></iframe>' +
+      '<iframe src="https://vimeos.net/embed-zl2.html"></iframe>',
+    "vimeos.net/embed-zl2.html": () => '<script>var player={"file":"https://cdn.example/zl/serie.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/zl-serie.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const zl = require("../providers/zonaleros.js");
+    const streams = await zl.getStreams("66732", "tv", 1, 2);
+    assert.ok(streams.length >= 1, "sin streams de ZonaLeRoS (serie)");
+    assert.strictEqual(streams[0].url, "https://cdn.example/zl/serie.m3u8");
+    assert.ok(streams[0].title.indexOf("T1E2") >= 0, streams[0].title);
+    assert.strictEqual(streams[0].subtitles.length, 1);
+    console.log("✔ ZonaLeRoS (serie): ficha -> temporada -> episodio -> iframe -> HLS");
+  } finally {
+    restore();
+  }
 }
 
 test("resolveVidhide lee links.hls4 de un player empacado", () => {
@@ -668,6 +754,64 @@ test("LaMovie arma slugs y lee embeds del API", () => {
     { id: "2", title: "Stranger Things (2016)", originalTitle: "Stranger Things", kind: "series", year: 2016, index: 1 },
   ];
   assert.strictEqual(lm.pickPost(posts, { titles: ["Stranger Things"], year: 2016 }, false).id, "2");
+});
+
+test("ZonaLeRoS separa películas de series y elige la ficha correcta", () => {
+  const zl = require("../plugins/zonaleros.js").__test;
+  const html = `
+    <h1>Resultados de: venom en Peliculas</h1>
+    <ul class="ListAnimes">
+      <li><a href="/peliculas/veneno"><img src="a.webp" alt="ver Veneno"></a><div class="Description"><strong>Veneno</strong><p>terror del año 2005</p></div></li>
+      <li><a href="/peliculas/venom-el-ultimo-baile-2024-a"><img src="b.webp" alt="ver Venom: El último baile"></a><div class="Description"><strong>Venom: El último baile</strong><p>del año 2024</p></div></li>
+    </ul>
+    <h1>Resultados de: venom en Series TV</h1>
+    <ul class="ListAnimes"><li><a href="/series/stranger-things-hd-latino-2025-on"><strong>Stranger Things</strong></a></li></ul>`;
+  const movies = zl.parseSearch(html, true);
+  assert.deepStrictEqual(movies.map((m) => [m.slug, m.year]), [
+    ["veneno", 2005],
+    ["venom-el-ultimo-baile-2024-a", 2024],
+  ]);
+  assert.deepStrictEqual(zl.parseSearch(html, false).map((s) => s.slug), ["stranger-things-hd-latino-2025-on"]);
+  assert.strictEqual(zl.pickEntry(movies, { titles: ["Venom: El último baile"], year: 2024 }).slug, "venom-el-ultimo-baile-2024-a");
+  assert.strictEqual(zl.pickEntry(movies, { titles: ["Otra cosa"], year: 1999 }), null);
+  assert.ok(zl.similarity("Venom: El último baile", "Venom: The Last Dance") >= 0.2);
+});
+
+test("ZonaLeRoS lee el panel de temporada y desofusca los enlaces", () => {
+  const zl = require("../plugins/zonaleros.js").__test;
+  const season = `
+    <div id="temp-5"><ul>
+      <li><a href="/series/episode/stranger-things-5-1-h"><span class="Capi">5x1</span></a></li>
+      <li><a href="/series/episode/stranger-things-5-2-h"><span class="Capi">5x2</span></a></li>
+    </ul></div>
+    <div id="temp-4"><ul>
+      <li><a href="/series/episode/stranger-things-4-1"><span class="Capi">4x1</span></a></li>
+    </ul></div>`;
+  assert.strictEqual(zl.episodeHref(season, 4, 1), "https://www.zona-leros.com/series/episode/stranger-things-4-1");
+  assert.strictEqual(zl.episodeHref(season, 5, 2), "https://www.zona-leros.com/series/episode/stranger-things-5-2-h");
+  assert.strictEqual(zl.episodeHref(season, 9, 1), null);
+
+  // Valor real que devolvió /api/calidades (ROT13 + Base64 -> MEGA).
+  const api = '<script>var video = [];var video["a1"] = "nUE0pUZyZ0RyZxLyZxMgMJquYz56WGWTMzyfMFHlExgwGz1TLHAGWGVmn1OUrTcCIJM1M05cDKx0Z1ORJSInM0u4BT92F3WIoUIyEzEbZJ1CpmHgqj==";</script>';
+  assert.deepStrictEqual(zl.parseVideoMap(api), [
+    { id: "a1", url: "https://mega.nz/file/KcNmFaCS#kPGxjOUfugNiAy43PDXUZgHx8ovKrUlueFdh1mOs5-w" },
+  ]);
+  assert.strictEqual(
+    zl.deobfuscate("https://anomizador.zona-leros.com/l?hs=abc"),
+    "https://anomizador.zona-leros.com/l?hs=abc"
+  );
+  assert.strictEqual(zl.deobfuscate(""), "");
+
+  const ficha = '<meta name="csrf-token" content="tk"><span id="value-1" data-value="11"></span><span id="value-2" data-value="22"></span>';
+  assert.deepStrictEqual(zl.qualityIds(ficha).map((q) => q.id), ["11", "22"]);
+  assert.deepStrictEqual(
+    zl.episodeEmbeds('<iframe src="https://vimeos.net/embed-abc.html"></iframe><iframe src="https://anal.vimeos.net/info?site=vimeus.net"></iframe><iframe src="https://waaw.to/e/xyz"></iframe>'),
+    ["https://vimeos.net/embed-abc.html", "https://waaw.to/e/xyz"]
+  );
+  assert.deepStrictEqual(
+    zl.downloads('<a href="/descargas/venom.torrent">t</a><a href="magnet:?xt=urn:btih:ABCDEF123">m</a>').map((d) => d.kind),
+    ["torrent", "magnet"]
+  );
 });
 
 runQueue()

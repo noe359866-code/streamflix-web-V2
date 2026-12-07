@@ -4,7 +4,7 @@ name: Pruebas
 # carpeta). La versión de la raíz del monorepo es igual, pero trabaja dentro de
 # nuvio-plugins/.
 #
-#   build  — compila los 8 providers y falla si queda async/await (Hermes).
+#   build  — compila los 9 providers y falla si queda async/await (Hermes).
 #   test   — 20 pruebas + 8 cadenas de integración, sin red.
 #   publicar — solo en main: manifest.json + providers/ a GitHub Pages.
 

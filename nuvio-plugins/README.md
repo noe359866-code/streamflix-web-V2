@@ -1,6 +1,6 @@
 # Nuvio Latam Plugins
 
-Plugins (providers) de **Nuvio** para ocho webs en español. Cada provider corre
+Plugins (providers) de **Nuvio** para nueve webs en español. Cada provider corre
 dentro de la app (QuickJS/Hermes), recibe el **TMDB ID** del título y devuelve
 los HLS listos para el reproductor nativo, **con subtítulos en español
 adjuntos** (OpenSubtitles v3, sin clave).
@@ -15,6 +15,7 @@ adjuntos** (OpenSubtitles v3, sin clave).
 | `cuevana` | [cuevanas3.pro](https://cuevanas3.pro/) | Películas, series y anime | LAT / ESP / SUB | `/wp-api/v1/search` → `player?postId=` → `player.php` → Vimeos/VideoApp/VOE/StreamWish |
 | `latanime` | [latanime.org](https://latanime.org/) | Anime (películas y series) | LAT / ESP / SUB | `/buscar?q=` → `/anime/<slug>` → `/ver/…-episodio-n` → `data-player` (base64) → Filemoon/Dood/Lulu/MixDrop/VOE |
 | `lamovie` | [lamovie.org](https://lamovie.org/) | Películas y series | LAT | slug directo → `/wp-api/v1/single` → `player?postId=` → Vimeos/VideoApp |
+| `zonaleros` | [zona-leros.com](https://www.zona-leros.com/) | Películas, series y anime | LAT | `/search?q=` → ficha → `POST /api/calidades` (ROT13+Base64) → Vimeos/Netu → HLS; si no hay player, torrents y enlaces MEGA/1fichier |
 
 > Los plugins solo **buscan streams y subtítulos**: no añaden catálogos, pósters
 > ni metadatos.
@@ -84,8 +85,8 @@ CDN responde (y si el cuerpo empieza con `#EXTM3U`). `--subs` llama a
 
 Cada push corre **Pruebas** (`.github/workflows/pruebas.yml`): dos trabajos en
 paralelo, **Compilar providers** (`npm run build` + `npm run check` + revisión de
-que el manifest tenga los 8 providers con `getStreams`/`getSubtitles`) y
-**Pruebas sin red** (`npm test`: 20 pruebas + 8 cadenas de integración). En `main`
+que el manifest tenga los 9 providers con `getStreams`/`getSubtitles`) y
+**Pruebas sin red** (`npm test`: 22 pruebas + 10 cadenas de integración). En `main`
 se suma **publicar**, que deja `manifest.json` y `providers/` en GitHub Pages:
 
 ```
@@ -157,6 +158,14 @@ puede romperse primero:
   `single/episodes/list`, `player`). Si lo cierran, quedan el HTML de búsqueda
   (respaldos ya incluidos) y los resolvers de los embeds.
 - **LatAnime**: los `data-player` en base64 y la lista `col-6 my-3` del buscador.
+- **ZonaLeRoS**: es un sitio de **descargas**, así que lo online depende de lo
+  que incruste cada ficha: las películas piden `POST /api/calidades`
+  (`calidad_id` + `_token`) y los episodios traen los `<iframe>` de
+  `#option0..3`. Los enlaces del API vienen en ROT13+Base64 (a veces apuntan a
+  un acortador `anomizador.zona-leros.com` que termina en zpaste/MEGA y NO es
+  reproducible); si no hay player, el provider devuelve los `.torrent` que la
+  ficha publique. El gate de "desactive su ADBLOCK" solo esconde los botones de
+  descarga: los datos siguen en el HTML/API.
 - **Todos**: si OpenSubtitles v3 cambia de host, se ajusta `OS_BASE` en
   `lib/subs.js`; el vídeo sigue funcionando sin subtítulos.
 - **Youplex**: la API firma con HMAC (`X-Scraper-Token`) y cifra la respuesta

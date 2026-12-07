@@ -30,6 +30,7 @@ const PROVIDERS = [
   "cuevana",
   "latanime",
   "lamovie",
+  "zonaleros",
 ];
 const only = opt("provider", null);
 const runAll = has("all") || !only;

@@ -2,7 +2,7 @@
   "name": "nuvio-latam-plugins",
   "version": "1.0.0",
   "private": true,
-  "description": "Plugins (providers) de Nuvio en español latino: FlixLatam, MovieMaster, PelisJuanita y Youplex",
+  "description": "Plugins (providers) de Nuvio en español latino para 9 sitios: FlixLatam, MovieMaster, PelisJuanita, Youplex, SoloLatino, Cuevana 3, LatAnime, LaMovie y ZonaLeRoS",
   "license": "MIT",
   "scripts": {
     "build": "node build.js",
