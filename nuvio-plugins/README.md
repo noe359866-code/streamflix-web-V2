@@ -69,6 +69,7 @@ npm run validate       # manifest + bundles: campos, exports y APIs prohibidas
 npm run test:sandbox   # ejecuta cada provider en QuickJS, sin atob/Buffer/process
 npm run test:all       # las tres cosas en orden (lo mismo que corre el CI)
 npm run serve          # http://0.0.0.0:3000/manifest.json para el Plugin Tester
+node dev/live.js       # EN VIVO contra los sitios (necesita red; ver más abajo)
 ```
 
 ### Presupuesto de tiempo por búsqueda
@@ -122,12 +123,39 @@ CDN responde (y si el cuerpo empieza con `#EXTM3U`). `--subs` llama a
 Cada push corre **Pruebas** (`.github/workflows/pruebas.yml`): dos trabajos en
 paralelo, **Compilar providers** (`npm run build` + `npm run check` +
 `npm run validate` + `npm run test:sandbox`) y **Pruebas sin red** (`npm test`:
-30 pruebas + 10 cadenas de integración). En `main` se suma **publicar**, que deja
-`manifest.json` y `providers/` en GitHub Pages:
+37 pruebas). Los dos dejan su salida en el **resumen del run**, así que al
+lanzarlo a mano (*Actions → Pruebas → Run workflow*) se ve el resultado sin
+abrir los logs. En `main` se suma **publicar**, que deja `manifest.json` y
+`providers/` en GitHub Pages:
 
 ```
 https://TU_USUARIO.github.io/streamflix-web-V2/manifest.json
 ```
+
+### Prueba en vivo (desde Actions)
+
+`Pruebas` no sale a internet: usa un `fetch` simulado. Eso mantiene el CI rápido
+y estable, pero no detecta que un sitio cambie su HTML. Para eso está
+**Prueba en vivo** (`.github/workflows/vivo.yml`), que se lanza a mano
+(*Actions → Prueba en vivo → Run workflow*, opcionalmente con un solo provider):
+
+```bash
+node dev/live.js              # los 9 providers
+node dev/live.js cuevana      # uno solo
+```
+
+Pide a TMDB los títulos y llama a `getStreams()` de verdad contra
+cuevanas3.pro, pelisjuanita.org… y comprueba que cada stream tenga forma válida
+(url de vídeo + calidad). Tres resultados posibles:
+
+| | Significado |
+|---|---|
+| **PASS** | hay streams y son reproducibles |
+| **SKIP** | el sitio no tiene el título o bloqueó al runner (WAF/403) — no rompe el job |
+| **FAIL** | excepción de nuestro código o stream mal formado — **sí** rompe el job |
+
+La tabla completa queda en el resumen del run. `SKIP` no es un fallo: el objetivo
+es detectar errores del plugin, no castigar al sitio por su Cloudflare.
 
 Para que Pages funcione: **Settings → Pages → Build and deployment → Source:
 GitHub Actions** (una sola vez). Si no está habilitado, el trabajo **publicar**

@@ -2,7 +2,7 @@ name: Pruebas
 
 # Tres comprobaciones sobre nuvio-plugins/:
 #   build    — compila los 9 providers y falla si queda async/await (Hermes).
-#   test     — 29 pruebas + integraciones sin red, valida el manifest y ejecuta
+#   test     — 37 pruebas + integraciones sin red, valida el manifest y ejecuta
 #              cada provider dentro de QuickJS (el motor real de la app).
 #   publicar — solo en main: deja manifest.json + providers/ en GitHub Pages.
 #
@@ -56,7 +56,15 @@ jobs:
 
       - name: Ejecutar cada provider en QuickJS (sin atob/Buffer/process)
         working-directory: nuvio-plugins
-        run: npm run test:sandbox
+        run: |
+          npm run test:sandbox 2>&1 | tee sandbox.txt
+          {
+            echo "## Compilación y QuickJS"
+            echo ""
+            echo '```'
+            tail -15 sandbox.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Guardar los bundles
         uses: actions/upload-artifact@v5
@@ -86,7 +94,17 @@ jobs:
 
       - name: Pruebas unitarias + integración con fetch simulado
         working-directory: nuvio-plugins
-        run: npm test
+        run: |
+          # `tee` deja la salida en el resumen del run: al lanzarlo a mano se
+          # ve el resultado (37 pruebas…) sin abrir los logs.
+          node dev/offline.test.js 2>&1 | tee salida.txt
+          {
+            echo "## Pruebas sin red"
+            echo ""
+            echo '```'
+            tail -20 salida.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   publicar:
     name: Publicar manifest (GitHub Pages)
