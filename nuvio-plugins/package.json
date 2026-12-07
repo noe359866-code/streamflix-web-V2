@@ -1,0 +1,18 @@
+{
+  "name": "nuvio-latam-plugins",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plugins (providers) de Nuvio en español latino: FlixLatam, MovieMaster, PelisJuanita y Youplex",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.js",
+    "watch": "node build.js --watch",
+    "check": "node build.js --check",
+    "test": "node dev/offline.test.js",
+    "serve": "node dev/serve.js",
+    "test:live": "node dev/test.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.20.2"
+  }
+}

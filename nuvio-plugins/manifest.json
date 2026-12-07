@@ -1,0 +1,103 @@
+{
+  "name": "Nuvio Latam Plugins",
+  "version": "1.0.0",
+  "scrapers": [
+    {
+      "id": "flixlatam",
+      "name": "FlixLatam",
+      "description": "Películas, series, anime y doramas en español desde flixlatam.com (player cifrado vidurl/embed69).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/flixlatam.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=flixlatam.com&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true
+    },
+    {
+      "id": "moviemaster",
+      "name": "MovieMaster",
+      "description": "Películas y series en latino/castellano/subtitulado desde demo.moviemaster.lat (player propio con PM_UI).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/moviemaster.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=moviemaster.lat&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true
+    },
+    {
+      "id": "pelisjuanita",
+      "name": "PelisJuanita",
+      "description": "Películas y series en español desde pelisjuanita.org (API REST propia + player VideoAPI/Vimeos).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/pelisjuanita.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=pelisjuanita.org&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true
+    },
+    {
+      "id": "youplex",
+      "name": "Youplex",
+      "description": "Películas y series (multi idioma) desde youplex.site; usa su API de scrape y la descifra en el dispositivo.",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/youplex.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=youplex.site&sz=128",
+      "contentLanguage": [
+        "es",
+        "en"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true
+    }
+  ]
+}

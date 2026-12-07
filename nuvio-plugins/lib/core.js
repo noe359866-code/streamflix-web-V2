@@ -1,0 +1,462 @@
+/**
+ * core.js — utilidades base del plugin Nuvio.
+ *
+ * Reglas duras del runtime (Hermes / QuickJS dentro de la app):
+ *  - Nada de `async/await` en el archivo final: build.js transpila a generadores.
+ *  - Nada de `require()` dinámico, `Buffer`, `crypto`, `URL`, `URLSearchParams`.
+ *  - `fetch`, `console`, `setTimeout`, `atob`, `btoa` existen; `TextDecoder` se usa
+ *    solo si está (las respuestas se leen como texto).
+ */
+
+var TMDB_API_KEY = "439c478a771f35c05022f9feabcca01c";
+var TMDB_BASE = "https://api.themoviedb.org/3";
+
+var UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+  "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+var DEFAULT_TIMEOUT = 15000;
+
+function log() {
+  var parts = [];
+  for (var i = 0; i < arguments.length; i++) parts.push(String(arguments[i]));
+  try {
+    console.log(parts.join(" "));
+  } catch (e) {}
+}
+
+function sleep(ms) {
+  return new Promise(function (resolve) {
+    try {
+      setTimeout(resolve, ms);
+    } catch (e) {
+      resolve();
+    }
+  });
+}
+
+/** fetch con timeout por carrera de promesas (Hermes no garantiza AbortController). */
+function withTimeout(promise, ms, fallback) {
+  if (typeof setTimeout === "undefined") return promise;
+  return new Promise(function (resolve, reject) {
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      resolve(fallback === undefined ? null : fallback);
+    }, ms);
+    promise.then(
+      function (value) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      function (err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+function merge() {
+  var out = {};
+  for (var i = 0; i < arguments.length; i++) {
+    var src = arguments[i];
+    if (!src) continue;
+    for (var key in src) {
+      if (Object.prototype.hasOwnProperty.call(src, key)) out[key] = src[key];
+    }
+  }
+  return out;
+}
+
+/**
+ * Petición HTTP con reintentos y cabeceras de navegador.
+ * Devuelve { ok, status, url, text, headers } y nunca lanza salvo que se pida.
+ */
+function request(url, opts) {
+  var o = opts || {};
+  var headers = merge(
+    {
+      "User-Agent": UA,
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "es-MX,es;q=0.9,en;q=0.6",
+      "Upgrade-Insecure-Requests": "1",
+    },
+    o.headers
+  );
+  var init = { method: o.method || "GET", headers: headers, redirect: "follow" };
+  if (o.body !== undefined && o.body !== null) init.body = o.body;
+
+  var retries = o.retries === undefined ? 1 : o.retries;
+  var timeout = o.timeout || DEFAULT_TIMEOUT;
+  var attempt = 0;
+
+  function once() {
+    attempt += 1;
+    var job = fetch(url, init).then(function (res) {
+      return res.text().then(function (text) {
+        return {
+          ok: !!(res && res.ok !== false && (!res.status || (res.status >= 200 && res.status < 400))),
+          status: res ? res.status : 0,
+          url: (res && res.url) || url,
+          text: text || "",
+          headers: res && res.headers && res.headers.get ? res.headers : null,
+        };
+      });
+    });
+    var failed = function () {
+      return { ok: false, status: 0, url: url, text: "", headers: null };
+    };
+    var retryOrFail = function () {
+      if (attempt <= retries) return sleep(350 * attempt).then(once);
+      return failed();
+    };
+    // El timeout resuelve null; un error de red debe reintentar y no lanzar nunca.
+    return withTimeout(
+      job.catch(function () {
+        return null;
+      }),
+      timeout,
+      null
+    ).then(function (res) {
+      return res || retryOrFail();
+    });
+  }
+
+  return once().catch(function (err) {
+    if (attempt <= retries) return sleep(350 * attempt).then(once);
+    log("[http] error", url, err && err.message);
+    return { ok: false, status: 0, url: url, text: "", headers: null };
+  });
+}
+
+function requestJson(url, opts) {
+  return request(url, opts).then(function (res) {
+    if (!res.ok || !res.text) return null;
+    try {
+      return JSON.parse(res.text);
+    } catch (e) {
+      return null;
+    }
+  });
+}
+
+function originOf(url) {
+  var m = String(url || "").match(/^(https?:\/\/[^\/]+)/i);
+  return m ? m[1] : "";
+}
+
+function absoluteUrl(base, relative) {
+  var value = String(relative || "").trim();
+  if (!value) return "";
+  if (/^https?:\/\//i.test(value)) return value;
+  if (value.indexOf("//") === 0) return "https:" + value;
+  var origin = originOf(base);
+  if (value.charAt(0) === "/") return origin + value;
+  var clean = String(base || "").split("?")[0].split("#")[0];
+  var slash = clean.lastIndexOf("/");
+  return clean.slice(0, slash + 1) + value;
+}
+
+function decodeEntities(value) {
+  return String(value || "")
+    .replace(/&#x([0-9a-f]+);/gi, function (m, hex) {
+      return String.fromCharCode(parseInt(hex, 16));
+    })
+    .replace(/&#(\d+);/g, function (m, dec) {
+      return String.fromCharCode(parseInt(dec, 10));
+    })
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+function stripTags(value) {
+  return decodeEntities(String(value || "").replace(/<[^>]*>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** "Spider-Man: No Way Home (2021)" -> "spider man no way home" */
+function normalize(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/[\u00e1\u00e0\u00e4\u00e2\u00e3]/g, "a")
+    .replace(/[\u00e9\u00e8\u00eb\u00ea]/g, "e")
+    .replace(/[\u00ed\u00ec\u00ef\u00ee]/g, "i")
+    .replace(/[\u00f3\u00f2\u00f6\u00f4]/g, "o")
+    .replace(/[\u00fa\u00f9\u00fc\u00fb]/g, "u")
+    .replace(/\u00f1/g, "n")
+    .replace(/\u00e7/g, "c")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function yearOf(value) {
+  var m = String(value || "").match(/(19|20)\d{2}/);
+  return m ? parseInt(m[0], 10) : 0;
+}
+
+function cleanTitle(value) {
+  return stripTags(value)
+    .replace(/^ver\s+/i, "")
+    .replace(/\s+online$/i, "")
+    .replace(/\s+en\s+hd$/i, "")
+    .replace(/\s+completa$/i, "")
+    .trim();
+}
+
+function metaContent(html, property) {
+  var re = new RegExp(
+    '<meta[^>]+(?:property|name)=["\']' + property + '["\'][^>]*content=["\']([^"\']*)["\']',
+    "i"
+  );
+  var m = String(html || "").match(re);
+  if (m) return decodeEntities(m[1]);
+  var re2 = new RegExp(
+    '<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:property|name)=["\']' + property + '["\']',
+    "i"
+  );
+  var m2 = String(html || "").match(re2);
+  return m2 ? decodeEntities(m2[1]) : "";
+}
+
+function titleFromHtml(html) {
+  var og = metaContent(html, "og:title");
+  if (og) return cleanTitle(og);
+  var m = String(html || "").match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  return m ? cleanTitle(m[1]) : "";
+}
+
+/** Puntúa un resultado del sitio contra los títulos/año que dio TMDB. */
+function scoreCandidate(candidate, tmdb, isMovie) {
+  var score = 0;
+  var name = normalize(candidate.title);
+  if (!name) return -1;
+  if (candidate.kind && isMovie && candidate.kind !== "movie") score -= 25;
+  if (candidate.kind && !isMovie && candidate.kind !== "series") score -= 25;
+
+  var titles = tmdb.titles || [];
+  for (var i = 0; i < titles.length; i++) {
+    var q = normalize(titles[i]);
+    if (!q) continue;
+    if (name === q) {
+      score += 100;
+      break;
+    }
+    if (name.indexOf(q) === 0 || q.indexOf(name) === 0) {
+      score += 45;
+    } else if (name.indexOf(q) >= 0 || q.indexOf(name) >= 0) {
+      score += 25;
+    }
+  }
+  if (score <= 0) return -1;
+
+  var diff = Math.abs((tmdb.year || 0) - (candidate.year || 0));
+  if (tmdb.year && candidate.year) {
+    if (diff === 0) score += 60;
+    else if (diff === 1) score += 30;
+    else if (diff <= 2) score += 5;
+    else score -= 30;
+  }
+  score += Math.max(0, 12 - (candidate.index || 0) * 2);
+  return score;
+}
+
+function pickCandidate(list, tmdb, isMovie, minScore) {
+  var best = null;
+  var bestScore = -1;
+  for (var i = 0; i < (list || []).length; i++) {
+    var item = list[i];
+    item.index = i;
+    var score = scoreCandidate(item, tmdb, isMovie);
+    if (score > bestScore) {
+      bestScore = score;
+      best = item;
+    }
+  }
+  if (best && bestScore >= (minScore === undefined ? 40 : minScore)) return best;
+  return null;
+}
+
+/** Metadatos TMDB traducidos al español + títulos alternativos para buscar en el sitio. */
+function tmdbInfo(tmdbId, mediaType) {
+  var kind = mediaType === "tv" ? "tv" : "movie";
+  var url =
+    TMDB_BASE +
+    "/" +
+    kind +
+    "/" +
+    encodeURIComponent(tmdbId) +
+    "?api_key=" +
+    TMDB_API_KEY +
+    "&language=es-MX&append_to_response=alternative_titles";
+
+  return requestJson(url, { timeout: 12000, retries: 0, headers: { Accept: "application/json" } })
+    .then(function (data) {
+      if (!data) return null;
+      var titles = [];
+      var push = function (value) {
+        var text = String(value || "").trim();
+        if (!text) return;
+        for (var i = 0; i < titles.length; i++) {
+          if (normalize(titles[i]) === normalize(text)) return;
+        }
+        if (titles.length < 8) titles.push(text);
+      };
+      push(data.title || data.name);
+      push(data.original_title || data.original_name);
+      var alt = (data.alternative_titles && (data.alternative_titles.titles || data.alternative_titles.results)) || [];
+      for (var i = 0; i < alt.length; i++) push(alt[i] && alt[i].title);
+
+      return {
+        titles: titles,
+        year: yearOf(data.release_date || data.first_air_date),
+        tmdbId: parseInt(tmdbId, 10),
+        mediaType: kind,
+      };
+    })
+    .catch(function () {
+      return null;
+    });
+}
+
+/** Lista de títulos a probar: primero el español, si no hay info cae a null. */
+function searchTitles(tmdb, fallbackTitle) {
+  if (tmdb && tmdb.titles && tmdb.titles.length) return tmdb.titles.slice(0, 5);
+  return fallbackTitle ? [fallbackTitle] : [];
+}
+
+
+/**
+ * Extrae "tarjetas" de resultados de una página de búsqueda.
+ * opts.kindOf(href) debe devolver "movie" | "series" | null; así cada sitio
+ * decide qué rutas son fichas válidas.
+ */
+function extractCards(html, opts) {
+  var options = opts || {};
+  var text = String(html || "");
+  var re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]{0,240}?)<\/a>/gi;
+  var out = [];
+  var seen = {};
+  var m;
+  while ((m = re.exec(text)) !== null) {
+    var href = decodeEntities(m[1]);
+    var kind = options.kindOf ? options.kindOf(href) : null;
+    if (!kind) continue;
+    var clean = href.split("#")[0].split("?")[0].replace(/\/+$/, "");
+    var slug = clean.split("/").pop();
+    if (!slug || seen[slug]) continue;
+    seen[slug] = true;
+
+    // Ventana alrededor del enlace: la tarjeta suele envolverlo.
+    var from = Math.max(0, m.index - 400);
+    var windowText = text.slice(from, m.index + (options.window || 900));
+
+    var title = stripTags(m[2] || "");
+    if (!title) {
+      var heading = windowText.match(/<h[1-6][^>]*>([\s\S]{0,200}?)<\/h[1-6]>/i);
+      if (heading) title = stripTags(heading[1]);
+    }
+    if (!title) {
+      var img = windowText.match(/<img[^>]+alt=["']([^"']+)["']/i);
+      if (img) title = decodeEntities(img[1]);
+    }
+    if (!title) {
+      var attr = m[0].match(/title=["']([^"']+)["']/i);
+      if (attr) title = decodeEntities(attr[1]);
+    }
+    if (!title) title = slug.replace(/-[A-Za-z0-9]{6}$/, "").replace(/-\d{4}$/, "").replace(/[-_]/g, " ");
+
+    var yearMatch = windowText.match(/\b(19|20)\d{2}\b/);
+    out.push({
+      title: cleanTitle(title),
+      kind: kind,
+      slug: slug,
+      href: /^https?:/i.test(href) ? href : "",
+      path: clean,
+      year: yearMatch ? parseInt(yearMatch[0], 10) : 0,
+    });
+  }
+  return out;
+}
+
+function qualityFromUrl(url) {
+  var m = String(url || "").match(/[_\-\/\.](\d{3,4})p(?:[_\-\/\.]|$)/i);
+  if (m) return m[1] + "p";
+  var s = String(url || "").toLowerCase();
+  if (s.indexOf("2160") >= 0 || s.indexOf("4k") >= 0) return "4K";
+  if (s.indexOf("1080") >= 0) return "1080p";
+  if (s.indexOf("720") >= 0) return "720p";
+  if (s.indexOf("480") >= 0) return "480p";
+  return "Auto";
+}
+
+function isHls(url) {
+  return /\.m3u8(\?|$)/i.test(String(url || ""));
+}
+
+/** Crea el stream con la forma que espera Nuvio. */
+function makeStream(name, title, url, quality, headers) {
+  return {
+    name: name,
+    title: title,
+    url: url,
+    quality: quality || qualityFromUrl(url),
+    headers: headers || {},
+  };
+}
+
+/** Deduplica emitiendo solo la primera aparición de cada URL. */
+function dedupe(streams) {
+  var seen = {};
+  var out = [];
+  for (var i = 0; i < (streams || []).length; i++) {
+    var stream = streams[i];
+    if (!stream || !stream.url) continue;
+    var key = String(stream.url).split("|")[0];
+    if (seen[key]) continue;
+    seen[key] = true;
+    out.push(stream);
+  }
+  return out;
+}
+
+module.exports = {
+  TMDB_API_KEY: TMDB_API_KEY,
+  UA: UA,
+  DEFAULT_TIMEOUT: DEFAULT_TIMEOUT,
+  log: log,
+  sleep: sleep,
+  withTimeout: withTimeout,
+  merge: merge,
+  request: request,
+  requestJson: requestJson,
+  originOf: originOf,
+  absoluteUrl: absoluteUrl,
+  decodeEntities: decodeEntities,
+  stripTags: stripTags,
+  normalize: normalize,
+  yearOf: yearOf,
+  cleanTitle: cleanTitle,
+  extractCards: extractCards,
+  metaContent: metaContent,
+  titleFromHtml: titleFromHtml,
+  scoreCandidate: scoreCandidate,
+  pickCandidate: pickCandidate,
+  tmdbInfo: tmdbInfo,
+  searchTitles: searchTitles,
+  qualityFromUrl: qualityFromUrl,
+  isHls: isHls,
+  makeStream: makeStream,
+  dedupe: dedupe,
+};
