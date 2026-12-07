@@ -10,6 +10,7 @@
  */
 var core = require("../lib/core.js");
 var players = require("../lib/players.js");
+var subs = require("../lib/subs.js");
 
 var BASE = "https://pelisjuanita.org";
 var HEADERS = {
@@ -153,7 +154,7 @@ function playerStreams(playerUrl, referer) {
 }
 
 function getStreams(tmdbId, mediaType, season, episode) {
-  var isMovie = mediaType !== "tv";
+  var isMovie = !(mediaType === "tv" || mediaType === "series");
   core.log("[PelisJuanita] petición", mediaType, tmdbId, season, episode);
 
   return core
@@ -200,8 +201,16 @@ function getStreams(tmdbId, mediaType, season, episode) {
       );
     }
     core.log("[PelisJuanita] streams", streams.length);
-    return core.dedupe(streams);
+    var unique = core.dedupe(streams);
+    return subs.attach(unique, isMovie ? "movie" : "series", "tmdb:" + tmdbId, {
+      tmdbId: tmdbId,
+      season: isMovie ? null : season || 1,
+      episode: isMovie ? null : episode || 1,
+    }, 6000);
   }
 }
 
-module.exports = { getStreams: getStreams };
+module.exports = {
+  getStreams: getStreams,
+  getSubtitles: subs.getSubtitles,
+};

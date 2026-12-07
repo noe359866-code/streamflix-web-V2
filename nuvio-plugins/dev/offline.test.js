@@ -19,11 +19,13 @@ const resolvers = require("../lib/resolvers.js");
 const players = require("../lib/players.js");
 
 let passed = 0;
-const pending = [];
+// Todas las pruebas corren EN SERIE: las que usan mockFetch() instalan su
+// propio global.fetch y no deben pisarse entre sí.
+const queue = [];
 
 function check(name, err) {
   if (err) {
-    console.error(`✖ ${name}\n  ${err.message}`);
+    console.error(`✖ ${name}\n  ${err.stack || err.message}`);
     process.exitCode = 1;
     return;
   }
@@ -31,18 +33,18 @@ function check(name, err) {
   console.log(`✔ ${name}`);
 }
 
-/** Ejecuta una prueba (síncrona o que devuelve promesa). */
+/** Encola una prueba (síncrona o que devuelve promesa). */
 function test(name, fn) {
-  try {
-    const result = fn();
-    if (result && typeof result.then === "function") {
-      pending.push(result.then(() => check(name)).catch((err) => check(name, err)));
-    } else {
-      check(name);
-    }
-  } catch (err) {
-    check(name, err);
-  }
+  queue.push(() =>
+    Promise.resolve()
+      .then(fn)
+      .then(() => check(name))
+      .catch((err) => check(name, err))
+  );
+}
+
+function runQueue() {
+  return queue.reduce((chain, task) => chain.then(task), Promise.resolve());
 }
 
 /* ------------------------------------------------------------- utilidades */
@@ -180,7 +182,11 @@ function mockFetch(routes) {
   // Las rutas se evalúan en orden: una función recibe (url, init) y puede
   // devolver `undefined` para dejar pasar la petición a la siguiente regla.
   global.fetch = async (url, init) => {
-    const target = String(url);
+    // Los ids de Stremio llevan ":" (tt…:1:1) y viajan codificados.
+    let target = String(url);
+    try {
+      target = decodeURIComponent(target);
+    } catch (e) {}
     let body;
     let routed = false;
     for (const key of Object.keys(routes)) {
@@ -367,6 +373,146 @@ async function integration() {
   } finally {
     restore();
   }
+
+  /* SoloLatino: buscar -> ficha -> token del server -> Vimeos -> HLS */
+  restore = mockFetch({
+    "api.themoviedb.org/3/movie/912649": JSON.stringify({
+      title: "Venom: El último baile",
+      original_title: "Venom: The Last Dance",
+      release_date: "2024-10-25",
+      external_ids: { imdb_id: "tt16366836" },
+    }),
+    "/buscar?q=": () =>
+      '<div class="card"><a href="/pelicula/venom-el-ultimo-baile">x</a><p class="card__title">Venom: El último baile</p><span>2024</span></div>',
+    "/pelicula/venom-el-ultimo-baile": () =>
+      '<meta name="csrf-token" content="tok-csrf">' +
+      '<button class="btn server-btn" data-player-token="tok-1" data-lang="Latino">Latino</button>' +
+      '<button class="btn server-btn" data-player-token="tok-2" data-lang="Castellano">Premium</button>',
+    "/api/player-url": (target, init) => {
+      const payload = JSON.parse(init.body);
+      return payload.t === "tok-1" ? JSON.stringify({ url: "https://vimeos.net/embed-solo.html" }) : JSON.stringify({});
+    },
+    "vimeos.net/embed-solo.html": () => '<script>var player={"file":"https://cdn.example/solo/master.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/solo.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const solo = require("../providers/sololatino.js");
+    const streams = await solo.getStreams("912649", "movie", null, null);
+    assert.ok(streams.length >= 1, "sin streams de SoloLatino");
+    assert.strictEqual(streams[0].url, "https://cdn.example/solo/master.m3u8");
+    assert.ok(streams[0].name.indexOf("SoloLatino") === 0, streams[0].name);
+    assert.strictEqual(streams[0].subtitles.length, 1);
+    console.log("✔ SoloLatino: buscar -> token -> Vimeos -> HLS + subtítulos");
+  } finally {
+    restore();
+  }
+
+  /* Cuevana 3: search API -> episodio -> player.php -> StreamWish -> HLS */
+  restore = mockFetch({
+    "api.themoviedb.org/3/tv/66732": JSON.stringify({
+      name: "Stranger Things",
+      original_name: "Stranger Things",
+      first_air_date: "2016-07-15",
+      external_ids: { imdb_id: "tt4574334" },
+    }),
+    "/wp-api/v1/search?q=": () =>
+      JSON.stringify({
+        data: {
+          posts: [
+            { _id: 48251, title: "Stranger Things: Relatos del 85 (2026)", slug: "stranger-things-relatos-del-85-2026", type: "tvshows", release_date: "2026-04-23" },
+            { _id: 3537, title: "Stranger Things (2016)", slug: "stranger-things-2016", type: "tvshows", release_date: "2016-07-15" },
+          ],
+        },
+      }),
+    "/wp-api/v1/single/tvshows": () => JSON.stringify({ data: { _id: 3537, title: "Stranger Things (2016)", slug: "stranger-things-2016", type: "tvshows" } }),
+    "/wp-api/v1/single/episodes/list": () =>
+      JSON.stringify({ data: { posts: [{ _id: 3547, season_number: 1, episode_number: 1 }] } }),
+    "/wp-api/v1/player?postId=3547": () =>
+      JSON.stringify({
+        data: {
+          embeds: [
+            { url: "https://cuevanas3.pro/player.php?t=abc&server=vimeos", language: "Latino", quality: "Full HD", server: "Online" },
+          ],
+        },
+      }),
+    "/player.php?t=abc": () => "<script>var url = 'https://hlswish.com/e/cv1';</script>",
+    "hlswish.com/e/cv1": () => '<script>var player={"file":"https://cdn.example/cv/master.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/cv.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const cue = require("../providers/cuevana.js");
+    const streams = await cue.getStreams("66732", "tv", 1, 1);
+    assert.ok(streams.length >= 1, "sin streams de Cuevana");
+    assert.strictEqual(streams[0].url, "https://cdn.example/cv/master.m3u8");
+    assert.ok(streams[0].title.indexOf("T1E1") >= 0, streams[0].title);
+    console.log("✔ Cuevana 3: search API -> episodio -> player.php -> HLS");
+  } finally {
+    restore();
+  }
+
+  /* LatAnime: buscar -> anime -> capítulo -> data-player base64 -> Filemoon */
+  const playerB64 = Buffer.from("https://mojon.latanime.org/aqua/fn?url=https://filemoon.sx/e/la1", "utf8").toString("base64");
+  restore = mockFetch({
+    "api.themoviedb.org/3/tv/46260": JSON.stringify({ name: "Naruto", original_name: "Naruto", first_air_date: "2002-10-03" }),
+    "/buscar?q=": () =>
+      '<div class="col-6 my-3"><a href="/anime/naruto-latino"><img src="x.jpg"></a><h3>Naruto Latino</h3></div>' +
+      '<div class="col-6 my-3"><a href="/anime/naruto-shippuden-latino"><img src="y.jpg"></a><h3>Naruto Shippuden Latino</h3></div>',
+    "/anime/naruto-latino": () =>
+      '<a href="/ver/naruto-latino-episodio-1">1</a><a href="/ver/naruto-latino-episodio-2">2</a>',
+    "/ver/naruto-latino-episodio-1": () => `<div data-player="${playerB64}"></div>`,
+    "filemoon.sx/e/la1": () => '<script>var player={"file":"https://cdn.example/la/master.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/la.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const la = require("../providers/latanime.js");
+    const streams = await la.getStreams("46260", "tv", 1, 1);
+    assert.ok(streams.length >= 1, "sin streams de LatAnime");
+    assert.strictEqual(streams[0].url, "https://cdn.example/la/master.m3u8");
+    assert.ok(streams[0].title.indexOf("Latino") >= 0, streams[0].title);
+    console.log("✔ LatAnime: buscar -> anime -> capítulo -> data-player -> HLS");
+  } finally {
+    restore();
+  }
+
+  /* LaMovie: slug directo -> API single -> player -> Vimeos -> HLS */
+  restore = mockFetch({
+    "api.themoviedb.org/3/movie/912649": JSON.stringify({
+      title: "Venom: El último baile",
+      original_title: "Venom: The Last Dance",
+      release_date: "2024-10-25",
+      external_ids: { imdb_id: "tt16366836" },
+    }),
+    "/wp-api/v1/single/movies": (target) =>
+      target.indexOf("venom-el-ultimo-baile-2024") === -1
+        ? undefined
+        : JSON.stringify({ data: { _id: 20729, title: "Venom: El último baile (2024)", slug: "venom-el-ultimo-baile-2024", type: "movies", release_date: "2024-10-22" } }),
+    "/wp-api/v1/player?postId=20729": () =>
+      JSON.stringify({
+        data: {
+          embeds: [
+            { url: "https://vimeos.net/embed-x0502elyecz5.html", language: "Latino", quality: "Full HD", server: "Online" },
+            { url: "https://videoapp.zip/e/movie/912649", language: "Latino", quality: "Full HD", server: "Online" },
+          ],
+        },
+      }),
+    "vimeos.net/embed-x0502elyecz5.html": () => '<script>var player={"file":"https://cdn.example/lm/master.m3u8"}</script>',
+    "videoapp.zip/e/movie/912649": () => '<script>var player={"file":"https://cdn.example/lm/backup.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/lm.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const lm = require("../providers/lamovie.js");
+    const streams = await lm.getStreams("912649", "movie", null, null);
+    assert.ok(streams.length >= 1, "sin streams de LaMovie");
+    assert.ok(streams.some((s) => s.url === "https://cdn.example/lm/master.m3u8"), "falta el HLS de Vimeos");
+    assert.ok(streams[0].name.indexOf("LaMovie") === 0, streams[0].name);
+    console.log("✔ LaMovie: slug -> API -> player -> Vimeos/VideoApp -> HLS");
+  } finally {
+    restore();
+  }
 }
 
 test("resolveVidhide lee links.hls4 de un player empacado", () => {
@@ -403,7 +549,128 @@ test("el payload cifrado de Youplex se descifra", () => {
   assert.strictEqual(decoded.sources[0].url, "https://cdn.example/x.m3u8");
 });
 
-Promise.all(pending)
+
+/* ------------------------------------------------------------- subtítulos */
+
+const subsLib = require("../lib/subs.js");
+
+test("subs reconoce IMDb, temporadas y códigos de idioma", () => {
+  assert.strictEqual(subsLib.imdbFromId("tt16366836"), "tt16366836");
+  assert.strictEqual(subsLib.imdbFromId("tmdb:912649"), "");
+  assert.strictEqual(subsLib.normLang("es"), "spa");
+  assert.strictEqual(subsLib.normLang("SPA"), "spa");
+  assert.strictEqual(subsLib.normLang("en"), "eng");
+  assert.strictEqual(subsLib.normLang("und"), "");
+});
+
+test("subs resuelve tt:s:e y consulta OpenSubtitles filtrando español", () => {
+  const restore = mockFetch({
+    "opensubtitles-v3.strem.io/subtitles/series/tt4574334:1:1": JSON.stringify({
+      subtitles: [
+        { url: "https://subs5.strem.io/x/eng.srt", lang: "eng", releaseGroup: "TURBO" },
+        { url: "https://subs5.strem.io/x/spa.srt", lang: "spa", releaseGroup: "LAT" },
+        { url: "https://subs5.strem.io/x/fra.srt", lang: "fra" },
+      ],
+    }),
+  });
+  return subsLib
+    .getSubtitles("series", "tt4574334:1:1", {})
+    .then((list) => {
+      restore();
+      assert.deepStrictEqual(list.map((s) => s.lang), ["spa", "eng"]);
+      assert.ok(list[0].label.indexOf("Español") === 0, list[0].label);
+    })
+    .catch((err) => {
+      restore();
+      throw err;
+    });
+});
+
+test("subs.attach deja la lista en cada stream y no rompe si el id no sirve", () => {
+  const restore = mockFetch({
+    "opensubtitles-v3.strem.io/subtitles/movie/tt16366836": JSON.stringify({
+      subtitles: [{ url: "https://subs5.strem.io/x/spa.srt", lang: "spa" }],
+    }),
+  });
+  return Promise.all([
+    subsLib.attach([{ url: "https://cdn.example/a.m3u8" }], "movie", "tt16366836", {}, 4000),
+    subsLib.attach([{ url: "https://cdn.example/b.m3u8" }], "movie", "sin-id", {}, 4000),
+  ])
+    .then(([withSubs, without]) => {
+      restore();
+      assert.strictEqual(withSubs[0].subtitles.length, 1);
+      assert.strictEqual(without[0].subtitles, undefined);
+    })
+    .catch((err) => {
+      restore();
+      throw err;
+    });
+});
+
+test("SoloLatino lee tarjetas y elige el episodio del panel correcto", () => {
+  const solo = require("../plugins/sololatino.js").__test;
+  const html = `
+    <div class="results"><div class="card">
+      <a href="/pelicula/venom-el-ultimo-baile"><img src="a.webp"></a>
+      <p class="card__title">Venom: El último baile</p><span>2024</span>
+    </div><div class="card">
+      <a href="/serie/stranger-things"><img src="b.webp"></a>
+      <p class="card__title">Stranger Things</p><span>2016</span>
+    </div></div>`;
+  const movies = solo.parseSearch(html, true);
+  assert.strictEqual(movies.length, 1);
+  assert.strictEqual(movies[0].slug, "venom-el-ultimo-baile");
+  assert.ok(solo.similarity("Venom: El último baile", "Venom: The Last Dance") >= 0.2, "esperaba parecido por 'venom'");
+  assert.ok(solo.similarity("Ver Venom: El último baile online", "Venom: El último baile") > 0.9);
+  assert.ok(solo.similarity("Venom", "Stranger Things") < 0.2);
+
+  const show = `
+    <div data-season-panel="2"><a class="ep-item" href="/ver/x-t2e1"><p class="ep-num">E1</p></a></div>
+    <div data-season-panel="1">
+      <a class="ep-item" href="/ver/x-t1e1"><p class="ep-num">E1</p></a>
+      <a class="ep-item" href="/ver/x-t1e2"><p class="ep-num">E2</p></a>
+    </div>`;
+  assert.strictEqual(solo.episodeHref(show, 1, 2), "/ver/x-t1e2");
+  assert.strictEqual(solo.episodeHref(show, 1, 9), null);
+  assert.deepStrictEqual(solo.embed69Urls({ imdb: "tt16366836" }, false, 2, 3), ["https://embed69.org/f/tt16366836-2x03"]);
+});
+
+test("Cuevana elige el post correcto y arma la URL de Embed69/Cuevana", () => {
+  const cue = require("../plugins/cuevana.js").__test;
+  // Respuesta real de /wp-api/v1/search?q=venom (2026-12).
+  const posts = [
+    { id: "45056", title: "Venom: El último baile (2024)", originalTitle: "Venom: The Last Dance", kind: "movie", year: 2024, index: 0 },
+    { id: "40675", title: "Venom: Carnage Liberado (2021)", originalTitle: "Venom: Let There Be Carnage", kind: "movie", year: 2021, index: 1 },
+    { id: "33024", title: "Venom (2018)", originalTitle: "Venom", kind: "movie", year: 2018, index: 2 },
+  ];
+  assert.strictEqual(cue.pickPost(posts, { titles: ["Venom"], year: 2018 }, true).id, "33024");
+  assert.strictEqual(cue.pickPost(posts, { titles: ["Venom: El último baile"], year: 2024 }, true).id, "45056");
+  assert.strictEqual(cue.langCode("Latino - Inglés"), "LAT");
+  assert.strictEqual(cue.langCode("Castellano"), "ESP");
+});
+
+test("LatAnime limpia audio/temporada y descarta otras entregas", () => {
+  const la = require("../plugins/latanime.js").__test;
+  assert.strictEqual(la.baseTitle("Naruto Shippuden Latino"), "naruto shippuden");
+  assert.deepStrictEqual(la.seasonOf("Shingeki no Kyojin 2"), { season: 2, part: 1, final: false });
+  assert.strictEqual(la.isEpisodeEntry("Bleach Sennen Kessen-hen", 1, false), true);
+  assert.strictEqual(la.isEpisodeEntry("Naruto Shippuden Castellano", 2, false), false);
+  assert.strictEqual(la.isEpisodeEntry("Naruto: The Movie Latino", 1, false), false);
+  assert.ok(la.scoreTitle("Naruto Latino", ["Naruto"]) > la.scoreTitle("Naruto Shippuden Latino", ["Naruto"]));
+});
+
+test("LaMovie arma slugs y lee embeds del API", () => {
+  const lm = require("../plugins/lamovie.js").__test;
+  assert.strictEqual(lm.slugify("Venom: El último baile", 2024), "venom-el-ultimo-baile-2024");
+  assert.strictEqual(lm.langCode("Latino - Inglés"), "LAT");
+  const posts = [
+    { id: "1", title: "Stranger Things: Relatos del 85 (2026)", originalTitle: "Stranger Things: Tales from '85", kind: "series", year: 2026, index: 0 },
+    { id: "2", title: "Stranger Things (2016)", originalTitle: "Stranger Things", kind: "series", year: 2016, index: 1 },
+  ];
+  assert.strictEqual(lm.pickPost(posts, { titles: ["Stranger Things"], year: 2016 }, false).id, "2");
+});
+
+runQueue()
   .then(() => integration())
   .then(() => {
     console.log(`\n${passed} pruebas unitarias + integración OK`);

@@ -10,6 +10,7 @@
  * último recurso, se sigue la cadena de la ficha del sitio.
  */
 var core = require("../lib/core.js");
+var subs = require("../lib/subs.js");
 var cryptoLib = require("../lib/crypto.js");
 var resolvers = require("../lib/resolvers.js");
 
@@ -119,7 +120,7 @@ function fallbackFromSite(tmdb, isMovie, season, episode) {
 }
 
 function getStreams(tmdbId, mediaType, season, episode) {
-  var isMovie = mediaType !== "tv";
+  var isMovie = !(mediaType === "tv" || mediaType === "series");
   core.log("[Youplex] petición", mediaType, tmdbId, season, episode);
 
   return core
@@ -149,7 +150,12 @@ function getStreams(tmdbId, mediaType, season, episode) {
         );
       }
       core.log("[Youplex] streams", streams.length);
-      return core.dedupe(streams);
+      var unique = core.dedupe(streams);
+      return subs.attach(unique, isMovie ? "movie" : "series", "tmdb:" + tmdbId, {
+        tmdbId: tmdbId,
+        season: isMovie ? null : season || 1,
+        episode: isMovie ? null : episode || 1,
+      }, 6000);
     })
     .catch(function (err) {
       core.log("[Youplex] error", err && err.message);
@@ -157,7 +163,10 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
-module.exports = { getStreams: getStreams };
+module.exports = {
+  getStreams: getStreams,
+  getSubtitles: subs.getSubtitles,
+};
 
 // Solo para pruebas locales (dev/offline.test.js); Nuvio ignora esta propiedad.
 module.exports.__test = { decryptPayload: decryptPayload, authHeaders: authHeaders, normalize: normalize };

@@ -6,8 +6,10 @@
  *   node dev/test.js --provider=pelisjuanita --id=1399 --type=tv --season=1 --episode=1
  *   node dev/test.js --all --id=1399 --type=tv --season=1 --episode=1
  *   node dev/test.js --provider=youplex --id=550 --probe
+ *   node dev/test.js --provider=cuevana --id=1399 --type=tv --season=1 --episode=1 --subs
  *
  * --probe pide la primera URL con Range para comprobar que el CDN responde.
+ * --subs  llama también a getSubtitles(type, "tmdb:<id>", {...}).
  */
 
 const path = require("path");
@@ -19,7 +21,16 @@ const opt = (name, fallback) => {
 };
 const has = (name) => args.includes(`--${name}`);
 
-const PROVIDERS = ["flixlatam", "moviemaster", "pelisjuanita", "youplex"];
+const PROVIDERS = [
+  "flixlatam",
+  "moviemaster",
+  "pelisjuanita",
+  "youplex",
+  "sololatino",
+  "cuevana",
+  "latanime",
+  "lamovie",
+];
 const only = opt("provider", null);
 const runAll = has("all") || !only;
 const tmdbId = opt("id", "550");
@@ -69,6 +80,19 @@ async function run(name) {
     if (has("probe")) line += ` | ${await probe(stream.url, stream.headers || {})}`;
     console.log(line);
     console.log(`    ${stream.url.slice(0, 150)}`);
+  }
+  const withSubs = streams.filter((s) => s.subtitles && s.subtitles.length).length;
+  if (withSubs) console.log(`  ${withSubs}/${streams.length} streams con subtítulos adjuntos`);
+  if (has("subs") && typeof provider.getSubtitles === "function") {
+    const subsStarted = Date.now();
+    const list = (await provider.getSubtitles(mediaType === "tv" ? "series" : "movie", `tmdb:${tmdbId}`, {
+      tmdbId,
+      season,
+      episode,
+    })) || [];
+    const subsElapsed = ((Date.now() - subsStarted) / 1000).toFixed(1);
+    for (const sub of list.slice(0, 6)) console.log(`  ¤ ${sub.lang} | ${sub.label} | ${sub.url.slice(0, 110)}`);
+    console.log(`  ${list.length} subtítulos · ${subsElapsed}s`);
   }
   console.log(`  ${streams.length} streams · ${elapsed}s`);
   return { name, ok: true, count: streams.length, elapsed };

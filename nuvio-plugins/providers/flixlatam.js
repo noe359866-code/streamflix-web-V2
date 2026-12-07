@@ -256,7 +256,7 @@ var require_core = __commonJS({
     }
     function tmdbInfo(tmdbId, mediaType) {
       var kind = mediaType === "tv" ? "tv" : "movie";
-      var url = TMDB_BASE + "/" + kind + "/" + encodeURIComponent(tmdbId) + "?api_key=" + TMDB_API_KEY + "&language=es-MX&append_to_response=alternative_titles";
+      var url = TMDB_BASE + "/" + kind + "/" + encodeURIComponent(tmdbId) + "?api_key=" + TMDB_API_KEY + "&language=es-MX&append_to_response=alternative_titles,external_ids";
       return requestJson(url, { timeout: 12e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
         if (!data)
           return null;
@@ -281,7 +281,8 @@ var require_core = __commonJS({
           titles,
           year: yearOf(data.release_date || data.first_air_date),
           tmdbId: parseInt(tmdbId, 10),
-          mediaType: kind
+          mediaType: kind,
+          imdb: data.external_ids && data.external_ids.imdb_id || data.imdb_id || ""
         };
       }).catch(function() {
         return null;
@@ -329,7 +330,13 @@ var require_core = __commonJS({
         }
         if (!title)
           title = slug.replace(/-[A-Za-z0-9]{6}$/, "").replace(/-\d{4}$/, "").replace(/[-_]/g, " ");
-        var yearMatch = windowText.match(/\b(19|20)\d{2}\b/);
+        var aheadText = text.slice(m.index, m.index + (options.window || 900));
+        var yearMatch = aheadText.match(/\b(19|20)\d{2}\b/);
+        if (!yearMatch) {
+          var behindText = text.slice(from, m.index);
+          var behindMatch = behindText.match(/\b(19|20)\d{2}\b/);
+          yearMatch = behindMatch;
+        }
         out.push({
           title: cleanTitle(title),
           kind,
@@ -1713,10 +1720,157 @@ var require_players = __commonJS({
   }
 });
 
+// lib/subs.js
+var require_subs = __commonJS({
+  "lib/subs.js"(exports2, module2) {
+    var core2 = require_core();
+    var OS_BASE = "https://opensubtitles-v3.strem.io";
+    var LABELS = { spa: "Espa\xF1ol", eng: "Ingl\xE9s", por: "Portugu\xE9s" };
+    var WANTED = ["spa", "eng"];
+    var MAX = 12;
+    function normLang(value) {
+      var key = String(value || "").toLowerCase().trim();
+      if (!key || key === "und" || key === "unknown")
+        return "";
+      if (key === "es" || key === "esp" || key === "es-es" || key === "es-mx" || key === "spanish")
+        return "spa";
+      if (key === "en" || key === "english")
+        return "eng";
+      if (key === "pt" || key === "pob" || key === "pt-br" || key === "portuguese")
+        return "por";
+      if (/^[a-z]{2,3}$/.test(key))
+        return key;
+      return "";
+    }
+    function labelOf(lang) {
+      return LABELS[lang] || String(lang || "Sub").toUpperCase();
+    }
+    function imdbFromId(id) {
+      var m = String(id || "").match(/tt\d{5,}/);
+      return m ? m[0] : "";
+    }
+    function imdbFromTmdb(tmdbId, mediaType) {
+      var kind = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
+      var url = "https://api.themoviedb.org/3/" + kind + "/" + encodeURIComponent(tmdbId) + "/external_ids?api_key=" + core2.TMDB_API_KEY;
+      return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
+        if (!data)
+          return "";
+        return data.imdb_id || data.external_ids && data.external_ids.imdb_id || "";
+      }).catch(function() {
+        return "";
+      });
+    }
+    function resolveVideoId(type, id, context) {
+      var ctx = context || {};
+      var isSeries = type === "series" || type === "tv";
+      var embedded = String(id || "").match(/:(\d+):(\d+)/);
+      var season = parseInt(ctx.season, 10) || (embedded ? parseInt(embedded[1], 10) : 0);
+      var episode = parseInt(ctx.episode, 10) || (embedded ? parseInt(embedded[2], 10) : 0);
+      var direct = imdbFromId(id);
+      if (direct) {
+        if (isSeries && season && episode)
+          return Promise.resolve(direct + ":" + season + ":" + episode);
+        return Promise.resolve(direct);
+      }
+      if (ctx.imdbId && imdbFromId(ctx.imdbId)) {
+        var imdb = imdbFromId(ctx.imdbId);
+        return Promise.resolve(isSeries && season && episode ? imdb + ":" + season + ":" + episode : imdb);
+      }
+      var numeric = String(id || ctx.tmdbId || "").replace(/^tmdb:/i, "").match(/^(\d+)$/);
+      if (!numeric)
+        return Promise.resolve("");
+      return imdbFromTmdb(numeric[1], isSeries ? "tv" : "movie").then(function(imdb2) {
+        if (!imdb2)
+          return "";
+        return isSeries && season && episode ? imdb2 + ":" + season + ":" + episode : imdb2;
+      });
+    }
+    function extraPath(context) {
+      var parts = [];
+      if (context.filename)
+        parts.push("filename=" + encodeURIComponent(context.filename));
+      if (context.videoSize)
+        parts.push("videoSize=" + context.videoSize);
+      if (context.videoHash)
+        parts.push("videoHash=" + encodeURIComponent(context.videoHash));
+      return parts.length ? "/" + parts.join("&") : "";
+    }
+    function fetchSubtitles(type, id, context) {
+      var ctx = context || {};
+      var isSeries = type === "series" || type === "tv";
+      return resolveVideoId(type, id, ctx).then(function(vid) {
+        if (!vid)
+          return [];
+        var url = OS_BASE + "/subtitles/" + (isSeries ? "series" : "movie") + "/" + encodeURIComponent(vid) + extraPath(ctx) + ".json";
+        return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
+          var list = data && data.subtitles || [];
+          var out = [];
+          var seen = {};
+          for (var i = 0; i < list.length; i++) {
+            var item = list[i] || {};
+            var lang = normLang(item.lang || item.language);
+            if (!item.url || !lang)
+              continue;
+            if (WANTED.indexOf(lang) === -1)
+              continue;
+            var key = lang + "|" + item.url;
+            if (seen[key])
+              continue;
+            seen[key] = true;
+            out.push({
+              url: item.url,
+              lang,
+              label: labelOf(lang) + " \xB7 " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles")
+            });
+          }
+          out.sort(function(a, b) {
+            return WANTED.indexOf(a.lang) - WANTED.indexOf(b.lang);
+          });
+          if (out.length > MAX)
+            out = out.slice(0, MAX);
+          core2.log("[subs]", vid, out.length + "/" + list.length);
+          return out;
+        });
+      });
+    }
+    function getSubtitles(type, id, context) {
+      return fetchSubtitles(type, id, context).catch(function(err) {
+        core2.log("[subs] error", err && err.message);
+        return [];
+      });
+    }
+    function attach(streams, type, id, context, budgetMs) {
+      var list = streams || [];
+      if (!list.length)
+        return Promise.resolve(list);
+      return core2.withTimeout(fetchSubtitles(type, id, context), budgetMs || 7e3, []).catch(function() {
+        return [];
+      }).then(function(subs2) {
+        if (!subs2 || !subs2.length)
+          return list;
+        for (var i = 0; i < list.length; i++) {
+          if (!list[i].subtitles)
+            list[i].subtitles = subs2.slice();
+        }
+        return list;
+      });
+    }
+    module2.exports = {
+      getSubtitles,
+      fetchSubtitles,
+      attach,
+      resolveVideoId,
+      normLang,
+      imdbFromId
+    };
+  }
+});
+
 // plugins/flixlatam.js
 var core = require_core();
 var players = require_players();
 var resolvers = require_resolvers();
+var subs = require_subs();
 var BASE = "https://flixlatam.com";
 var HEADERS = {
   "User-Agent": core.UA,
@@ -1817,7 +1971,7 @@ function streamsFrom(pageHtml) {
   return resolvers.resolveEmbedList(iframesOf(pageHtml, BASE), { concurrency: 4, budgetMs: 2e4 });
 }
 function getStreams(tmdbId, mediaType, season, episode) {
-  var isMovie = mediaType !== "tv";
+  var isMovie = !(mediaType === "tv" || mediaType === "series");
   core.log("[FlixLatam] petici\xF3n", mediaType, tmdbId, season, episode);
   return core.tmdbInfo(tmdbId, isMovie ? "movie" : "tv").then(function(tmdb) {
     if (!tmdb)
@@ -1855,7 +2009,12 @@ function getStreams(tmdbId, mediaType, season, episode) {
           );
         }
         core.log("[FlixLatam] streams", streams.length);
-        return core.dedupe(streams);
+        var unique = core.dedupe(streams);
+        return subs.attach(unique, isMovie ? "movie" : "series", "tmdb:" + tmdbId, {
+          tmdbId,
+          season: isMovie ? null : season || 1,
+          episode: isMovie ? null : episode || 1
+        }, 6e3);
       });
     });
   }).catch(function(err) {
@@ -1863,4 +2022,7 @@ function getStreams(tmdbId, mediaType, season, episode) {
     return [];
   });
 }
-module.exports = { getStreams };
+module.exports = {
+  getStreams,
+  getSubtitles: subs.getSubtitles
+};

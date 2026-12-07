@@ -299,7 +299,7 @@ function tmdbInfo(tmdbId, mediaType) {
     encodeURIComponent(tmdbId) +
     "?api_key=" +
     TMDB_API_KEY +
-    "&language=es-MX&append_to_response=alternative_titles";
+    "&language=es-MX&append_to_response=alternative_titles,external_ids";
 
   return requestJson(url, { timeout: 12000, retries: 0, headers: { Accept: "application/json" } })
     .then(function (data) {
@@ -323,6 +323,7 @@ function tmdbInfo(tmdbId, mediaType) {
         year: yearOf(data.release_date || data.first_air_date),
         tmdbId: parseInt(tmdbId, 10),
         mediaType: kind,
+        imdb: (data.external_ids && data.external_ids.imdb_id) || data.imdb_id || "",
       };
     })
     .catch(function () {
@@ -377,7 +378,14 @@ function extractCards(html, opts) {
     }
     if (!title) title = slug.replace(/-[A-Za-z0-9]{6}$/, "").replace(/-\d{4}$/, "").replace(/[-_]/g, " ");
 
-    var yearMatch = windowText.match(/\b(19|20)\d{2}\b/);
+    // El año suele ir después del enlace, dentro de la misma tarjeta.
+    var aheadText = text.slice(m.index, m.index + (options.window || 900));
+    var yearMatch = aheadText.match(/\b(19|20)\d{2}\b/);
+    if (!yearMatch) {
+      var behindText = text.slice(from, m.index);
+      var behindMatch = behindText.match(/\b(19|20)\d{2}\b/);
+      yearMatch = behindMatch;
+    }
     out.push({
       title: cleanTitle(title),
       kind: kind,
