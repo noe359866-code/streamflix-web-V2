@@ -1,6 +1,6 @@
 # Nuvio Latam Plugins
 
-Plugins (providers) de **Nuvio** para nueve webs en español. Cada provider corre
+Plugins (providers) de **Nuvio** para diez webs en español. Cada provider corre
 dentro de la app (QuickJS/Hermes), recibe el **TMDB ID** del título y devuelve
 los HLS listos para el reproductor nativo, **con subtítulos en español
 adjuntos** (OpenSubtitles v3, sin clave).
@@ -10,7 +10,8 @@ adjuntos** (OpenSubtitles v3, sin clave).
 | `flixlatam` | [flixlatam.com](https://flixlatam.com/) | Películas, series, anime, doramas | es | `/search?s=` → ficha → `/vidurl/` (AES-256-CBC) o embed externo → HLS |
 | `moviemaster` | [demo.moviemaster.lat](https://demo.moviemaster.lat/) | Películas y series | LAT / ESP / SUB | `/search?q=` → `/movie` \| `/series` → `PM_UI` → `/servers` → `/video` → HLS |
 | `pelisjuanita` | [pelisjuanita.org](https://pelisjuanita.org/) | Películas y series | es | `/api/rest/v1/search` → `content` → `episodes` → player `videoapp.mov` → Vimeos/VideoAPI |
-| `youplex` | [www.youplex.site](https://www.youplex.site/) | Películas y series | es / en | `api.youplex.site/scrape` firmado (HMAC) + payload cifrado → HLS |
+| `videoapp` | [videoapp.mov](https://videoapp.mov/) | Películas y series | LAT | id de TMDB directo → `/e/movie/…` \| `/e/tv/…` → intersticial `#playback` → HLS (sin buscador ni sitio intermedio) |
+| `cinehax` | [cinehax.com](https://cinehax.com/) | Películas y series | LAT / ESP / SUB | id de TMDB directo → ficha → hasta 20 embeds (Vimeos, VidHide, StreamWish, VOE, FileMoon, StreamTape) → HLS |
 | `sololatino` | [sololatino.net](https://sololatino.net/) | Películas y series | LAT / ESP / SUB | `/buscar?q=` → ficha → token de `server-btn` → `POST /api/player-url` (respaldo Embed69) |
 | `cuevana` | [cuevanas3.pro](https://cuevanas3.pro/) | Películas, series y anime | LAT / ESP / SUB | `/wp-api/v1/search` → `player?postId=` → `player.php` → Vimeos/VideoApp/VOE/StreamWish |
 | `latanime` | [latanime.org](https://latanime.org/) | Anime (películas y series) | LAT / ESP / SUB | `/buscar?q=` → `/anime/<slug>` → `/ver/…-episodio-n` → `data-player` (base64) → Filemoon/Dood/Lulu/MixDrop/VOE |
@@ -22,7 +23,7 @@ adjuntos** (OpenSubtitles v3, sin clave).
 
 ## Subtítulos (van con el vídeo)
 
-Los ocho plugins devuelven, además de los streams, la lista de subtítulos:
+Los diez plugins devuelven, además de los streams, la lista de subtítulos:
 
 1. Cada stream lleva `subtitles: [{ url, lang, label }]`, así el reproductor los
    ofrece aunque no tengas add-ons de subtítulos.
@@ -60,13 +61,50 @@ Para probar sin subir nada: **Ajustes → Developer → Plugin Tester**, carga
 
 ```bash
 cd nuvio-plugins
-npm install            # solo esbuild (dev)
+npm install            # esbuild + quickjs-emscripten (ambos de desarrollo)
 npm run build          # plugins/*.js -> providers/*.js (transpila async/await)
 npm run build -- flixlatam
 npm run check          # falla si queda async/await en la salida
-npm test               # sin red: crypto, packer, dataLink, subtítulos y los 8 providers con fetch simulado
+npm test               # sin red: 42 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
+npm run validate       # manifest + bundles: campos, exports y APIs prohibidas
+npm run test:sandbox   # ejecuta cada provider en QuickJS, sin atob/Buffer/process
+npm run test:all       # las tres cosas en orden (lo mismo que corre el CI)
 npm run serve          # http://0.0.0.0:3000/manifest.json para el Plugin Tester
+node dev/live.js       # EN VIVO contra los sitios (necesita red; ver más abajo)
 ```
+
+### Presupuesto de tiempo por búsqueda
+
+Cada provider prueba varios títulos y tipos de post **en serie** contra el sitio,
+y cada petición lleva su propio `timeout`. Sin un tope global eso podía sumar
+más de un minuto (LaMovie: 2 tipos × 3 slugs × 11 s + 4 búsquedas × 11 s), y
+Nuvio corta el provider antes de que devuelva nada. Por eso cada búsqueda crea
+
+```js
+var budget = core.deadline(9000);
+if (budget.expired()) return Promise.resolve(null);
+return budget.guard(core.request(url, opts), []);
+```
+
+`guard()` resuelve el valor por defecto si se acaba el tiempo, así que la cadena
+para pronto y el provider responde con lo que haya encontrado.
+
+### Por qué hay un sandbox de QuickJS
+
+Nuvio ejecuta los providers en **QuickJS**, no en Node. Node sí tiene `atob`,
+`btoa`, `Buffer` y `TextDecoder`, así que un provider puede pasar todas las
+pruebas locales y fallar en el teléfono con
+`ReferenceError: 'atob' is not defined` (pasaba en LatAnime y ZonaLeRoS).
+`npm run test:sandbox` carga cada bundle en un QuickJS real con la API mínima
+de la app (`fetch`, `console`, `setTimeout`) y comprueba que:
+
+- el módulo evalúa y exporta `getStreams`/`getSubtitles`;
+- con `fetch` devolviendo 404, `getStreams` resuelve `[]` (no lanza, no cuelga);
+- todo stream que llegue tiene `name`, `title`, `url` y `quality`.
+
+`npm run validate` además rechaza `atob()`, `Buffer`, `process`, `TextDecoder`,
+`AbortController`, `String.normalize("NFD")`, `require()` en runtime y
+`async/await` en el código compilado.
 
 Prueba real contra los sitios (desde la compu, no dentro de la app):
 
@@ -84,18 +122,64 @@ CDN responde (y si el cuerpo empieza con `#EXTM3U`). `--subs` llama a
 ### GitHub Actions
 
 Cada push corre **Pruebas** (`.github/workflows/pruebas.yml`): dos trabajos en
-paralelo, **Compilar providers** (`npm run build` + `npm run check` + revisión de
-que el manifest tenga los 9 providers con `getStreams`/`getSubtitles`) y
-**Pruebas sin red** (`npm test`: 22 pruebas + 10 cadenas de integración). En `main`
-se suma **publicar**, que deja `manifest.json` y `providers/` en GitHub Pages:
+paralelo, **Compilar providers** (`npm run build` + `npm run check` +
+`npm run validate` + `npm run test:sandbox`) y **Pruebas sin red** (`npm test`:
+42 pruebas). Los dos dejan su salida en el **resumen del run**, así que al
+lanzarlo a mano (*Actions → Pruebas → Run workflow*) se ve el resultado sin
+abrir los logs. En `main` se suma **publicar**, que deja `manifest.json` y
+`providers/` en GitHub Pages:
 
 ```
 https://TU_USUARIO.github.io/streamflix-web-V2/manifest.json
 ```
 
+### Prueba en vivo (desde Actions)
+
+`Pruebas` no sale a internet: usa un `fetch` simulado. Eso mantiene el CI rápido
+y estable, pero no detecta que un sitio cambie su HTML. Para eso está
+**Prueba en vivo** (`.github/workflows/vivo.yml`), que se lanza a mano
+(*Actions → Prueba en vivo → Run workflow*, opcionalmente con un solo provider):
+
+```bash
+node dev/live.js              # los 9 providers
+node dev/live.js cuevana      # uno solo
+```
+
+Pide a TMDB los títulos y llama a `getStreams()` de verdad contra
+cuevanas3.pro, pelisjuanita.org… y comprueba que cada stream tenga forma válida
+(url de vídeo + calidad). Tres resultados posibles:
+
+| | Significado |
+|---|---|
+| **PASS** | hay streams y son reproducibles |
+| **SKIP** | el sitio no tiene el título o bloqueó al runner (WAF/403) — no rompe el job |
+| **FAIL** | excepción de nuestro código o stream mal formado — **sí** rompe el job |
+
+Cuando un provider da 0 streams, el SKIP dice **por qué** (TMDB respondió, el
+sitio devolvió 403, o sirvió una página de Cloudflare), así que se distingue un
+cambio de HTML —que sería un bug nuestro— de un bloqueo del sitio.
+
+Estado real en la última corrida desde Actions: **9 PASS · 11 SKIP · 0 FAIL**.
+Cloudflare bloquea al runner en SoloLatino, ZonaLeRoS, LatAnime, MovieMaster y
+CineHax (estos sitios sí funcionan desde un navegador normal; en el caso de
+CineHax el run lo dice explícitamente: `HTTP 200 [WAF-Cloudflare]`). Los
+providers que resuelven de punta a punta son Cuevana, LaMovie, PelisJuanita,
+FlixLatam (series) y VideoAPI.
+
+La tabla completa queda en el resumen del run. `SKIP` no es un fallo: el objetivo
+es detectar errores del plugin, no castigar al sitio por su Cloudflare.
+
 Para que Pages funcione: **Settings → Pages → Build and deployment → Source:
-GitHub Actions** (una sola vez). Las pruebas no necesitan ninguna clave: usan un
-`fetch` simulado, así que no dependen de que los sitios estén arriba.
+GitHub Actions** (una sola vez). Si no está habilitado, el trabajo **publicar**
+ya no rompe el CI: avisa en el resumen del job y se sigue usando la URL raw
+(la que funciona igual para instalar en Nuvio):
+
+```
+https://raw.githubusercontent.com/TU_USUARIO/streamflix-web-V2/main/nuvio-plugins/manifest.json
+```
+
+Las pruebas no necesitan ninguna clave ni red: usan un `fetch` simulado y un
+QuickJS embebido, así que no dependen de que los sitios estén arriba.
 
 ### Estructura
 
@@ -105,12 +189,15 @@ plugins/*.js           código fuente (un archivo por provider)
 providers/*.js         salida compilada — es lo que descarga Nuvio
 lib/core.js            HTTP con timeout/reintentos, TMDB, normalización, scoring
 lib/crypto.js          SHA-256, AES-256-CBC, HMAC, base64 (JS puro)
-lib/resolvers.js       embed69/vidurl (dataLink), P.A.C.K.E.R., VidHide, Vimeos, VOE, netu
+lib/resolvers.js       embed69/vidurl (dataLink y video-page), P.A.C.K.E.R.,
+                       VidHide, Vimeos/vimeus, videoapp.mov, VOE, netu
 lib/players.js         player de MovieMaster (PM_UI → /servers → /video)
 lib/subs.js            subtítulos es/en de OpenSubtitles v3 + attach() a los streams
 build.js               esbuild CJS, target es2016 (generadores en vez de async/await)
 dev/test.js            prueba en vivo contra los sitios
 dev/offline.test.js    pruebas sin red (+ integración con fetch simulado)
+dev/validate.js        manifest + bundles: campos, exports y APIs prohibidas
+dev/sandbox.js         ejecuta cada provider en QuickJS (el motor real de Nuvio)
 dev/serve.js           servidor local para el Plugin Tester
 .github/workflows/     CI: build + test en cada push, Pages en main
 ```
@@ -121,23 +208,32 @@ dev/serve.js           servidor local para el Plugin Tester
   `SyntaxError: async functions are unsupported`. `build.js` transpila a
   generadores con `esbuild --target=es2016`.
 - **Sin** `require()` dinámico, `Buffer`, `crypto`, `URL`, `URLSearchParams`,
-  `TextDecoder` obligatorio. Solo `fetch`, `console`, `setTimeout`, `atob`/`btoa`.
-  Por eso el SHA-256/AES/HMAC están escritos a mano en `lib/crypto.js`.
-- **Sin `AbortController`**: los timeouts se hacen con `Promise.race` +
-  `setTimeout`.
+  `TextDecoder`, `AbortController` ni `Headers`.
+- **Sin `atob`/`btoa`**: el QuickJS de Nuvio no los expone (Node sí, y por eso
+  el fallo no salía en local: rompía LatAnime y ZonaLeRoS en el teléfono). Todo
+  el base64 está en `lib/crypto.js` (`b64ToUtf8`/`utf8ToB64`), y
+  `npm run test:sandbox` lo verifica dentro de QuickJS.
+- **Sin `String.prototype.normalize("NFD")`**: tampoco existe; se usa
+  `core.normalize`, que quita los acentos a mano.
+- Los timeouts se hacen con `Promise.race` + `setTimeout` (`core.withTimeout`).
+- El SHA-256/AES/HMAC están escritos a mano en `lib/crypto.js`.
 - Cada provider devuelve `[]` (nunca lanza) si el sitio cambia o está caído.
 
 ### Formato del stream
 
 ```js
 {
-  name: "FlixLatam · VidHide",   // proveedor + servidor
-  title: "1080p · VidHide",       // calidad + idioma/servidor
+  name: "FlixLatam · VidHide",     // proveedor + servidor
+  title: "1080p · VidHide",         // calidad + idioma/servidor
   url: "https://…/master.m3u8",
   quality: "1080p",
-  headers: { "User-Agent": "…", Referer: "…" }
+  headers: { "User-Agent": "…", Referer: "…" },
+  provider: "flixlatam",            // id del scraper
+  type: "m3u8"                      // m3u8 | mp4 | mkv | torrent
 }
 ```
+
+Cada subtítulo adjunto lleva `{ url, lang: "spa", language: "es", label }`.
 
 ## Estado y mantenimiento
 
@@ -150,10 +246,14 @@ puede romperse primero:
 - **MovieMaster**: el handshake `PM_UI → /servers → /video`. Los endpoints están
   en `lib/players.js`.
 - **PelisJuanita**: API REST estable, pero el `player_url` apunta a
-  `videoapp.mov`, que a su vez embebe Vimeos/VideoAPI; si ese host desaparece, el
-  provider devuelve vacío.
+  `videoapp.mov`, que a su vez embebe Vimeos/VideoAPI. Ese flujo (iframe →
+  vimeos → formulario `#playback` por POST → m3u8, con la cabecera
+  `X-XVS-Playback` cuando el CDN la exige) vive en
+  `resolveVideoApp()`/`submitPlaybackForm()` de `lib/resolvers.js`; si ese host
+  desaparece, el provider devuelve vacío.
 - **SoloLatino**: el token de `server-btn` (`POST /api/player-url` con
-  `X-CSRF-TOKEN`) y, si el sitio cambia, el respaldo `embed69.org/f/<imdb>`.
+  `X-CSRF-TOKEN`) y, si el sitio cambia, el respaldo `embed69.org/video/<imdb>`
+  (la ruta `/f/<imdb>` antigua se prueba como segundo intento).
 - **Cuevana 3 / LaMovie**: el API `wp-api/v1` (`search`, `single`,
   `single/episodes/list`, `player`). Si lo cierran, quedan el HTML de búsqueda
   (respaldos ya incluidos) y los resolvers de los embeds.
@@ -168,9 +268,26 @@ puede romperse primero:
   descarga: los datos siguen en el HTML/API.
 - **Todos**: si OpenSubtitles v3 cambia de host, se ajusta `OS_BASE` en
   `lib/subs.js`; el vídeo sigue funcionando sin subtítulos.
-- **Youplex**: la API firma con HMAC (`X-Scraper-Token`) y cifra la respuesta
-  (keystream SHA-256 + tag HMAC). La clave está en `plugins/youplex.js`; si la
-  rotan, hay que actualizarla. Como respaldo se siguen los iframes de la ficha.
+- **VideoAPI**: el catálogo (`videoapp.mov`) está indexado por el id de TMDB, así
+  que no hay buscador que se pueda romper: película `/e/movie/<id>` y serie
+  `/e/tv/<id>/<temporada>/<episodio>`. El player sirve un intersticial con el
+  formulario `#playback`; tras el POST aparece el `.m3u8` del CDN (y a veces
+  exige la cabecera `X-XVS-Playback`, que ya aplica `lib/resolvers.js`). Se
+  prueban los dos hosts (`videoapp.mov` y `videoapp.zip`) por si uno cae.
+- **CineHax**: igual que VideoAPI, se indexa por el id de TMDB y **el slug es
+  decorativo** (con `/pelicula/912649-x/` devuelve la ficha correcta), así que
+  tampoco necesita buscador. Su valor es la cantidad de servidores: la ficha de
+  Breaking Bad T1E1 anunciaba 20 entre Vimeos, VidHide, StreamWish, VOE,
+  FileMoon y StreamTape, todos con resolver propio. Los enlaces van en
+  atributos `data-*` (algunos en base64); `embedsOf` los recoge y descarta
+  publicidad y enlaces del propio sitio. **Desde Actions da
+  `HTTP 200 [WAF-Cloudflare]`**: el muro de Cloudflare sólo aparece en IPs de
+  datacenter, así que en el móvil del usuario funciona y por eso se conserva
+  (mismo criterio que MovieMaster).
+- **Youplex** (retirado): su backend devolvía `Scraper JSON HTTP 403` con
+  `attemptedProviders: []` tanto en películas como en series. La web seguía en
+  pie y mostraba la ficha, pero nunca el vídeo, así que se sustituyó por
+  VideoAPI.
 
 ## Aviso
 

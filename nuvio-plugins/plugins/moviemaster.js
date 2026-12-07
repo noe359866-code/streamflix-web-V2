@@ -48,10 +48,11 @@ function search(query) {
 function findEntry(tmdb, isMovie) {
   var titles = core.searchTitles(tmdb);
   var index = 0;
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= titles.length) return Promise.resolve(null);
-    return search(titles[index++]).then(function (results) {
-      return core.pickCandidate(results, tmdb, isMovie, 40) || step();
+    if (index >= titles.length || budget.expired()) return Promise.resolve(null);
+    return budget.guard(search(titles[index++]), []).then(function (results) {
+      return core.pickCandidate(results || [], tmdb, isMovie, 40) || step();
     });
   }
   return step();
@@ -118,8 +119,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     })
     .then(function (list) {
       var streams = [];
-      for (var i = 0; i < (list || []).length; i++) {
-        var item = list[i];
+      var ordered = core.sortByLang(list);
+      for (var i = 0; i < ordered.length; i++) {
+        var item = ordered[i];
         if (!item || !item.url) continue;
         var quality = item.quality || core.qualityFromUrl(item.url);
         var lang = players.langLabel(item.lang);
@@ -129,7 +131,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
             quality + " · " + lang + (isMovie ? "" : " · T" + season + "E" + episode),
             item.url,
             quality,
-            item.headers || { "User-Agent": core.UA, Referer: BASE + "/" }
+            item.headers || { "User-Agent": core.UA, Referer: BASE + "/" },
+            "moviemaster"
           )
         );
       }
@@ -147,7 +150,28 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
+/** Diagnóstico (sólo dev/live.js): ¿el HTML de búsqueda trae tarjetas? */
+function searchProbe(tmdb) {
+  var query = (core.searchTitles(tmdb) || [])[0] || "";
+  if (!query) return Promise.resolve("sin título que buscar");
+  return core.request(BASE + "/search?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000, retries: 0 }).then(function (res) {
+    if (!res) return "sin respuesta";
+    if (!res.ok) return "HTTP " + res.status;
+    var urls = (res.text.match(/\/(movie|series)\//gi) || []).length;
+    var t = res.text;
+    var sig = [];
+    if (/cloudflare|cf-browser|just a moment|attention required/i.test(t)) sig.push("WAF-Cloudflare");
+    if (/<script[^>]*>\s*window\.__|__NEXT_DATA__|nuxt/i.test(t)) sig.push("app-JS");
+    if (/\/movie\/venom/i.test(t)) sig.push("tiene-slug-venom");
+    if (/alt=["'][^"']*Venom/i.test(t)) sig.push("tiene-alt-Venom");
+    return "HTTP 200, " + urls + " URLs /movie|/series, " + t.length + " bytes [" + (sig.join(",") || "sin señales") + "]";
+  }).catch(function (e) {
+    return "error: " + e.message;
+  });
+}
+
 module.exports = {
   getStreams: getStreams,
+  __test: { searchProbe: searchProbe },
   getSubtitles: subs.getSubtitles,
 };

@@ -1,4 +1,4 @@
-/* youplex — plugin de Nuvio. Generado por build.js, no editar a mano. */
+/* videoapp — plugin de Nuvio. Generado por build.js, no editar a mano. */
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
@@ -70,6 +70,36 @@ var require_core = __commonJS({
         }
       }
       return out;
+    }
+    var LANG_ORDER = { LAT: 0, LATINO: 0, ESP: 1, CASTELLANO: 1, SUB: 2, VOSE: 2, ENG: 3 };
+    function langRank(lang) {
+      var key = String(lang || "").toUpperCase();
+      return Object.prototype.hasOwnProperty.call(LANG_ORDER, key) ? LANG_ORDER[key] : 9;
+    }
+    function sortByLang(list) {
+      return (list || []).slice().sort(function(a, b) {
+        var ra = langRank(a && (a.lang || a.language));
+        var rb = langRank(b && (b.lang || b.language));
+        return ra === rb ? 0 : ra < rb ? -1 : 1;
+      });
+    }
+    function deadline(ms) {
+      var started = Date.now();
+      var total = ms === void 0 || ms === null ? 9e3 : Math.max(0, Number(ms) || 0);
+      return {
+        left: function() {
+          return Math.max(0, total - (Date.now() - started));
+        },
+        expired: function() {
+          return Date.now() - started >= total;
+        },
+        guard: function(promise, fallback) {
+          var left = this.left();
+          if (left <= 0)
+            return Promise.resolve(fallback);
+          return withTimeout(promise, left, fallback);
+        }
+      };
     }
     function request(url, opts) {
       var o = opts || {};
@@ -166,7 +196,7 @@ var require_core = __commonJS({
     function stripTags(value) {
       return decodeEntities(String(value || "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
     }
-    function normalize2(value) {
+    function normalize(value) {
       return String(value || "").toLowerCase().replace(/[\u00e1\u00e0\u00e4\u00e2\u00e3]/g, "a").replace(/[\u00e9\u00e8\u00eb\u00ea]/g, "e").replace(/[\u00ed\u00ec\u00ef\u00ee]/g, "i").replace(/[\u00f3\u00f2\u00f6\u00f4]/g, "o").replace(/[\u00fa\u00f9\u00fc\u00fb]/g, "u").replace(/\u00f1/g, "n").replace(/\u00e7/g, "c").replace(/[^a-z0-9]+/g, " ").trim();
     }
     function yearOf(value) {
@@ -200,7 +230,7 @@ var require_core = __commonJS({
     }
     function scoreCandidate(candidate, tmdb, isMovie) {
       var score = 0;
-      var name = normalize2(candidate.title);
+      var name = normalize(candidate.title);
       if (!name)
         return -1;
       if (candidate.kind && isMovie && candidate.kind !== "movie")
@@ -209,7 +239,7 @@ var require_core = __commonJS({
         score -= 25;
       var titles = tmdb.titles || [];
       for (var i = 0; i < titles.length; i++) {
-        var q = normalize2(titles[i]);
+        var q = normalize(titles[i]);
         if (!q)
           continue;
         if (name === q) {
@@ -254,19 +284,29 @@ var require_core = __commonJS({
         return best;
       return null;
     }
+    var TMDB_CACHE = {};
+    var TMDB_CACHE_MAX = 40;
+    var TMDB_CACHE_TTL = 30 * 60 * 1e3;
     function tmdbInfo(tmdbId, mediaType) {
       var kind = mediaType === "tv" ? "tv" : "movie";
+      var cacheKey = kind + ":" + tmdbId;
+      var hit = TMDB_CACHE[cacheKey];
+      if (hit && Date.now() - hit.at < TMDB_CACHE_TTL) {
+        return Promise.resolve(hit.info ? merge({}, hit.info, { titles: hit.info.titles.slice() }) : null);
+      }
       var url = TMDB_BASE + "/" + kind + "/" + encodeURIComponent(tmdbId) + "?api_key=" + TMDB_API_KEY + "&language=es-MX&append_to_response=alternative_titles,external_ids";
       return requestJson(url, { timeout: 12e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
-        if (!data)
+        if (!data) {
+          TMDB_CACHE[cacheKey] = { at: Date.now(), info: null };
           return null;
+        }
         var titles = [];
         var push = function(value) {
           var text = String(value || "").trim();
           if (!text)
             return;
           for (var i2 = 0; i2 < titles.length; i2++) {
-            if (normalize2(titles[i2]) === normalize2(text))
+            if (normalize(titles[i2]) === normalize(text))
               return;
           }
           if (titles.length < 8)
@@ -277,13 +317,23 @@ var require_core = __commonJS({
         var alt = data.alternative_titles && (data.alternative_titles.titles || data.alternative_titles.results) || [];
         for (var i = 0; i < alt.length; i++)
           push(alt[i] && alt[i].title);
-        return {
+        var info = {
           titles,
           year: yearOf(data.release_date || data.first_air_date),
           tmdbId: parseInt(tmdbId, 10),
           mediaType: kind,
           imdb: data.external_ids && data.external_ids.imdb_id || data.imdb_id || ""
         };
+        var keys = [];
+        for (var key in TMDB_CACHE) {
+          if (Object.prototype.hasOwnProperty.call(TMDB_CACHE, key))
+            keys.push(key);
+        }
+        if (keys.length >= TMDB_CACHE_MAX) {
+          delete TMDB_CACHE[keys[0]];
+        }
+        TMDB_CACHE[cacheKey] = { at: Date.now(), info };
+        return merge({}, info, { titles: titles.slice() });
       }).catch(function() {
         return null;
       });
@@ -366,14 +416,33 @@ var require_core = __commonJS({
     function isHls(url) {
       return /\.m3u8(\?|$)/i.test(String(url || ""));
     }
-    function makeStream(name, title, url, quality, headers) {
-      return {
+    function tmdbIdOf(id, context) {
+      var raw = String(context && context.tmdbId || id || "");
+      var direct = raw.match(/^tmdb:(\d+)/i) || raw.match(/^(\d+)$/);
+      if (direct)
+        return direct[1];
+      var anywhere = raw.match(/tmdb:(\d+)/i);
+      return anywhere ? anywhere[1] : "";
+    }
+    function makeStream(name, title, url, quality, headers, providerId) {
+      var type = "mp4";
+      if (isHls(url))
+        type = "m3u8";
+      else if (/\.mkv(\?|$)/i.test(String(url || "")))
+        type = "mkv";
+      else if (/^magnet:/i.test(String(url || "")) || /\.torrent(\?|$)/i.test(String(url || "")))
+        type = "torrent";
+      var stream = {
         name,
         title,
         url,
         quality: quality || qualityFromUrl(url),
-        headers: headers || {}
+        headers: headers || {},
+        type
       };
+      if (providerId)
+        stream.provider = providerId;
+      return stream;
     }
     function dedupe(streams) {
       var seen = {};
@@ -397,6 +466,9 @@ var require_core = __commonJS({
       log,
       sleep,
       withTimeout,
+      deadline,
+      langRank,
+      sortByLang,
       merge,
       request,
       requestJson,
@@ -404,7 +476,7 @@ var require_core = __commonJS({
       absoluteUrl,
       decodeEntities,
       stripTags,
-      normalize: normalize2,
+      normalize,
       yearOf,
       cleanTitle,
       extractCards,
@@ -413,157 +485,12 @@ var require_core = __commonJS({
       scoreCandidate,
       pickCandidate,
       tmdbInfo,
+      tmdbIdOf,
       searchTitles,
       qualityFromUrl,
       isHls,
       makeStream,
       dedupe
-    };
-  }
-});
-
-// lib/subs.js
-var require_subs = __commonJS({
-  "lib/subs.js"(exports2, module2) {
-    var core2 = require_core();
-    var OS_BASE = "https://opensubtitles-v3.strem.io";
-    var LABELS = { spa: "Espa\xF1ol", eng: "Ingl\xE9s", por: "Portugu\xE9s" };
-    var WANTED = ["spa", "eng"];
-    var MAX = 12;
-    function normLang(value) {
-      var key = String(value || "").toLowerCase().trim();
-      if (!key || key === "und" || key === "unknown")
-        return "";
-      if (key === "es" || key === "esp" || key === "es-es" || key === "es-mx" || key === "spanish")
-        return "spa";
-      if (key === "en" || key === "english")
-        return "eng";
-      if (key === "pt" || key === "pob" || key === "pt-br" || key === "portuguese")
-        return "por";
-      if (/^[a-z]{2,3}$/.test(key))
-        return key;
-      return "";
-    }
-    function labelOf(lang) {
-      return LABELS[lang] || String(lang || "Sub").toUpperCase();
-    }
-    function imdbFromId(id) {
-      var m = String(id || "").match(/tt\d{5,}/);
-      return m ? m[0] : "";
-    }
-    function imdbFromTmdb(tmdbId, mediaType) {
-      var kind = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
-      var url = "https://api.themoviedb.org/3/" + kind + "/" + encodeURIComponent(tmdbId) + "/external_ids?api_key=" + core2.TMDB_API_KEY;
-      return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
-        if (!data)
-          return "";
-        return data.imdb_id || data.external_ids && data.external_ids.imdb_id || "";
-      }).catch(function() {
-        return "";
-      });
-    }
-    function resolveVideoId(type, id, context) {
-      var ctx = context || {};
-      var isSeries = type === "series" || type === "tv";
-      var embedded = String(id || "").match(/:(\d+):(\d+)/);
-      var season = parseInt(ctx.season, 10) || (embedded ? parseInt(embedded[1], 10) : 0);
-      var episode = parseInt(ctx.episode, 10) || (embedded ? parseInt(embedded[2], 10) : 0);
-      var direct = imdbFromId(id);
-      if (direct) {
-        if (isSeries && season && episode)
-          return Promise.resolve(direct + ":" + season + ":" + episode);
-        return Promise.resolve(direct);
-      }
-      if (ctx.imdbId && imdbFromId(ctx.imdbId)) {
-        var imdb = imdbFromId(ctx.imdbId);
-        return Promise.resolve(isSeries && season && episode ? imdb + ":" + season + ":" + episode : imdb);
-      }
-      var numeric = String(id || ctx.tmdbId || "").replace(/^tmdb:/i, "").match(/^(\d+)$/);
-      if (!numeric)
-        return Promise.resolve("");
-      return imdbFromTmdb(numeric[1], isSeries ? "tv" : "movie").then(function(imdb2) {
-        if (!imdb2)
-          return "";
-        return isSeries && season && episode ? imdb2 + ":" + season + ":" + episode : imdb2;
-      });
-    }
-    function extraPath(context) {
-      var parts = [];
-      if (context.filename)
-        parts.push("filename=" + encodeURIComponent(context.filename));
-      if (context.videoSize)
-        parts.push("videoSize=" + context.videoSize);
-      if (context.videoHash)
-        parts.push("videoHash=" + encodeURIComponent(context.videoHash));
-      return parts.length ? "/" + parts.join("&") : "";
-    }
-    function fetchSubtitles(type, id, context) {
-      var ctx = context || {};
-      var isSeries = type === "series" || type === "tv";
-      return resolveVideoId(type, id, ctx).then(function(vid) {
-        if (!vid)
-          return [];
-        var url = OS_BASE + "/subtitles/" + (isSeries ? "series" : "movie") + "/" + encodeURIComponent(vid) + extraPath(ctx) + ".json";
-        return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
-          var list = data && data.subtitles || [];
-          var out = [];
-          var seen = {};
-          for (var i = 0; i < list.length; i++) {
-            var item = list[i] || {};
-            var lang = normLang(item.lang || item.language);
-            if (!item.url || !lang)
-              continue;
-            if (WANTED.indexOf(lang) === -1)
-              continue;
-            var key = lang + "|" + item.url;
-            if (seen[key])
-              continue;
-            seen[key] = true;
-            out.push({
-              url: item.url,
-              lang,
-              label: labelOf(lang) + " \xB7 " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles")
-            });
-          }
-          out.sort(function(a, b) {
-            return WANTED.indexOf(a.lang) - WANTED.indexOf(b.lang);
-          });
-          if (out.length > MAX)
-            out = out.slice(0, MAX);
-          core2.log("[subs]", vid, out.length + "/" + list.length);
-          return out;
-        });
-      });
-    }
-    function getSubtitles(type, id, context) {
-      return fetchSubtitles(type, id, context).catch(function(err) {
-        core2.log("[subs] error", err && err.message);
-        return [];
-      });
-    }
-    function attach(streams, type, id, context, budgetMs) {
-      var list = streams || [];
-      if (!list.length)
-        return Promise.resolve(list);
-      return core2.withTimeout(fetchSubtitles(type, id, context), budgetMs || 7e3, []).catch(function() {
-        return [];
-      }).then(function(subs2) {
-        if (!subs2 || !subs2.length)
-          return list;
-        for (var i = 0; i < list.length; i++) {
-          if (!list[i].subtitles)
-            list[i].subtitles = subs2.slice();
-        }
-        return list;
-      });
-    }
-    module2.exports = {
-      getSubtitles,
-      fetchSubtitles,
-      attach,
-      resolveVideoId,
-      normLang,
-      imdbFromId
     };
   }
 });
@@ -605,6 +532,12 @@ var require_crypto = __commonJS({
         out += b2 === void 0 ? "=" : B64_CHARS[b2 & 63];
       }
       return out;
+    }
+    function b64ToUtf8(input) {
+      return bytesToUtf8(b64ToBytes(input));
+    }
+    function utf8ToB64(text) {
+      return bytesToB64(utf8ToBytes(text));
     }
     function bytesToUtf8(bytes) {
       var out = "";
@@ -1233,6 +1166,8 @@ var require_crypto = __commonJS({
     module2.exports = {
       b64ToBytes,
       bytesToB64,
+      b64ToUtf8,
+      utf8ToB64,
       bytesToUtf8,
       utf8ToBytes,
       bytesToHex,
@@ -1251,13 +1186,14 @@ var require_crypto = __commonJS({
 var require_resolvers = __commonJS({
   "lib/resolvers.js"(exports2, module2) {
     var core2 = require_core();
-    var cryptoLib2 = require_crypto();
+    var cryptoLib = require_crypto();
     var UA = core2.UA;
     var HOST_LABELS = [
+      [/vimeus/i, "Vimeus"],
       [/vimeos/i, "Vimeos"],
       [/mokame|mokahy/i, "Moka"],
       [/vidhide|minochinos|dintezuvio|dramiyos|vhide|hidephp/i, "VidHide"],
-      [/streamwish|hlswish|strwish|hglink|ghbrisk|ghbrisk|swish/i, "StreamWish"],
+      [/streamwish|hlswish|strwish|hglink|ghbrisk|swish|awish|flaswish|wishembed/i, "StreamWish"],
       [/filemoon|moonplayer/i, "Filemoon"],
       [/filelions|lulustream|luluvdo/i, "Lulu"],
       [/voe/i, "VOE"],
@@ -1378,21 +1314,56 @@ var require_resolvers = __commonJS({
     }
     function extractDataLink(html) {
       var text = String(html || "");
-      var m = text.match(/let\s+dataLink\s*=\s*(\[[\s\S]*?\]);/) || text.match(/var\s+dataLink\s*=\s*(\[[\s\S]*?\]);/);
-      if (!m)
-        return null;
-      try {
-        return JSON.parse(m[1]);
-      } catch (e) {
-        return null;
+      var starts = ["dataLink = ", "dataLink=", "let dataLink", "var dataLink", "const dataLink"];
+      var from = -1;
+      for (var s = 0; s < starts.length && from === -1; s++) {
+        var found = text.indexOf(starts[s]);
+        if (found !== -1)
+          from = text.indexOf("[", found);
       }
+      if (from === -1)
+        return null;
+      var depth = 0;
+      var inString = false;
+      var quote = "";
+      var escaped = false;
+      for (var i = from; i < text.length && i < from + 8e5; i++) {
+        var ch = text.charAt(i);
+        if (inString) {
+          if (escaped)
+            escaped = false;
+          else if (ch === "\\")
+            escaped = true;
+          else if (ch === quote)
+            inString = false;
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          inString = true;
+          quote = ch;
+          continue;
+        }
+        if (ch === "[")
+          depth += 1;
+        else if (ch === "]") {
+          depth -= 1;
+          if (depth === 0) {
+            try {
+              return JSON.parse(text.slice(from, i + 1));
+            } catch (e) {
+              return null;
+            }
+          }
+        }
+      }
+      return null;
     }
     function deriveKey(html) {
       var text = String(html || "");
       var challenge = text.match(/LINK_CHALLENGE\s*=\s*['"]([^'"]+)['"]/);
       var salt = text.match(/LINK_SALT\s*=\s*['"]([^'"]+)['"]/);
       if (challenge && salt) {
-        return cryptoLib2.sha256Bytes(cryptoLib2.utf8ToBytes(challenge[1] + salt[1]));
+        return cryptoLib.sha256Bytes(cryptoLib.utf8ToBytes(challenge[1] + salt[1]));
       }
       var powChallenge = text.match(/POW_CHALLENGE\s*=\s*['"]([^'"]+)['"]/);
       var powDifficulty = text.match(/POW_DIFFICULTY\s*=\s*(\d+)/);
@@ -1402,49 +1373,104 @@ var require_resolvers = __commonJS({
         for (var i = 0; i < parseInt(powDifficulty[1], 10); i++)
           zeros += "0";
         for (var nonce = 0; nonce < 3e5; nonce++) {
-          if (cryptoLib2.sha256Hex(powChallenge[1] + nonce).indexOf(zeros) === 0) {
-            return cryptoLib2.sha256Bytes(cryptoLib2.utf8ToBytes(powChallenge[1] + nonce + powSalt[1]));
+          if (cryptoLib.sha256Hex(powChallenge[1] + nonce).indexOf(zeros) === 0) {
+            return cryptoLib.sha256Bytes(cryptoLib.utf8ToBytes(powChallenge[1] + nonce + powSalt[1]));
           }
         }
       }
       return null;
     }
-    function parseVidurlPage(html) {
+    function parseVidurlPage(html, options) {
+      var opts = options || {};
       var dataLink = extractDataLink(html);
       if (!dataLink)
         return [];
       var key = deriveKey(html);
       if (!key)
         return [];
+      var d = 0;
+      var z = 0;
       var out = [];
       for (var f = 0; f < dataLink.length; f++) {
-        var entry = dataLink[f] || {};
-        var lists = [entry.sortedEmbeds || [], entry.embeds || [], entry.downloadEmbeds || []];
-        for (var l = 0; l < lists.length; l++) {
-          var list = lists[l];
+        var entry = dataLink[f];
+        if (!entry || typeof entry !== "object")
+          continue;
+        var blocks = [entry.sortedEmbeds, entry.embeds, entry.downloadEmbeds];
+        for (var l = 0; l < blocks.length; l++) {
+          var list = blocks[l];
+          if (!list || typeof list.length !== "number")
+            continue;
           for (var e = 0; e < list.length; e++) {
-            var embed = list[e] || {};
-            if (!embed.link)
+            var embed = list[e];
+            if (!embed || typeof embed !== "object" || !embed.link)
               continue;
-            var plain = cryptoLib2.decryptIvPrefixed(embed.link, key);
-            if (!plain || !/^https?:\/\//i.test(plain))
+            if (embed.type && embed.type !== "video") {
+              d += 1;
               continue;
+            }
+            var plain = cryptoLib.decryptIvPrefixed(embed.link, key);
+            if (!plain || !/^https?:\/\//i.test(plain)) {
+              z += 1;
+              continue;
+            }
             out.push({
               link: plain,
               server: String(embed.servername || "").toLowerCase(),
-              lang: String(entry.video_language || "").toUpperCase()
+              lang: String(entry.video_language || "").toUpperCase(),
+              type: embed.type || "video"
             });
           }
         }
       }
+      if (!out.length && (d || z)) {
+        core2.log("[vidurl] sin links", "descargas:" + d, "indescifrables:" + z);
+      }
       return out;
+    }
+    function parseVideoPage(html) {
+      var text = String(html || "");
+      var languages = {};
+      var liRe = /<li[^>]*class=["']SLD_[A-Z]["'][^>]*data-lang=["'](\d+)["'][^>]*>\s*<img[^>]*\/lang\/([A-Z]+)\.png/g;
+      var m;
+      while ((m = liRe.exec(text)) !== null)
+        languages[m[1]] = m[2];
+      var out = [];
+      var seen = {};
+      var playRe = /playServerVast\(\s*['"]([^'"]+)['"]\s*\)[^>]*?data-lang=["'](\d+)["']/g;
+      while ((m = playRe.exec(text)) !== null) {
+        var url = core2.decodeEntities(m[1]).replace(/\\\//g, "/");
+        if (!/^https?:\/\//i.test(url) || seen[url])
+          continue;
+        seen[url] = true;
+        var host = String(url).replace(/^https?:\/\/([^/]+).*$/i, "$1");
+        var server = host;
+        if (/vidhide/i.test(host))
+          server = "vidhide";
+        else if (/streamwish|hglink|vibuxer/i.test(host))
+          server = "streamwish";
+        out.push({ language: languages[m[2]] || "LAT", server, url });
+      }
+      return out;
+    }
+    function normalizeStreamwish(url) {
+      var text = String(url || "");
+      var m = text.match(/^https?:\/\/(?:[a-z0-9-]+\.)*(?:streamwish|hglink|hlswish|strwish|awish|flaswish)\.[a-z]+\/(?:e|f|v)\/([A-Za-z0-9]+)/i);
+      if (!m)
+        return url;
+      return "https://vibuxer.com/e/" + m[1];
     }
     function resolveVidurlPage(url, options) {
       var opts = options || {};
       return core2.request(url, { headers: { "User-Agent": UA, Referer: core2.originOf(url) + "/" }, timeout: 15e3 }).then(function(res) {
-        if (!res.ok || !res.text || res.text.indexOf("dataLink") === -1)
+        if (!res.ok || !res.text)
           return [];
-        var embeds = parseVidurlPage(res.text);
+        var embeds = res.text.indexOf("dataLink") !== -1 ? parseVidurlPage(res.text) : [];
+        if (!embeds.length) {
+          var videoEmbeds = parseVideoPage(res.text);
+          embeds = videoEmbeds.map(function(e) {
+            return { link: normalizeStreamwish(e.url), lang: e.language, server: e.server };
+          });
+        }
         if (!embeds.length)
           return [];
         var links = [];
@@ -1490,25 +1516,206 @@ var require_resolvers = __commonJS({
         };
       });
     }
+    var NO_REFERER = { "User-Agent": UA };
+    function vimeosFromHtml(html, baseUrl) {
+      var grant = readGrant(html);
+      if (grant)
+        return videoAppStream(baseUrl, grant.url, grant.credential);
+      var blocks = unpackAll(html);
+      var candidates = [];
+      for (var i = 0; i < blocks.length; i++)
+        candidates = candidates.concat(collectMedia(blocks[i], baseUrl));
+      candidates = candidates.concat(lookupJsonMedia(html)).concat(collectMedia(html, baseUrl));
+      var best = pickBest(candidates.filter(Boolean));
+      if (!best)
+        return null;
+      return videoAppStream(baseUrl, best, null);
+    }
     function resolveVimeos(embedUrl) {
-      return core2.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14e3 }).then(function(res) {
+      return core2.request(embedUrl, { headers: { "User-Agent": UA }, timeout: 14e3 }).then(function(res) {
         if (!res.ok || !res.text)
           return null;
-        var blocks = unpackAll(res.text);
-        var candidates = [];
-        for (var i = 0; i < blocks.length; i++)
-          candidates = candidates.concat(collectMedia(blocks[i], embedUrl));
-        candidates = candidates.concat(lookupJsonMedia(res.text)).concat(collectMedia(res.text, embedUrl));
-        var best = pickBest(candidates.filter(Boolean));
-        if (!best)
+        var direct = vimeosFromHtml(res.text, embedUrl);
+        if (direct)
+          return direct;
+        var posted = submitPlaybackForm(res.text, embedUrl);
+        if (!posted)
           return null;
-        return {
-          url: core2.absoluteUrl(embedUrl, best),
-          quality: core2.qualityFromUrl(best),
-          headers: { "User-Agent": UA, Referer: "https://vimeos.net/" },
-          server: "Vimeos"
-        };
+        return posted.then(function(r2) {
+          if (!r2 || !r2.ok || !r2.text)
+            return null;
+          return vimeosFromHtml(r2.text, embedUrl);
+        });
       });
+    }
+    function resolveVimeusPayload(embedUrl) {
+      return core2.request(embedUrl, { headers: { "User-Agent": UA }, timeout: 14e3 }).then(function(res) {
+        if (!res.ok || !res.text)
+          return null;
+        var m = res.text.match(
+          /<script[^>]*type=["']text\/json["'][^>]*id=["']data["'][^>]*>([\s\S]*?)<\/script>/i
+        );
+        if (!m)
+          return null;
+        var payload = null;
+        try {
+          payload = JSON.parse(m[1]);
+        } catch (e) {
+          return null;
+        }
+        var list = payload && payload.embeds || [];
+        var inner = [];
+        for (var i = 0; i < list.length && inner.length < 4; i++) {
+          var url = String(list[i] && list[i].url || "");
+          if (!/^https?:\/\//i.test(url))
+            continue;
+          if (/vimeus/i.test(url))
+            continue;
+          if (inner.indexOf(url) === -1)
+            inner.push(url);
+        }
+        if (!inner.length)
+          return null;
+        return resolveEmbedList(inner, { concurrency: 2, budgetMs: 14e3 }).then(function(resolved) {
+          var first = (resolved || [])[0];
+          if (!first)
+            return null;
+          return {
+            url: first.url,
+            quality: first.quality || core2.qualityFromUrl(first.url),
+            headers: joinHeaders(NO_REFERER, first.url),
+            server: first.server || "Vimeus"
+          };
+        });
+      });
+    }
+    function resolveVideoApp(embedUrl) {
+      var noRef = { "User-Agent": UA };
+      return core2.request(embedUrl, { headers: noRef, timeout: 14e3 }).then(function(res) {
+        if (!res.ok || !res.text)
+          return null;
+        var direct = pickBest(collectMedia(res.text, embedUrl).concat(lookupJsonMedia(res.text)));
+        if (direct)
+          return videoAppStream(embedUrl, direct, null);
+        if (/id=["']playback["']/i.test(res.text))
+          return finishVideoApp(res.text, embedUrl);
+        var iframe = res.text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+        if (!iframe) {
+          var grant0 = readGrant(res.text);
+          if (grant0)
+            return videoAppStream(embedUrl, grant0.url, grant0.credential);
+          return null;
+        }
+        var innerUrl = core2.absoluteUrl(embedUrl, core2.decodeEntities(iframe[1]));
+        if (!innerUrl)
+          return null;
+        var origin = "";
+        try {
+          origin = embedUrl.replace(/^(https?:\/\/[^/]+).*$/i, "$1") + "/";
+        } catch (e) {
+          origin = "";
+        }
+        return core2.request(innerUrl, { headers: { "User-Agent": UA, Referer: origin }, timeout: 14e3 }).then(function(inner) {
+          if (!inner.ok || !inner.text)
+            return null;
+          return finishVideoApp(inner.text, innerUrl);
+        });
+      });
+    }
+    function finishVideoApp(html, baseUrl) {
+      var grant = readGrant(html);
+      if (grant)
+        return videoAppStream(baseUrl, grant.url, grant.credential);
+      var posted = submitPlaybackForm(html, baseUrl);
+      if (posted) {
+        return posted.then(function(r3) {
+          if (!r3 || !r3.ok || !r3.text)
+            return null;
+          var g2 = readGrant(r3.text);
+          if (g2)
+            return videoAppStream(baseUrl, g2.url, g2.credential);
+          var media = pickBest(collectMedia(r3.text, baseUrl).concat(lookupJsonMedia(r3.text)));
+          return media ? videoAppStream(baseUrl, media, null) : null;
+        });
+      }
+      var media2 = pickBest(collectMedia(html, baseUrl).concat(lookupJsonMedia(html)));
+      return media2 ? videoAppStream(baseUrl, media2, null) : null;
+    }
+    function submitPlaybackForm(html, pageUrl) {
+      var form = String(html || "").match(/<form[^>]*id=["']playback["'][^>]*>([\s\S]*?)<\/form>/i);
+      if (!form)
+        return null;
+      var action = (form[0].match(/action=["']([^"']+)["']/i) || [])[1] || pageUrl;
+      var pairs = [];
+      var inputRe = /<input\b[^>]*>/gi;
+      var input;
+      while ((input = inputRe.exec(form[1])) !== null) {
+        var name = (input[0].match(/name=["']([^"']*)["']/i) || [])[1];
+        if (!name)
+          continue;
+        var value = (input[0].match(/value=["']([^"']*)["']/i) || [])[1] || "";
+        pairs.push(encodeURIComponent(name) + "=" + encodeURIComponent(core2.decodeEntities(value)));
+      }
+      var origin = "";
+      try {
+        origin = pageUrl.replace(/^(https?:\/\/[^/]+).*$/i, "$1");
+      } catch (e) {
+        origin = "";
+      }
+      return core2.request(core2.absoluteUrl(pageUrl, core2.decodeEntities(action)), {
+        method: "POST",
+        headers: {
+          "User-Agent": UA,
+          Referer: pageUrl,
+          Origin: origin,
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: pairs.join("&"),
+        timeout: 14e3,
+        retries: 0
+      });
+    }
+    function readGrant(html) {
+      var text = String(html || "");
+      var credential = (text.match(/"credential"\s*:\s*"([0-9a-f]{64})"/i) || [])[1];
+      var url = (text.match(/"url"\s*:\s*"([^"]+\.m3u8[^"]*)"/i) || [])[1];
+      if (!url)
+        return null;
+      return { credential: credential || null, url: core2.decodeEntities(url).replace(/\\\//g, "/") };
+    }
+    function normalizeVimeosHost(url) {
+      var u = String(url || "");
+      var re = /https?:\/\/(?:[a-zA-Z0-9_.-]+\.)?vimeos\.(?:zip|net)/i;
+      if (!re.test(u))
+        return u;
+      var srv = (u.match(/[?&]srv=(s\d+)/i) || [])[1];
+      if (srv) {
+        return u.replace(re, "https://" + srv.toLowerCase() + ".vimeos.net");
+      }
+      return u.replace(re, "https://vimeos.net");
+    }
+    function videoAppStream(baseUrl, mediaUrl, credential) {
+      var url = normalizeVimeosHost(core2.absoluteUrl(baseUrl, mediaUrl));
+      var headers = { "User-Agent": UA };
+      if (credential)
+        headers["X-XVS-Playback"] = credential;
+      return {
+        url,
+        quality: core2.qualityFromUrl(url),
+        headers,
+        server: "Vimeos"
+      };
+    }
+    function joinHeaders(base, unusedUrl) {
+      var out = {};
+      for (var key in base) {
+        if (Object.prototype.hasOwnProperty.call(base, key)) {
+          if (/^referer$|^origin$/i.test(key))
+            continue;
+          out[key] = base[key];
+        }
+      }
+      return out;
     }
     function resolvePacked(embedUrl, label) {
       return core2.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14e3 }).then(function(res) {
@@ -1669,6 +1876,15 @@ var require_resolvers = __commonJS({
     }
     function detectResolver(url) {
       var u = String(url || "");
+      var serverParam = (u.match(/[?&]server=([^&]+)/i) || [])[1] || "";
+      if (/^videoapp/i.test(serverParam))
+        return resolveVideoApp;
+      if (/^vimeos/i.test(serverParam))
+        return resolveVimeos;
+      if (/videoapp\.(mov|zip|com\/e)/i.test(u))
+        return resolveVideoApp;
+      if (/vimeus/i.test(u))
+        return resolveVimeusPayload;
       if (/vimeos/i.test(u))
         return resolveVimeos;
       if (/vidhide|minochinos|dintezuvio|dramiyos|hidephp|vhide/i.test(u))
@@ -1750,6 +1966,8 @@ var require_resolvers = __commonJS({
       pickBest,
       resolveVidhide,
       resolveVimeos,
+      resolveVimeus: resolveVimeusPayload,
+      resolveVideoApp,
       resolveNetu,
       resolveVoe,
       resolvePacked,
@@ -1757,6 +1975,9 @@ var require_resolvers = __commonJS({
       resolveVidurlPage,
       parseVidurlPage,
       extractDataLink,
+      parseVideoPage,
+      normalizeStreamwish,
+      normalizeVimeosHost,
       deriveKey,
       resolveOne,
       resolveEmbedList
@@ -1764,153 +1985,263 @@ var require_resolvers = __commonJS({
   }
 });
 
-// plugins/youplex.js
-var core = require_core();
-var subs = require_subs();
-var cryptoLib = require_crypto();
-var resolvers = require_resolvers();
-var BASE = "https://www.youplex.site";
-var API_BASE = "https://api.youplex.site";
-var SCRAPER_SECRET = "yp_sw_v6_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c";
-function authHeaders(type, id) {
-  var ts = String(Math.floor(Date.now() / 1e3));
-  var sig = cryptoLib.hmacSha256Hex(SCRAPER_SECRET, type + ":" + id + ":" + ts).slice(0, 32);
-  return {
-    "X-Scraper-Token": ts + "." + sig,
-    "X-Requested-With": "XMLHttpRequest",
-    Accept: "application/json",
-    "User-Agent": core.UA,
-    Origin: BASE,
-    Referer: BASE + "/"
-  };
-}
-function decryptPayload(payload) {
-  if (!payload || payload.encrypted !== true || !payload.enc)
-    return payload;
-  var enc = payload.enc || {};
-  if (!enc.iv || !enc.data || !enc.tag)
-    return null;
-  var expected = cryptoLib.hmacSha256Hex(SCRAPER_SECRET, enc.iv + "." + enc.data).slice(0, 32);
-  if (expected !== enc.tag)
-    return null;
-  var plain = cryptoLib.xorKeystream(cryptoLib.b64ToBytes(enc.data), SCRAPER_SECRET, enc.iv);
-  try {
-    var json = JSON.parse(cryptoLib.bytesToUtf8(plain));
-    for (var key in json)
-      payload[key] = json[key];
-    delete payload.encrypted;
-    delete payload.enc;
-    return payload;
-  } catch (e) {
-    return null;
+// lib/subs.js
+var require_subs = __commonJS({
+  "lib/subs.js"(exports2, module2) {
+    var core2 = require_core();
+    var OS_BASE = "https://opensubtitles-v3.strem.io";
+    var LABELS = { spa: "Espa\xF1ol", eng: "Ingl\xE9s", por: "Portugu\xE9s" };
+    var WANTED = ["spa", "eng"];
+    var MAX = 12;
+    function normLang(value) {
+      var key = String(value || "").toLowerCase().trim();
+      if (!key || key === "und" || key === "unknown")
+        return "";
+      if (key === "es" || key === "esp" || key === "es-es" || key === "es-mx" || key === "spanish")
+        return "spa";
+      if (key === "en" || key === "english")
+        return "eng";
+      if (key === "pt" || key === "pob" || key === "pt-br" || key === "portuguese")
+        return "por";
+      if (/^[a-z]{2,3}$/.test(key))
+        return key;
+      return "";
+    }
+    function labelOf(lang) {
+      return LABELS[lang] || String(lang || "Sub").toUpperCase();
+    }
+    function iso2Of(lang) {
+      if (lang === "spa" || lang === "es")
+        return "es";
+      if (lang === "eng" || lang === "en")
+        return "en";
+      if (lang === "por" || lang === "pt")
+        return "pt";
+      return String(lang || "");
+    }
+    function imdbFromId(id) {
+      var m = String(id || "").match(/tt\d{5,}/);
+      return m ? m[0] : "";
+    }
+    function imdbFromTmdb(tmdbId, mediaType) {
+      var kind = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
+      var url = "https://api.themoviedb.org/3/" + kind + "/" + encodeURIComponent(tmdbId) + "/external_ids?api_key=" + core2.TMDB_API_KEY;
+      return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
+        if (!data)
+          return "";
+        return data.imdb_id || data.external_ids && data.external_ids.imdb_id || "";
+      }).catch(function() {
+        return "";
+      });
+    }
+    function resolveVideoId(type, id, context) {
+      var ctx = context || {};
+      var isSeries = type === "series" || type === "tv";
+      var raw = String(id || "");
+      var embedded = raw.match(/:(\d+):(\d+)\s*$/);
+      var season = parseInt(ctx.season, 10) || (embedded ? parseInt(embedded[1], 10) : 0);
+      var episode = parseInt(ctx.episode, 10) || (embedded ? parseInt(embedded[2], 10) : 0);
+      function withEpisode(imdb) {
+        if (isSeries && season && episode)
+          return imdb + ":" + season + ":" + episode;
+        return imdb;
+      }
+      var direct = imdbFromId(raw);
+      if (direct)
+        return Promise.resolve(withEpisode(direct));
+      if (ctx.imdbId && imdbFromId(ctx.imdbId))
+        return Promise.resolve(withEpisode(imdbFromId(ctx.imdbId)));
+      var tmdb = core2.tmdbIdOf(raw, ctx);
+      if (!tmdb)
+        return Promise.resolve("");
+      return imdbFromTmdb(tmdb, isSeries ? "tv" : "movie").then(function(imdb) {
+        return imdb ? withEpisode(imdb) : "";
+      });
+    }
+    function extraPath(context) {
+      var parts = [];
+      if (context.filename)
+        parts.push("filename=" + encodeURIComponent(context.filename));
+      if (context.videoSize)
+        parts.push("videoSize=" + context.videoSize);
+      if (context.videoHash)
+        parts.push("videoHash=" + encodeURIComponent(context.videoHash));
+      return parts.length ? "/" + parts.join("&") : "";
+    }
+    function fetchSubtitles(type, id, context) {
+      var ctx = context || {};
+      var isSeries = type === "series" || type === "tv";
+      return resolveVideoId(type, id, ctx).then(function(vid) {
+        if (!vid)
+          return [];
+        var url = OS_BASE + "/subtitles/" + (isSeries ? "series" : "movie") + "/" + encodeURIComponent(vid) + extraPath(ctx) + ".json";
+        return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
+          var list = data && data.subtitles || [];
+          var out = [];
+          var seen = {};
+          for (var i = 0; i < list.length; i++) {
+            var item = list[i] || {};
+            var lang = normLang(item.lang || item.language);
+            if (!item.url || !lang)
+              continue;
+            if (WANTED.indexOf(lang) === -1)
+              continue;
+            var key = lang + "|" + item.url;
+            if (seen[key])
+              continue;
+            seen[key] = true;
+            out.push({
+              url: item.url,
+              lang,
+              language: iso2Of(lang),
+              label: labelOf(lang) + " \xB7 " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles")
+            });
+          }
+          out.sort(function(a, b) {
+            return WANTED.indexOf(a.lang) - WANTED.indexOf(b.lang);
+          });
+          if (out.length > MAX)
+            out = out.slice(0, MAX);
+          core2.log("[subs]", vid, out.length + "/" + list.length);
+          return out;
+        });
+      });
+    }
+    function getSubtitles(type, id, context) {
+      return fetchSubtitles(type, id, context).catch(function(err) {
+        core2.log("[subs] error", err && err.message);
+        return [];
+      });
+    }
+    function attach(streams, type, id, context, budgetMs) {
+      var list = streams || [];
+      if (!list.length)
+        return Promise.resolve(list);
+      return core2.withTimeout(fetchSubtitles(type, id, context), budgetMs || 7e3, []).catch(function() {
+        return [];
+      }).then(function(subs2) {
+        if (!subs2 || !subs2.length)
+          return list;
+        for (var i = 0; i < list.length; i++) {
+          if (!list[i].subtitles)
+            list[i].subtitles = subs2.slice();
+        }
+        return list;
+      });
+    }
+    module2.exports = {
+      getSubtitles,
+      fetchSubtitles,
+      attach,
+      resolveVideoId,
+      normLang,
+      iso2Of,
+      imdbFromId
+    };
   }
+});
+
+// plugins/videoapp.js
+var core = require_core();
+var resolvers = require_resolvers();
+var subs = require_subs();
+var BASE = "https://videoapp.mov";
+var PLAYER_HOSTS = ["https://videoapp.mov", "https://videoapp.zip"];
+function playerUrlFor(host, tmdbId, isMovie, season, episode) {
+  if (isMovie)
+    return host + "/e/movie/" + encodeURIComponent(String(tmdbId));
+  return host + "/e/tv/" + encodeURIComponent(String(tmdbId)) + "/" + encodeURIComponent(String(season || 1)) + "/" + encodeURIComponent(String(episode || 1));
 }
-function normalize(sources) {
-  var out = [];
-  for (var i = 0; i < (sources || []).length; i++) {
-    var src = sources[i] || {};
-    var url = src.url || src.rawUrl || src.proxyUrl;
-    if (!url)
-      continue;
-    out.push({
-      url,
-      quality: src.quality || core.qualityFromUrl(url),
-      server: src.server || src.name || "Youplex",
-      headers: core.merge(
-        { "User-Agent": core.UA, Referer: BASE + "/", Origin: BASE },
-        src.headers || {}
-      )
+function resolveFromHosts(urls) {
+  var index = 0;
+  function step() {
+    if (index >= urls.length)
+      return Promise.resolve(null);
+    var url = urls[index++];
+    return resolvers.resolveOne(url).then(function(one) {
+      if (one && one.url) {
+        core.log("[VideoAPI] resuelto", url, "->", one.url);
+        return one;
+      }
+      return step();
     });
   }
-  return out;
-}
-function callApi(type, tmdbId, season, episode) {
-  var qs = "?type=" + type + "&id=" + encodeURIComponent(tmdbId) + "&_enc=1";
-  if (type === "tv")
-    qs += "&season=" + (season || 1) + "&episode=" + (episode || 1);
-  var headers = authHeaders(type, String(tmdbId));
-  return core.requestJson(API_BASE + "/scrape" + qs, { headers, timeout: 25e3 }).then(function(json) {
-    if (json)
-      return json;
-    return core.requestJson(BASE + "/api/scrape" + qs, { headers, timeout: 25e3 });
-  }).then(function(json) {
-    if (!json)
-      return null;
-    var payload = decryptPayload(json);
-    if (!payload || payload.success === false)
-      return null;
-    var list = normalize(payload.sources);
-    if (!list.length && (payload.url || payload.stream)) {
-      list = normalize([{ url: payload.url || payload.stream, quality: payload.quality, server: payload.server }]);
-    }
-    return list;
-  }).catch(function() {
-    return null;
-  });
-}
-function fallbackFromSite(tmdb, isMovie, season, episode) {
-  var slug = String(tmdb.titles[0] || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-");
-  var path = isMovie ? "/watch/movie/" : "/watch/tv/";
-  var url = BASE + path + slug + "?id=" + tmdb.tmdbId;
-  if (!isMovie)
-    url += "&sn=" + (season || 1) + "&ep=" + (episode || 1);
-  return core.request(url, { headers: { "User-Agent": core.UA }, timeout: 18e3 }).then(function(res) {
-    if (!res.ok || !res.text)
-      return [];
-    var re = /<iframe[^>]+(?:data-src|src)=["']([^"']+)["']/gi;
-    var embeds = [];
-    var m;
-    while ((m = re.exec(res.text)) !== null) {
-      var embed = core.absoluteUrl(url, core.decodeEntities(m[1]));
-      if (embed && embeds.indexOf(embed) === -1)
-        embeds.push(embed);
-    }
-    return resolvers.resolveEmbedList(embeds, { concurrency: 3, budgetMs: 18e3 }).then(normalize);
-  });
+  return step();
 }
 function getStreams(tmdbId, mediaType, season, episode) {
   var isMovie = !(mediaType === "tv" || mediaType === "series");
-  core.log("[Youplex] petici\xF3n", mediaType, tmdbId, season, episode);
-  return core.tmdbInfo(tmdbId, isMovie ? "movie" : "tv").then(function(tmdb) {
-    if (!tmdb)
+  core.log("[VideoAPI] petici\xF3n", mediaType, tmdbId, season, episode);
+  var id = core.tmdbIdOf(tmdbId, { tmdbId });
+  if (!id) {
+    core.log("[VideoAPI] sin id de TMDB");
+    return Promise.resolve([]);
+  }
+  var urls = [];
+  for (var i = 0; i < PLAYER_HOSTS.length; i++) {
+    urls.push(playerUrlFor(PLAYER_HOSTS[i], id, isMovie, season, episode));
+  }
+  return resolveFromHosts(urls).then(function(one) {
+    if (!one) {
+      core.log("[VideoAPI] sin streams");
       return [];
-    return callApi(isMovie ? "movie" : "tv", tmdbId, season, episode).then(function(list) {
-      if (list && list.length)
-        return list;
-      return fallbackFromSite(tmdb, isMovie, season, episode);
-    });
-  }).then(function(list) {
-    var streams = [];
-    for (var i = 0; i < (list || []).length; i++) {
-      var item = list[i];
-      if (!item || !item.url)
-        continue;
-      var quality = item.quality || core.qualityFromUrl(item.url);
-      var server = item.server || "Youplex";
-      streams.push(
-        core.makeStream(
-          "Youplex \xB7 " + server,
-          quality + " \xB7 " + server + (isMovie ? "" : " \xB7 T" + season + "E" + episode),
-          item.url,
-          quality,
-          item.headers
-        )
-      );
     }
-    core.log("[Youplex] streams", streams.length);
-    var unique = core.dedupe(streams);
-    return subs.attach(unique, isMovie ? "movie" : "series", "tmdb:" + tmdbId, {
-      tmdbId,
-      season: isMovie ? null : season || 1,
-      episode: isMovie ? null : episode || 1
-    }, 6e3);
+    var headers = core.merge({ "User-Agent": core.UA }, one.headers || {});
+    delete headers.Referer;
+    delete headers.referer;
+    var quality = one.quality || core.qualityFromUrl(one.url);
+    var stream = core.makeStream(
+      "VideoAPI \xB7 Latino",
+      quality + " \xB7 Latino" + (isMovie ? "" : " \xB7 T" + (season || 1) + "E" + (episode || 1)),
+      one.url,
+      quality,
+      headers,
+      "videoapp"
+    );
+    var list = core.dedupe([stream]);
+    return subs.attach(
+      list,
+      isMovie ? "movie" : "series",
+      "tmdb:" + id,
+      {
+        tmdbId: id,
+        season: isMovie ? null : season || 1,
+        episode: isMovie ? null : episode || 1
+      },
+      6e3
+    );
   }).catch(function(err) {
-    core.log("[Youplex] error", err && err.message);
+    core.log("[VideoAPI] error", err && err.message);
     return [];
+  });
+}
+function searchProbe(tmdb, isMovie) {
+  var id = core.tmdbIdOf("", tmdb) || tmdb && tmdb.id || "550";
+  var url = playerUrlFor(BASE, id, isMovie !== false);
+  return core.request(url, { headers: { "User-Agent": core.UA }, timeout: 15e3, retries: 0 }).then(function(res) {
+    if (!res)
+      return "sin respuesta";
+    if (!res.ok)
+      return "HTTP " + res.status + " (bloqueado o ca\xEDdo)";
+    var html = res.text || "";
+    var signals = [];
+    if (/id=["']playback["']/i.test(html))
+      signals.push("intersticial-playback");
+    if (/<iframe[^>]+src=/i.test(html))
+      signals.push("iframe");
+    if (/\.m3u8/i.test(html))
+      signals.push("m3u8-directo");
+    var title = core.titleFromHtml(html);
+    return "HTTP 200, " + html.length + " bytes" + (title ? ", t\xEDtulo '" + title + "'" : "") + " [" + (signals.join(",") || "sin se\xF1ales") + "]";
+  }).catch(function(e) {
+    return "error: " + e.message;
   });
 }
 module.exports = {
   getStreams,
-  getSubtitles: subs.getSubtitles
+  getSubtitles: subs.getSubtitles,
+  __test: {
+    playerUrlFor,
+    resolveFromHosts,
+    searchProbe
+  }
 };
-module.exports.__test = { decryptPayload, authHeaders, normalize };

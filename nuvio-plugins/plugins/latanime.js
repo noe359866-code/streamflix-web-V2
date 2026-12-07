@@ -14,6 +14,7 @@
  * subtítulos en español de lib/subs.js.
  */
 var core = require("../lib/core.js");
+var cryptoLib = require("../lib/crypto.js");
 var resolvers = require("../lib/resolvers.js");
 var players = require("../lib/players.js");
 var subs = require("../lib/subs.js");
@@ -143,17 +144,18 @@ function findAnime(tmdb, isMovie, targetSeason) {
   var bestScore = -9999;
   var index = 0;
 
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= targets.length) {
+    if (index >= targets.length || budget.expired()) {
       var minimum = isMovie ? 280 : 650;
       core.log("[LatAnime] mejor", best && best.title, bestScore);
       return Promise.resolve(best && bestScore >= minimum ? best : null);
     }
     var query = targets[index++];
-    return core
-      .request(BASE + "/buscar?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 })
+    return budget
+      .guard(core.request(BASE + "/buscar?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 }), { ok: false })
       .then(function (res) {
-        var list = res.ok ? parseSearch(res.text) : [];
+        var list = res && res.ok ? parseSearch(res.text) : [];
         for (var i = 0; i < list.length; i++) {
           if (!isEpisodeEntry(list[i].title, targetSeason, isMovie)) continue;
           var score = scoreTitle(list[i].title, targets);
@@ -191,19 +193,15 @@ function parseEpisodes(html) {
   return out;
 }
 
-/** data-player="<base64 de la URL del reproductor>". */
+/** data-player="<base64 de la URL del reproductor>" (base64 propio: sin atob). */
 function parsePlayers(html) {
   var out = [];
   var re = /data-player="([^"]+)"/g;
   var m;
   while ((m = re.exec(String(html || ""))) !== null) {
     var raw = m[1];
-    var decoded = "";
-    try {
-      decoded = atob(raw);
-    } catch (e) {
-      continue;
-    }
+    var decoded = cryptoLib.b64ToUtf8(raw);
+    if (!decoded) continue;
     decoded = decoded
       .replace("https://monoschinos2.com/reproductor?url=", "")
       .replace("https://mojon.latanime.org/aqua/fn?url=", "");
@@ -311,8 +309,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     })
     .then(function (list) {
       var streams = [];
-      for (var i = 0; i < (list || []).length; i++) {
-        var item = list[i];
+      var ordered = core.sortByLang(list);
+      for (var i = 0; i < ordered.length; i++) {
+        var item = ordered[i];
         if (!item || !item.url) continue;
         var quality = item.quality || qualityOf(item.url);
         var server = item.server || embedKind(item.url);
@@ -323,7 +322,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
             quality + " · " + lang + " · " + server + (isMovie ? "" : " · T" + t + "E" + e),
             item.url,
             quality,
-            item.headers || { "User-Agent": core.UA, Referer: anime ? anime.url : BASE + "/" }
+            item.headers || { "User-Agent": core.UA, Referer: anime ? anime.url : BASE + "/" },
+            "latanime"
           )
         );
       }
@@ -337,6 +337,26 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
+/**
+ * Diagnóstico para dev/live.js: hace UNA búsqueda real y dice qué pasó.
+ * No se usa en producción; sirve para distinguir "el sitio no tiene el título"
+ * de "el sitio nos bloqueó" o "cambió el HTML de las tarjetas".
+ */
+function searchProbe(tmdb, isMovie) {
+  var query = (core.searchTitles(tmdb) || [])[0] || "";
+  if (!query) return Promise.resolve("sin título que buscar");
+  var url = BASE + "/buscar?q=" + encodeURIComponent(query);
+  return core.request(url, { headers: HEADERS, timeout: 15000, retries: 0 }).then(function (res) {
+    if (!res) return "sin respuesta";
+    if (!res.ok) return "HTTP " + res.status + " (bloqueado o caído)";
+    var found = parseSearch(res.text);
+    var hasCards = /card/i.test(res.text);
+    return "HTTP 200, " + found.length + " tarjetas, 'card' en HTML: " + hasCards;
+  }).catch(function (e) {
+    return "error: " + e.message;
+  });
+}
+
 module.exports = {
   getStreams: getStreams,
   getSubtitles: subs.getSubtitles,
@@ -348,5 +368,6 @@ module.exports = {
     seasonOf: seasonOf,
     scoreTitle: scoreTitle,
     isEpisodeEntry: isEpisodeEntry,
+    searchProbe: searchProbe,
   },
 };

@@ -7,8 +7,12 @@
  *   /wp-api/v1/single/<tipo>?slug=&postType=         -> ficha con _id
  *   /wp-api/v1/single/episodes/list?_id=&season=     -> episodios con _id
  *   /wp-api/v1/player?postId=<id>&demo=0             -> { embeds:[{url,language,quality,server}] }
- *   Los embeds son player.php?t=… (Vimeos / VideoApp), vimeos.net/embed-…,
- *   videoapp.zip, voe, streamwish… y los resuelve lib/resolvers.js.
+ *   Los embeds son player.php?t=…&server=vimeos|videoapp (comprobado en vivo),
+ *   vimeos.net/embed-…, videoapp.zip, voe, streamwish… y los resuelve
+ *   lib/resolvers.js. OJO: player.php NO devuelve `var url='…'`; sirve el
+ *   reproductor (iframe o el intersticial #playback de vimeos), por eso la
+ *   resolución se delega a los resolvers por host/`server=` en vez de buscar
+ *   esa variable aquí.
  *
  * El código de TMDB solo se usa para títulos y año; todo lo demás viene del API
  * del sitio. Los torrents (`downloads`) se ignoran a propósito.
@@ -161,15 +165,18 @@ function findPost(tmdb, isMovie) {
   var types = isMovie ? TYPES.movie : TYPES.series;
   var found = null;
   var chain = Promise.resolve();
+  var budget = core.deadline(9000);
 
   for (var i = 0; i < titles.length; i++) {
     (function (query) {
       chain = chain.then(function () {
-        if (found) return null;
-        return searchApi(query, types, 1).then(function (posts) {
-          found = pickPost(posts, tmdb, isMovie);
-          return null;
-        });
+        if (found || budget.expired()) return null;
+        return budget
+          .guard(searchApi(query, types, 1), [])
+          .then(function (posts) {
+            found = pickPost(posts || [], tmdb, isMovie);
+            return null;
+          });
       });
     })(titles[i]);
   }
@@ -294,23 +301,63 @@ function pickEmbeds(postId) {
   });
 }
 
-/** player.php?t=… devuelve una página con `var url = '…'`. */
+/**
+ * player.php?t=… devuelve la página del reproductor, no una variable `url`.
+ * Comprobado en vivo (2026-12): no hay `var url='…'`; lo que hay es un iframe o
+ * directamente la URL del host de vídeo. Además videoapp.mov/vimeos necesitan
+ * su propio flujo (POST del intersticial + cabecera X-XVS-Playback), así que
+ * esos hosts se dejan tal cual para que los resuelva lib/resolvers.js.
+ */
+var DEDICATED_HOST = /videoapp\.(mov|zip)|vimeos\.|vimeus\./i;
+
+/**
+ * Primera URL del HTML que apunte a un host de vídeo conocido.
+ *
+ * El host tiene que ser su propio segmento: si se deja `[^\s"'<>\\]+` delante
+ * del grupo, el `+` se come el host entero y el grupo de hosts no coincide
+ * nunca (comprobado: devolvía null con `https://voe.sx/e/abc`).
+ * El cierre se corta además en `()` para no arrastrar el final del JS.
+ */
+var HOST_HINT =
+  /https?:\/\/(?:[a-z0-9-]+\.)*(?:voe|streamwish|hlswish|filemoon|vidhide|streamtape|dood|uqload|vimeos|vimeus|mixdrop|vidara|vibuxer|videoapp|waaw|netu)\.[a-z]{2,}(?::\d+)?\/[^\s"'<>()\\]*/i;
+
 function unwrapPlayer(item) {
   var target = item.url;
   if (!/player\.php|\/e\/|embed/i.test(target) || /\.(m3u8|mp4)/i.test(target)) {
+    return Promise.resolve(item);
+  }
+  // Hosts con flujo propio: resolverlos directamente, sin desenvolver aquí.
+  if (DEDICATED_HOST.test(target)) {
     return Promise.resolve(item);
   }
   return core
     .request(target, { headers: core.merge(HEADERS, { Accept: "text/html", Referer: BASE + "/" }), timeout: 13000, retries: 0 })
     .then(function (res) {
       if (!res.ok || !res.text) return item;
-      var m = res.text.match(/var\s+url\s*=\s*['"]([^'"]+)['"]/);
-      if (!m) {
-        var iframe = res.text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-        if (!iframe) return item;
-        return core.merge(item, { url: core.absoluteUrl(target, core.decodeEntities(iframe[1])) });
+      var html = res.text;
+      var m = html.match(/var\s+url\s*=\s*['"]([^'"]+)['"]/);
+      if (m) return core.merge(item, { url: core.absoluteUrl(target, m[1]) });
+
+      // 1) iframe real (se ignoran los del propio site/chrome del player).
+      var iframeRe = /<iframe[^>]+(?:data-src|src)=["']([^"']+)["']/gi;
+      var hit;
+      while ((hit = iframeRe.exec(html)) !== null) {
+        var src = core.absoluteUrl(target, core.decodeEntities(hit[1]));
+        if (!src || /^about:|^javascript:/i.test(src)) continue;
+        if (/cuevanas3\.|cuevana/i.test(src)) continue;
+        return core.merge(item, { url: src });
       }
-      return core.merge(item, { url: core.absoluteUrl(target, m[1]) });
+
+      // 2) primera URL de un host de vídeo presente en el JS de la página.
+      var direct = html.replace(/\\\//g, "/").match(HOST_HINT);
+      if (direct) {
+        var candidate = direct[0];
+        if (/\.(m3u8|mp4)/i.test(candidate)) {
+          return core.merge(item, { url: candidate, direct: true });
+        }
+        return core.merge(item, { url: candidate });
+      }
+      return item;
     })
     .catch(function () {
       return item;
@@ -375,8 +422,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     })
     .then(function (list) {
       var streams = [];
-      for (var i = 0; i < (list || []).length; i++) {
-        var item = list[i];
+      var ordered = core.sortByLang(list);
+      for (var i = 0; i < ordered.length; i++) {
+        var item = ordered[i];
         if (!item || !item.url) continue;
         var quality = item.quality || qualityOf(item.url);
         var server = item.server || resolvers.serverLabel(item.url);
@@ -387,7 +435,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
             quality + " · " + lang + " · " + server + (isMovie ? "" : " · T" + t + "E" + e),
             item.url,
             quality,
-            item.headers || { "User-Agent": core.UA, Referer: BASE + "/" }
+            item.headers || { "User-Agent": core.UA, Referer: BASE + "/" },
+            "cuevana"
           )
         );
       }

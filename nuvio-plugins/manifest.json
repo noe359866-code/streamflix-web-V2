@@ -87,21 +87,48 @@
       ]
     },
     {
-      "id": "youplex",
-      "name": "Youplex",
-      "description": "Películas y series (multi idioma) desde youplex.site; usa su API de scrape y la descifra en el dispositivo.",
+      "id": "videoapp",
+      "name": "VideoAPI",
+      "description": "Películas y series en latino desde el catálogo VideoAPI (videoapp.mov). Va directo por el id de TMDB, sin buscador ni sitio intermedio.",
       "version": "1.0.0",
       "author": "NuvioLatamPlugins",
       "supportedTypes": [
         "movie",
         "tv"
       ],
-      "filename": "providers/youplex.js",
+      "filename": "providers/videoapp.js",
       "enabled": true,
-      "logo": "https://www.google.com/s2/favicons?domain=youplex.site&sz=128",
+      "logo": "https://www.google.com/s2/favicons?domain=videoapp.mov&sz=128",
       "contentLanguage": [
-        "es",
-        "en"
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true,
+      "resources": [
+        "stream",
+        "subtitles"
+      ]
+    },
+    {
+      "id": "cinehax",
+      "name": "CineHax",
+      "description": "Películas y series en latino/castellano/subtitulado desde cinehax.com. Va directo por el id de TMDB y reúne hasta 20 servidores por título (Vimeos, VidHide, StreamWish, VOE, FileMoon, StreamTape).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/cinehax.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=cinehax.com&sz=128",
+      "contentLanguage": [
+        "es"
       ],
       "formats": [
         "m3u8",
@@ -257,5 +284,5 @@
       "supportsExternalPlayer": true
     }
   ],
-  "description": "9 plugins de Nuvio (películas, series y anime en español) con subtítulos automáticos."
+  "description": "10 plugins de Nuvio (películas, series y anime en español) con subtítulos automáticos."
 }

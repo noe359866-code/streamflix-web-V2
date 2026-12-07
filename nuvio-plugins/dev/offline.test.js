@@ -6,7 +6,7 @@
  *  · utilidades de texto y scoring
  *  · SHA-256 / AES-256-CBC / HMAC contra node:crypto
  *  · unpacker de P.A.C.K.E.R. y parser de `dataLink` cifrado
- *  · descifrado del payload de Youplex
+ *  · URL del catálogo VideoAPI por id de TMDB
  *  · integración de los 4 providers con un `fetch` simulado (sin red)
  */
 
@@ -343,33 +343,24 @@ async function integration() {
     restore();
   }
 
-  /* Youplex: payload cifrado de su API */
-  const secret = "yp_sw_v6_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c";
-  const yiv = "deadbeef";
-  const yPlain = JSON.stringify({
-    success: true,
-    sources: [{ url: "https://cdn.example/yp/master.m3u8", quality: "1080p", server: "Movi47" }],
-  });
-  const keystream = [];
-  let counter = 0;
-  while (keystream.length < Buffer.byteLength(yPlain)) {
-    keystream.push(...nc.createHash("sha256").update(`${secret}:${yiv}:${counter}`).digest());
-    counter += 1;
-  }
-  const yData = Buffer.from([...Buffer.from(yPlain)].map((b, i) => b ^ keystream[i])).toString("base64");
-  const yTag = nc.createHmac("sha256", secret).update(`${yiv}.${yData}`).digest("hex").slice(0, 32);
+  /* VideoAPI: TMDB id -> player -> intersticial #playback -> HLS */
+  const pbHtml =
+    '<form id="playback" action="/playback" method="post">' +
+    '<input type="hidden" name="t" value="tok-vapp"></form>';
 
   restore = mockFetch({
     "api.themoviedb.org/3/movie/550": JSON.stringify({ title: "Venom", release_date: "2018-10-03" }),
-    "api.youplex.site/scrape": JSON.stringify({ encrypted: true, enc: { iv: yiv, data: yData, tag: yTag } }),
+    "videoapp.mov/e/movie/550": () => pbHtml,
+    "videoapp.mov/playback": () =>
+      '<script>var cfg = { file: "https://cdn.example/vapp/master.m3u8" };</script>',
   });
 
   try {
-    const yp = require("../providers/youplex.js");
-    const streams = await yp.getStreams("550", "movie", null, null);
-    assert.strictEqual(streams.length, 1, `esperaba 1 stream, llegaron ${streams.length}`);
-    assert.strictEqual(streams[0].quality, "1080p");
-    console.log("✔ Youplex: API firmada -> payload cifrado -> HLS");
+    const vapp = require("../providers/videoapp.js");
+    const streams = await vapp.getStreams("550", "movie", null, null);
+    assert.ok(streams.length >= 1, "sin streams de VideoAPI");
+    assert.strictEqual(streams[0].url, "https://cdn.example/vapp/master.m3u8");
+    console.log("✔ VideoAPI: TMDB id -> player -> HLS");
   } finally {
     restore();
   }
@@ -615,24 +606,65 @@ test("resolveVidhide lee links.hls4 de un player empacado", () => {
   });
 });
 
-test("el payload cifrado de Youplex se descifra", () => {
-  const { decryptPayload } = require("../plugins/youplex.js").__test || {};
-  assert.ok(decryptPayload, "el plugin debe exportar __test.decryptPayload");
+test("VideoAPI arma las URLs por id de TMDB (película y serie)", () => {
+  const { playerUrlFor } = require("../plugins/videoapp.js").__test;
+  assert.ok(playerUrlFor, "el plugin debe exportar __test.playerUrlFor");
+  assert.strictEqual(
+    playerUrlFor("https://videoapp.mov", 912649, true),
+    "https://videoapp.mov/e/movie/912649"
+  );
+  assert.strictEqual(
+    playerUrlFor("https://videoapp.mov", 1396, false, 2, 5),
+    "https://videoapp.mov/e/tv/1396/2/5"
+  );
+  // Sin temporada ni episodio la serie cae en S1E1 en vez de armar una URL rota.
+  assert.strictEqual(
+    playerUrlFor("https://videoapp.mov", 1396, false),
+    "https://videoapp.mov/e/tv/1396/1/1"
+  );
+});
 
-  const secret = "yp_sw_v6_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c";
-  const iv = "a1b2c3d4";
-  const plain = JSON.stringify({ success: true, sources: [{ url: "https://cdn.example/x.m3u8", quality: "1080p" }] });
-  const keystream = [];
-  let counter = 0;
-  while (keystream.length < Buffer.byteLength(plain)) {
-    keystream.push(...nc.createHash("sha256").update(`${secret}:${iv}:${counter}`).digest());
-    counter += 1;
-  }
-  const data = Buffer.from([...Buffer.from(plain)].map((b, i) => b ^ keystream[i])).toString("base64");
-  const tag = nc.createHmac("sha256", secret).update(`${iv}.${data}`).digest("hex").slice(0, 32);
-  const decoded = decryptPayload({ success: true, encrypted: true, enc: { iv, data, tag } });
-  assert.ok(decoded);
-  assert.strictEqual(decoded.sources[0].url, "https://cdn.example/x.m3u8");
+
+test("CineHax arma la ficha por id de TMDB e ignora el slug", () => {
+  const { pageUrlFor } = require("../plugins/cinehax.js").__test;
+  assert.ok(pageUrlFor, "el plugin debe exportar __test.pageUrlFor");
+  assert.strictEqual(
+    pageUrlFor(912649, true),
+    "https://cinehax.com/pelicula/912649-x/"
+  );
+  assert.strictEqual(
+    pageUrlFor(1396, false, 1, 2),
+    "https://cinehax.com/serie/1396-x/temporada-1/episodio-2/"
+  );
+  assert.strictEqual(
+    pageUrlFor(1396, false),
+    "https://cinehax.com/serie/1396-x/temporada-1/episodio-1/"
+  );
+});
+
+test("CineHax saca los reproductores del HTML y descarta la publicidad", () => {
+  const { embedsOf, asUrl, b64decode } = require("../plugins/cinehax.js").__test;
+  const vimeos = "https://vimeos.net/embed-abc123.html";
+  const b64 = Buffer.from(vimeos).toString("base64");
+  assert.strictEqual(b64decode(b64), vimeos, "base64 propio");
+  assert.strictEqual(asUrl(vimeos), vimeos, "url directa");
+  assert.strictEqual(asUrl(b64), vimeos, "url en base64");
+
+  const html = [
+    `<div data-src="${b64}"></div>`,
+    '<iframe src="https://2vidhide.com/e/xyz789"></iframe>',
+    '<a data-player="https://streamwish.to/e/abc">x</a>',
+    '<img src="https://image.tmdb.org/t/p/w500/x.jpg">',
+    '<script src="https://adsanalytics.org/x.js"></script>',
+    '<iframe src="https://cinehax.com/ad"></iframe>',
+  ].join("\n");
+
+  const found = embedsOf(html, "https://cinehax.com/pelicula/1-x/");
+  assert.deepStrictEqual(found, [
+    "https://2vidhide.com/e/xyz789",
+    "https://vimeos.net/embed-abc123.html",
+    "https://streamwish.to/e/abc",
+  ]);
 });
 
 
@@ -718,7 +750,16 @@ test("SoloLatino lee tarjetas y elige el episodio del panel correcto", () => {
     </div>`;
   assert.strictEqual(solo.episodeHref(show, 1, 2), "/ver/x-t1e2");
   assert.strictEqual(solo.episodeHref(show, 1, 9), null);
-  assert.deepStrictEqual(solo.embed69Urls({ imdb: "tt16366836" }, false, 2, 3), ["https://embed69.org/f/tt16366836-2x03"]);
+  // La ruta viva es /video/; /f/ queda como segundo intento.
+  assert.deepStrictEqual(solo.embed69Urls({ imdb: "tt16366836" }, false, 2, 3), [
+    "https://embed69.org/video/tt16366836-2x03",
+    "https://embed69.org/f/tt16366836-2x03",
+  ]);
+  assert.deepStrictEqual(solo.embed69Urls({ imdb: "tt16366836" }, true, null, null), [
+    "https://embed69.org/video/tt16366836",
+    "https://embed69.org/f/tt16366836",
+  ]);
+  assert.deepStrictEqual(solo.embed69Urls({ imdb: "" }, true, null, null), []);
 });
 
 test("Cuevana elige el post correcto y arma la URL de Embed69/Cuevana", () => {
@@ -812,6 +853,384 @@ test("ZonaLeRoS lee el panel de temporada y desofusca los enlaces", () => {
     zl.downloads('<a href="/descargas/venom.torrent">t</a><a href="magnet:?xt=urn:btih:ABCDEF123">m</a>').map((d) => d.kind),
     ["torrent", "magnet"]
   );
+});
+
+/* ------------------------------------------- base64 sin atob (runtime QuickJS) */
+
+test("cryptoLib.b64ToUtf8/utf8ToB64 no dependen de atob y respetan UTF-8", () => {
+  // El QuickJS de Nuvio no expone atob/btoa: si esto dependiera de ellos,
+  // latanime (data-player) y zonaleros (calidades) fallaban en el móvil.
+  const keepAtob = global.atob;
+  const keepBtoa = global.btoa;
+  delete global.atob;
+  delete global.btoa;
+  try {
+    for (const text of ["https://cdn.example/e/abc?x=1&y=ñ", "Venom: El último baile", "x".repeat(500), ""]) {
+      const b64 = Buffer.from(text, "utf8").toString("base64");
+      assert.strictEqual(cryptoLib.b64ToUtf8(b64), text, `decode ${text.slice(0, 20)}`);
+      assert.strictEqual(cryptoLib.utf8ToB64(text), b64, `encode ${text.slice(0, 20)}`);
+    }
+  } finally {
+    global.atob = keepAtob;
+    global.btoa = keepBtoa;
+  }
+});
+
+test("LatAnime decodifica data-player sin atob (base64 propio)", () => {
+  const la = require("../plugins/latanime.js").__test;
+  const url = "https://filemoon.sx/e/abc123";
+  const b64 = Buffer.from(url, "utf8").toString("base64");
+  const html = `<div data-player="${b64}"></div>`;
+  const keepAtob = global.atob;
+  delete global.atob;
+  try {
+    assert.deepStrictEqual(la.parsePlayers(html), [url]);
+  } finally {
+    global.atob = keepAtob;
+  }
+});
+
+test("ZonaLeRoS deobfusca ROT13+Base64 sin atob", () => {
+  const zl = require("../plugins/zonaleros.js").__test;
+  const target = "https://mega.nz/file/abc";
+  const rot13 = (text) =>
+    text.replace(/[a-zA-Z]/g, (ch) => {
+      const code = ch.charCodeAt(0);
+      const base = code >= 65 && code <= 90 ? 65 : 97;
+      return String.fromCharCode(((code - base + 13) % 26) + base);
+    });
+  // El sitio guarda ROT13(base64(url)): se deshace el ROT13 y luego el base64.
+  const payload = rot13(Buffer.from(target, "utf8").toString("base64"));
+
+  const keepAtob = global.atob;
+  delete global.atob; // como en QuickJS
+  try {
+    assert.strictEqual(cryptoLib.b64ToUtf8(rot13(payload)), target);
+    assert.strictEqual(zl.deobfuscate(payload), target);
+  } finally {
+    global.atob = keepAtob;
+  }
+});
+
+test("tmdbInfo cachea la respuesta y entrega copias", () => {
+  let calls = 0;
+  const payload = JSON.stringify({
+    title: "Venom: El último baile",
+    original_title: "Venom: The Last Dance",
+    release_date: "2024-10-25",
+    alternative_titles: { titles: [{ title: "Venom 3" }] },
+    external_ids: { imdb_id: "tt16366836" },
+  });
+  const restore = mockFetch({
+    "api.themoviedb.org/3/movie/912649": () => {
+      calls += 1;
+      return payload;
+    },
+  });
+  const fresh = require("../lib/core.js"); // mismo módulo: la caché vive aquí
+  return fresh
+    .tmdbInfo("912649", "movie")
+    .then((first) => {
+      assert.strictEqual(first.imdb, "tt16366836");
+      assert.ok(first.titles.indexOf("Venom 3") !== -1);
+      // Modificar la copia no debe contaminar la caché.
+      first.titles.push("basura");
+      return fresh.tmdbInfo("912649", "movie");
+    })
+    .then((second) => {
+      assert.strictEqual(calls, 1, `TMDB se pidió ${calls} veces`);
+      assert.ok(second.titles.indexOf("basura") === -1);
+      assert.deepStrictEqual(second.titles, ["Venom: El último baile", "Venom: The Last Dance", "Venom 3"]);
+    })
+    .then(() => restore());
+});
+
+test("dev/serve.js no deja salir del repo (path traversal)", () => {
+  const { resolveFile } = require("./serve.js");
+  assert.ok(resolveFile("/").endsWith("manifest.json"));
+  assert.ok(resolveFile("/providers/flixlatam.js").endsWith("flixlatam.js"));
+  for (const evil of [
+    "/../package.json",
+    "/../../etc/passwd",
+    "/%2e%2e/package.json",
+    "/..%2f..%2fetc%2fpasswd",
+    "/providers/../lib/core.js",
+    "/dev/serve.js",
+    "/package.json",
+    "/manifest.json\0.js",
+  ]) {
+    assert.strictEqual(resolveFile(evil), null, `se sirvió ${evil}`);
+  }
+});
+
+/* --------------------------------------------------- ids y forma del stream */
+
+test("resolveVideoId entiende tmdb:<id>:<s>:<e> sin contexto", () => {
+  const subs = require("../lib/subs.js");
+  return Promise.all([
+    subs.resolveVideoId("series", "tmdb:66732:1:2"),
+    subs.resolveVideoId("series", "tmdb:66732", { season: 3, episode: 4 }),
+    subs.resolveVideoId("movie", "tt0133093"),
+    subs.resolveVideoId("series", "tt0944947:1:1"),
+  ]).then(([a, b, c, d]) => {
+    // No hay red: los dos primeros llegan solo si TMDB respondiera. Aquí se
+    // comprueba que la extracción del id no se pierde por el formato.
+    assert.ok(a === "" || a === "tt4574334:1:2", a);
+    assert.ok(b === "" || b === "tt4574334:3:4", b);
+    assert.strictEqual(c, "tt0133093");
+    assert.strictEqual(d, "tt0944947:1:1");
+  });
+});
+
+test("resolveVideoId extrae el tmdb de ids raros y placeholders", () => {
+  const subs = require("../lib/subs.js");
+  assert.strictEqual(core.tmdbIdOf("tmdb:123:1:1"), "123");
+  assert.strictEqual(core.tmdbIdOf("550"), "550");
+  assert.strictEqual(core.tmdbIdOf("tmdb:550", { tmdbId: 999 }), "999");
+  assert.strictEqual(core.tmdbIdOf("tt0133093"), "");
+  assert.strictEqual(core.tmdbIdOf(""), "");
+  // Ojo: (0 || "") es "", así que un 0 numérico cuenta como ausente.
+  assert.strictEqual(core.tmdbIdOf(0), "");
+  assert.strictEqual(typeof subs.normLang("es-MX"), "string");
+});
+
+test("makeStream añade provider y type para el reproductor de Nuvio", () => {
+  const hls = core.makeStream("P · X", "1080p", "https://cdn/x.master.m3u8", "1080p", {}, "flixlatam");
+  assert.strictEqual(hls.provider, "flixlatam");
+  assert.strictEqual(hls.type, "m3u8");
+  const mp4 = core.makeStream("P · X", "720p", "https://cdn/x.mp4", "720p", {});
+  assert.strictEqual(mp4.type, "mp4");
+  assert.strictEqual(mp4.provider, undefined);
+  const mkv = core.makeStream("P · X", "1080p", "https://cdn/x.mkv", "1080p");
+  assert.strictEqual(mkv.type, "mkv");
+  const torrent = core.makeStream("P · X", "Torrent", "magnet:?xt=urn:btih:ABC", "Torrent");
+  assert.strictEqual(torrent.type, "torrent");
+});
+
+/* ------------------------------------------- regresiones de la revisión 2026-12 */
+
+test("extractDataLink acepta las variantes reales de declaración", () => {
+  // Forma del sitio.
+  assert.deepStrictEqual(resolvers.extractDataLink('<script>let dataLink = [{"a":1}];</script>'), [{ a: 1 }]);
+  // Variantes que el regex anterior (let|var + espacios + "];") no aceptaba.
+  assert.deepStrictEqual(resolvers.extractDataLink('const dataLink=[{"a":1}]'), [{ a: 1 }], "sin espacios ni ;");
+  assert.deepStrictEqual(resolvers.extractDataLink('dataLink = [{"a":1}];'), [{ a: 1 }], "sin declaración");
+  assert.deepStrictEqual(
+    resolvers.extractDataLink('<script>var dataLink = [{"a":1}];</script>'),
+    [{ a: 1 }],
+    "var sigue funcionando"
+  );
+  // Sin dataLink o truncado: null, nunca basura.
+  assert.strictEqual(resolvers.extractDataLink("<html></html>"), null);
+  assert.strictEqual(resolvers.extractDataLink('dataLink = [{"a":1'), null);
+});
+
+test("parseVidurlPage descarta descargas y aguanta entradas raras", () => {
+  const key = cryptoLib.sha256Bytes(cryptoLib.utf8ToBytes("chal" + "salt"));
+  const enc = (txt) => {
+    const iv = nc.randomBytes(16);
+    const ci = nc.createCipheriv("aes-256-cbc", Buffer.from(key), iv);
+    return Buffer.concat([iv, ci.update(txt, "utf8"), ci.final()]).toString("base64");
+  };
+  const html =
+    '<script>const LINK_CHALLENGE="chal";const LINK_SALT="salt";let dataLink=[' +
+    '{"video_language":"LAT","sortedEmbeds":[' +
+    '{"servername":"vidhide","type":"video","link":"' + enc("https://vidhide.example/e/abc") + '"},' +
+    '{"servername":"mega","type":"download","link":"' + enc("https://mega.nz/file/x") + '"}]},' +
+    "null, 42," +
+    '{"video_language":"ESP","sortedEmbeds":[' +
+    '{"servername":"voe","link":"' + enc("https://voe.sx/e/xyz") + '"},' +
+    '{"servername":"roto","link":"@@@no-es-base64@@@"}]}];</script>';
+  const out = resolvers.parseVidurlPage(html);
+  // Solo los dos vídeos: la descarga (mega) y el link indescifrable no salen.
+  assert.deepStrictEqual(
+    out.map((x) => x.lang + " " + x.server),
+    ["LAT vidhide", "ESP voe"]
+  );
+  // Grupos que no son objetos no deben romper el parser.
+  assert.deepStrictEqual(resolvers.parseVidurlPage('dataLink = [1, null, {"embeds":[]}]'), []);
+});
+
+test("parseVideoPage lee el formato /video/ de embed69 (SLD_ + playServerVast)", () => {
+  const html = [
+    "<ul>",
+    ' <li class="SLD_A" data-lang="0"><img src="/assets/lang/LAT.png"></li>',
+    ' <li class="SLD_B" data-lang="1"><img src="/assets/lang/ESP.png"></li>',
+    ' <li class="SLD_C" data-lang="2"><img src="/assets/lang/SUB.png"></li>',
+    "</ul>",
+    "<a onclick=\"playServerVast('https://vidhide.com/e/abc123');\" data-lang=\"0\">V</a>",
+    "<a onclick=\"playServerVast('https://streamwish.to/e/xyz789');\" data-lang=\"1\">S</a>",
+    "<a onclick=\"playServerVast('https://voe.sx/e/q');\" data-lang=\"2\">O</a>",
+    // Duplicado: no debe repetirse.
+    "<a onclick=\"playServerVast('https://vidhide.com/e/abc123');\" data-lang=\"0\">V</a>",
+  ].join("\n");
+  const out = resolvers.parseVideoPage(html);
+  assert.deepStrictEqual(
+    out.map((x) => x.language + " " + x.server),
+    ["LAT vidhide", "ESP streamwish", "SUB voe.sx"],
+    "idioma por índice, servidores normalizados y sin duplicados"
+  );
+  // streamwish se resuelve en vibuxer con el último segmento.
+  assert.strictEqual(resolvers.normalizeStreamwish("https://streamwish.to/e/xyz789"), "https://vibuxer.com/e/xyz789");
+  assert.strictEqual(resolvers.normalizeStreamwish("https://voe.sx/e/q"), "https://voe.sx/e/q");
+  assert.deepStrictEqual(resolvers.parseVideoPage(""), []);
+});
+
+test("resolveVideoApp: iframe -> vimeos -> POST #playback -> m3u8 con X-XVS-Playback", async () => {
+  const credential = "a".repeat(64);
+  const restore = mockFetch({
+    "videoapp.mov/e/tv/1396/1/1": '<html><iframe src="https://vimeos.net/embed-abc.html"></iframe></html>',
+    "vimeos.net/embed-abc.html": () =>
+      '<form id="playback" action="/play" method="post"><input type="hidden" name="pg_challenge" value="abc123"></form>',
+    "vimeos.net/play": (url, init) => {
+      assert.strictEqual(init.method, "POST", "debe enviar el formulario por POST");
+      assert.ok(String(init.body).indexOf("pg_challenge=abc123") !== -1, "debe llevar pg_challenge");
+      return '<script>{"credential":"' + credential + '","url":"https:\\/\\/cdn.vimeos.net\\/hls2\\/x\\/_h\\/index-v1-a1.m3u8"}</script>';
+    },
+  });
+  try {
+    // Vía resolveOne: comprueba además que detectResolver enruta videoapp.mov.
+    const out = await resolvers.resolveOne("https://videoapp.mov/e/tv/1396/1/1");
+    assert.ok(out && out.url, "debe devolver un stream");
+    assert.ok(/\.m3u8/.test(out.url), "la URL final debe ser HLS");
+    assert.ok(!/\\/.test(out.url), "las barras escapadas deben normalizarse");
+    assert.strictEqual(out.headers["X-XVS-Playback"], credential, "el CDN exige la credencial");
+    assert.ok(!out.headers.Referer, "vimeos rechaza el Referer");
+  } finally {
+    restore();
+  }
+});
+
+test("player.php?server=videoapp se enruta a videoapp y envía el POST #playback", async () => {
+  // Caso REAL de cuevanas3.pro: los embeds son
+  //   player.php?t=<token>&server=vimeos|videoapp
+  // El host visible es cuevanas3.pro, así que sin mirar `server=` este caso
+  // (videoapp) acababa en el resolver genérico, que no envía el formulario
+  // #playback y por tanto nunca obtiene el m3u8. `server=vimeos` funcionaba de
+  // rebote porque el literal "vimeos" viaja en la query.
+  const cred = "b".repeat(64);
+  const restore = mockFetch({
+    "cuevanas3.pro/player.php": '<form id="playback" action="/play"><input name="pg_challenge" value="Z9"></form>',
+    "cuevanas3.pro/play": (url, init) => {
+      assert.strictEqual(init.method, "POST", "debe enviar el intersticial por POST");
+      assert.ok(String(init.body).indexOf("pg_challenge=Z9") !== -1);
+      return '<script>{"credential":"' + cred + '","url":"https:\\/\\/vimeos.net\\/hls2\\/a\\/_h\\/index-v1-a1.m3u8"}</script>';
+    },
+  });
+  try {
+    const out = await resolvers.resolveOne("https://cuevanas3.pro/player.php?t=tok&server=videoapp");
+    assert.ok(out && /\.m3u8$/.test(out.url), "debe llegar al m3u8: " + JSON.stringify(out));
+    assert.strictEqual(out.headers["X-XVS-Playback"], cred, "el CDN exige la credencial");
+    assert.ok(!out.headers.Referer, "no debe mandar Referer al CDN");
+  } finally {
+    restore();
+  }
+});
+
+test("cuevana.unwrapPlayer saca el host de vídeo de un player.php sin \"var url\"", async () => {
+  const cue = require("../plugins/cuevana.js").__test;
+  assert.ok(cue && typeof cue.unwrapPlayer === "function");
+
+  // player.php tal como lo sirve el sitio: sin `var url='…'`, sólo JS con la URL
+  // del host embebida (y con barras escapadas). Antes se devolvía intacto.
+  const restore = mockFetch({
+    "player.php": 'var p=new Player();p.setup({file:"https:\\/\\/voe.sx\\/e\\/abc123"});',
+    "voe.sx/e/abc123": '<html><script>window.m3u8="https://cdn.voe.sx/x/master.m3u8";</script></html>',
+    "cdn.voe.sx": "#EXTM3U",
+  });
+  try {
+    const item = await cue.unwrapPlayer({ url: "https://cuevanas3.pro/player.php?t=tok&server=voe" });
+    assert.ok(/voe\.sx/.test(item.url), "debe extraer la URL del host, no dejar el player.php");
+    assert.ok(!/player\.php/.test(item.url));
+  } finally {
+    restore();
+  }
+
+  // Un host con flujo propio se devuelve intacto (lo resuelve resolvers.js).
+  const untouched = await cue.unwrapPlayer({ url: "https://videoapp.mov/e/movie/912649" });
+  assert.strictEqual(untouched.url, "https://videoapp.mov/e/movie/912649");
+});
+
+test("core.deadline corta búsquedas lentas en vez de colgarse", async () => {
+  // Determinista: la promesa lenta tarda 3 s frente a un presupuesto de 120 ms,
+  // así que la holgura (1.5 s) es amplia y no depende de la carga del CI.
+  const budget = core.deadline(120);
+  const slow = new Promise((r) => setTimeout(() => r(["tarde"]), 3000));
+  const t = Date.now();
+  const out = await budget.guard(slow, []);
+  const ms = Date.now() - t;
+  assert.deepStrictEqual(out, [], "debe caer al valor por defecto");
+  assert.ok(ms < 1500, "debe cortar antes que la promesa lenta (fue " + ms + " ms)");
+  // No se comprueba `expired()` aquí: si el temporizador dispara justo al
+  // cumplirse el plazo, puede quedar 1 ms de margen y daría intermitencia
+  // (visto 1 de cada 5 corridas). El agotamiento real se prueba con 0 ms.
+
+  // Presupuesto sano: no corta nada.
+  const fresh = core.deadline(5000);
+  assert.strictEqual(fresh.expired(), false);
+  assert.deepStrictEqual(await fresh.guard(Promise.resolve(["ok"]), []), ["ok"]);
+
+  // `0` es "agotado", no "sin valor" (antes `ms || 9000` lo convertía en 9 s).
+  const dead = core.deadline(0);
+  assert.strictEqual(dead.expired(), true, "deadline(0) debe estar agotado");
+  assert.strictEqual(dead.left(), 0);
+  const t2 = Date.now();
+  const guarded = await dead.guard(new Promise((r) => setTimeout(() => r(["x"]), 3000)), []);
+  assert.deepStrictEqual(guarded, []);
+  assert.ok(Date.now() - t2 < 1500, "no debe esperar a la promesa lenta");
+});
+
+test("sortByLang prioriza Latino y es estable", () => {
+  const list = [
+    { lang: "SUB", url: "a" },
+    { lang: "ESP", url: "b" },
+    { lang: "LAT", url: "c" },
+    { lang: "", url: "d" },
+    { lang: "latino", url: "e" },
+  ];
+  const out = core.sortByLang(list);
+  assert.deepStrictEqual(out.map((x) => x.lang), ["LAT", "latino", "ESP", "SUB", ""]);
+  // No muta el original.
+  assert.strictEqual(list[0].lang, "SUB");
+  // Acepta `language` además de `lang`, y listas vacías/nulas.
+  assert.deepStrictEqual(core.sortByLang([{ language: "ESP" }, { language: "LAT" }]).map((x) => x.language), ["LAT", "ESP"]);
+  assert.deepStrictEqual(core.sortByLang(null), []);
+});
+
+test("normalizeVimeosHost reescribe *.vimeos.zip a .net y respeta ?srv=", () => {
+  const n = resolvers.normalizeVimeosHost;
+  // Los alias .zip son el mismo CDN; el host que responde es .net.
+  assert.strictEqual(n("https://p3.vimeos.zip/hls2/a/master.m3u8"), "https://vimeos.net/hls2/a/master.m3u8");
+  assert.strictEqual(n("https://vimeos.zip/x.m3u8"), "https://vimeos.net/x.m3u8");
+  // Con ?srv=sN, ése es el subdominio firmado.
+  assert.strictEqual(n("https://p3.vimeos.zip/x/index.m3u8?srv=s12&t=1"), "https://s12.vimeos.net/x/index.m3u8?srv=s12&t=1");
+  // Un subdominio sin `?srv=` no está firmado: se usa el host canónico.
+  assert.strictEqual(n("https://s9.vimeos.net/a.m3u8"), "https://vimeos.net/a.m3u8");
+  // Con `?srv=` ese subdominio sí se respeta (compone s9.vimeos.net).
+  assert.strictEqual(n("https://s9.vimeos.net/a.m3u8?srv=s9"), "https://s9.vimeos.net/a.m3u8?srv=s9");
+  assert.strictEqual(n("https://cdn.otro.com/a.m3u8"), "https://cdn.otro.com/a.m3u8");
+  assert.strictEqual(n(""), "");
+});
+
+test("resolveVimeos reescribe el alias .zip del CDN al host real", async () => {
+  // En producción los embeds devuelven hosts *.vimeos.zip (alias del mismo CDN).
+  // El stream final debe apuntar a .vimeos.net, o el player pide a un host que
+  // no responde a los segmentos. Este test cubre el flujo, no sólo el helper.
+  const cred = "d".repeat(64);
+  const restore = mockFetch({
+    "videoapp.mov/e/movie/912649": '<html><iframe src="https://vimeos.net/embed-z.html"></iframe></html>',
+    "vimeos.net/embed-z.html": () =>
+      '<script>{"credential":"' + cred + '","url":"https:\\/\\/p3.vimeos.zip\\/hls2\\/a\\/_h\\/index-v1-a1.m3u8?srv=s12"}</script>',
+  });
+  try {
+    const out = await resolvers.resolveOne("https://videoapp.mov/e/movie/912649");
+    assert.ok(out && out.url, "debe resolver");
+    assert.ok(!/\.vimeos\.zip/.test(out.url), "no debe quedar el alias .zip: " + out.url);
+    assert.ok(/s12\.vimeos\.net/.test(out.url), "debe usar el subdominio firmado por ?srv=: " + out.url);
+    assert.strictEqual(out.headers["X-XVS-Playback"], cred);
+  } finally {
+    restore();
+  }
 });
 
 runQueue()

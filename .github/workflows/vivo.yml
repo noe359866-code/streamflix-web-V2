@@ -1,0 +1,94 @@
+name: Prueba en vivo
+
+# Ejecuta los 9 providers contra los sitios REALES desde un runner de GitHub
+# (que sí tiene red). Complementa a "Pruebas", que es offline con fetch simulado.
+#
+# Por qué un workflow aparte y no dentro de "Pruebas":
+#   · Depende de terceros (cuevanas3.pro, pelisjuanita.org...): su WAF, su latencia
+#     y su catálogo. Un Cloudflare pasajero no debe marcar en rojo un PR.
+#   · Aquí sólo falla si falla NUESTRO código (excepción o stream mal formado);
+#     un sitio bloqueado o sin el título cuenta como SKIP.
+#
+# Se puede lanzar a mano: Actions → "Prueba en vivo" → Run workflow.
+#
+# NOTA: GitHub sólo registra los `workflow_dispatch` de la rama por defecto
+# (main). Mientras este archivo viva únicamente en una rama de PR, la pestaña
+# "Run workflow" no aparece: se estrena al mergear a main.
+#
+# Requiere permiso `actions:write` para lanzarlo por API (`gh workflow run`);
+# con el token por defecto de una integración responde 403.
+
+on:
+  # Además del botón manual, se dispara al tocar el propio archivo o el script.
+  # Sirve para probarlo desde una rama antes de mergear: `workflow_dispatch`
+  # sólo se registra desde la rama por defecto, pero `push` corre en cualquiera.
+  push:
+    paths:
+      - '.github/workflows/vivo.yml'
+      - 'nuvio-plugins/dev/live.js'
+      - 'nuvio-plugins/plugins/**.js'
+      - 'nuvio-plugins/lib/**.js'
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "Provider a probar"
+        required: true
+        default: todos
+        type: choice
+        options:
+          - todos
+          - cuevana
+          - lamovie
+          - sololatino
+          - pelisjuanita
+          - latanime
+          - zonaleros
+          - flixlatam
+          - moviemaster
+          - youplex
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  vivo:
+    name: Providers contra los sitios
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Node 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nuvio-plugins/package-lock.json
+
+      - name: Dependencias
+        working-directory: nuvio-plugins
+        run: npm ci
+
+      - name: Compilar (la prueba usa plugins/, pero verificamos que compilen)
+        working-directory: nuvio-plugins
+        run: npm run build
+
+      - name: Prueba en vivo
+        working-directory: nuvio-plugins
+        # GITHUB_STEP_SUMMARY ya lo define el runner; no se debe redefinir.
+        run: |
+          if [ -z "$PROVIDER" ] || [ "$PROVIDER" = "todos" ]; then
+            node dev/live.js
+          else
+            node dev/live.js "$PROVIDER"
+          fi
+
+      - name: Guardar la salida
+        if: always()
+        run: |
+          echo "La tabla de resultados está en el resumen de este run." >> "$GITHUB_STEP_SUMMARY"

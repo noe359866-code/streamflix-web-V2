@@ -36,6 +36,14 @@ function labelOf(lang) {
   return LABELS[lang] || String(lang || "Sub").toUpperCase();
 }
 
+/** "spa" -> "es" (código ISO-639-1 que algunos reproductores prefieren). */
+function iso2Of(lang) {
+  if (lang === "spa" || lang === "es") return "es";
+  if (lang === "eng" || lang === "en") return "en";
+  if (lang === "por" || lang === "pt") return "pt";
+  return String(lang || "");
+}
+
 /** "tt0903747:1:1" / "tt0133093" */
 function imdbFromId(id) {
   var m = String(id || "").match(/tt\d{5,}/);
@@ -75,32 +83,34 @@ function imdbFromTmdb(tmdbId, mediaType) {
 
 /**
  * Resuelve el id que pide la API de subtítulos.
- * Acepta "tt…", "tt…:s:e", "tmdb:123", "123" (con o sin context.tmdbId).
+ * Acepta "tt…", "tt…:s:e", "tmdb:123", "tmdb:123:1:1", "123" y el contexto
+ * ({ tmdbId, season, episode, imdbId }).
  * Devuelve "" si no hay forma de identificarlo (mejor no llamar).
  */
 function resolveVideoId(type, id, context) {
   var ctx = context || {};
   var isSeries = type === "series" || type === "tv";
-  // El id de Stremio ya trae "tt…:s:e" cuando es un episodio; el contexto manda.
-  var embedded = String(id || "").match(/:(\d+):(\d+)/);
+  var raw = String(id || "");
+
+  // Temporada/episodio: el contexto manda; si no, "…:s:e" dentro del id.
+  var embedded = raw.match(/:(\d+):(\d+)\s*$/);
   var season = parseInt(ctx.season, 10) || (embedded ? parseInt(embedded[1], 10) : 0);
   var episode = parseInt(ctx.episode, 10) || (embedded ? parseInt(embedded[2], 10) : 0);
 
-  var direct = imdbFromId(id);
-  if (direct) {
-    if (isSeries && season && episode) return Promise.resolve(direct + ":" + season + ":" + episode);
-    return Promise.resolve(direct);
-  }
-  if (ctx.imdbId && imdbFromId(ctx.imdbId)) {
-    var imdb = imdbFromId(ctx.imdbId);
-    return Promise.resolve(isSeries && season && episode ? imdb + ":" + season + ":" + episode : imdb);
+  function withEpisode(imdb) {
+    if (isSeries && season && episode) return imdb + ":" + season + ":" + episode;
+    return imdb;
   }
 
-  var numeric = String(id || ctx.tmdbId || "").replace(/^tmdb:/i, "").match(/^(\d+)$/);
-  if (!numeric) return Promise.resolve("");
-  return imdbFromTmdb(numeric[1], isSeries ? "tv" : "movie").then(function (imdb) {
-    if (!imdb) return "";
-    return isSeries && season && episode ? imdb + ":" + season + ":" + episode : imdb;
+  var direct = imdbFromId(raw);
+  if (direct) return Promise.resolve(withEpisode(direct));
+  if (ctx.imdbId && imdbFromId(ctx.imdbId)) return Promise.resolve(withEpisode(imdbFromId(ctx.imdbId)));
+
+  // "tmdb:123", "tmdb:123:1:1", "123" o context.tmdbId.
+  var tmdb = core.tmdbIdOf(raw, ctx);
+  if (!tmdb) return Promise.resolve("");
+  return imdbFromTmdb(tmdb, isSeries ? "tv" : "movie").then(function (imdb) {
+    return imdb ? withEpisode(imdb) : "";
   });
 }
 
@@ -144,6 +154,7 @@ function fetchSubtitles(type, id, context) {
         out.push({
           url: item.url,
           lang: lang,
+          language: iso2Of(lang),
           label: labelOf(lang) + " · " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles"),
         });
       }
@@ -193,5 +204,6 @@ module.exports = {
   attach: attach,
   resolveVideoId: resolveVideoId,
   normLang: normLang,
+  iso2Of: iso2Of,
   imdbFromId: imdbFromId,
 };

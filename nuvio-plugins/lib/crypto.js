@@ -5,7 +5,8 @@
  * SHA-256(LINK_CHALLENGE + LINK_SALT) y cifran cada embed con AES-256-CBC
  * y el IV en los primeros 16 bytes del base64.
  *
- * Sin `crypto`, sin `Buffer`, sin `TextDecoder`: solo typed arrays y strings.
+ * Sin `crypto`, sin `Buffer`, sin `atob`/`btoa` (QuickJS no los trae), sin
+ * `TextDecoder`: solo typed arrays y strings.
  */
 
 /* ------------------------------------------------------------------ base64 */
@@ -44,6 +45,19 @@ function bytesToB64(bytes) {
     out += b2 === undefined ? "=" : B64_CHARS[b2 & 63];
   }
   return out;
+}
+
+/**
+ * Base64 -> texto UTF-8. No usa `atob`: el QuickJS de Nuvio no lo expone (el
+ * de Node sí, por eso las pruebas locales no lo detectaban).
+ */
+function b64ToUtf8(input) {
+  return bytesToUtf8(b64ToBytes(input));
+}
+
+/** Texto -> base64. Tampoco usa `btoa` (misma razón que b64ToUtf8). */
+function utf8ToB64(text) {
+  return bytesToB64(utf8ToBytes(text));
 }
 
 function bytesToUtf8(bytes) {
@@ -403,6 +417,8 @@ function xorKeystream(cipherBytes, secret, ivHex) {
 module.exports = {
   b64ToBytes: b64ToBytes,
   bytesToB64: bytesToB64,
+  b64ToUtf8: b64ToUtf8,
+  utf8ToB64: utf8ToB64,
   bytesToUtf8: bytesToUtf8,
   utf8ToBytes: utf8ToBytes,
   bytesToHex: bytesToHex,

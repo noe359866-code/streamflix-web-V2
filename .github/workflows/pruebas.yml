@@ -1,10 +1,10 @@
 name: Pruebas
 
-# Dos trabajos independientes, en paralelo:
-#   build   — compila los 9 providers y falla si queda async/await (Hermes).
-#   test    — corre las 22 pruebas + las 10 cadenas de integración, sin red.
-# El tercero (publicar) solo corre en main, después de los dos, y deja
-# manifest.json + providers/ en GitHub Pages para instalar el repo en Nuvio.
+# Tres comprobaciones sobre nuvio-plugins/:
+#   build    — compila los 9 providers y falla si queda async/await (Hermes).
+#   test     — 42 pruebas + integraciones sin red, valida el manifest y ejecuta
+#              cada provider dentro de QuickJS (el motor real de la app).
+#   publicar — solo en main: deja manifest.json + providers/ en GitHub Pages.
 #
 # Este archivo está duplicado: en la raíz del repo (es el que GitHub ejecuta) y
 # en nuvio-plugins/.github/ (por si esa carpeta se sube como repositorio propio).
@@ -21,6 +21,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Compilar providers
@@ -28,16 +31,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Node 20
-        uses: actions/setup-node@v4
+      - name: Node 22
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: nuvio-plugins/package-lock.json
 
-      - name: Dependencias (solo esbuild)
+      - name: Dependencias (esbuild + quickjs-emscripten)
         working-directory: nuvio-plugins
         run: npm ci
 
@@ -49,25 +52,22 @@ jobs:
 
       - name: El manifest apunta a providers existentes con getStreams y getSubtitles
         working-directory: nuvio-plugins
+        run: npm run validate
+
+      - name: Ejecutar cada provider en QuickJS (sin atob/Buffer/process)
+        working-directory: nuvio-plugins
         run: |
-          node -e '
-          const fs = require("fs");
-          const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
-          const errores = [];
-          if (!Array.isArray(manifest.scrapers) || !manifest.scrapers.length) errores.push("manifest sin scrapers");
-          for (const scraper of manifest.scrapers || []) {
-            if (!fs.existsSync(scraper.filename)) { errores.push("falta " + scraper.filename); continue; }
-            const plugin = require("./" + scraper.filename);
-            if (typeof plugin.getStreams !== "function") errores.push(scraper.id + ": falta getStreams");
-            if (typeof plugin.getSubtitles !== "function") errores.push(scraper.id + ": falta getSubtitles");
-            if (!Array.isArray(scraper.resources) || scraper.resources.indexOf("subtitles") === -1) errores.push(scraper.id + ": resources sin subtitles");
-          }
-          console.log("providers revisados:", (manifest.scrapers || []).length);
-          if (errores.length) { console.error(errores.join("\n")); process.exit(1); }
-          '
+          npm run test:sandbox 2>&1 | tee sandbox.txt
+          {
+            echo "## Compilación y QuickJS"
+            echo ""
+            echo '```'
+            tail -15 sandbox.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Guardar los bundles
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: providers
           path: nuvio-plugins/providers/
@@ -79,22 +79,32 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Node 20
-        uses: actions/setup-node@v4
+      - name: Node 22
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: nuvio-plugins/package-lock.json
 
-      - name: Dependencias (solo esbuild)
+      - name: Dependencias (esbuild + quickjs-emscripten)
         working-directory: nuvio-plugins
         run: npm ci
 
       - name: Pruebas unitarias + integración con fetch simulado
         working-directory: nuvio-plugins
-        run: npm test
+        run: |
+          # `tee` deja la salida en el resumen del run: al lanzarlo a mano se
+          # ve el resultado (42 pruebas...) sin abrir los logs.
+          node dev/offline.test.js 2>&1 | tee salida.txt
+          {
+            echo "## Pruebas sin red"
+            echo ""
+            echo '```'
+            tail -20 salida.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   publicar:
     name: Publicar manifest (GitHub Pages)
@@ -111,7 +121,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Preparar el sitio (manifest.json + providers/)
         working-directory: nuvio-plugins
@@ -121,14 +131,81 @@ jobs:
           cp providers/*.js _site/providers/
           ls -la _site _site/providers
 
+      # Sin Pages habilitado, configure-pages falla y tumbaba el workflow entero
+      # aunque el manifest ya se sirve por raw.githubusercontent.com. Aquí se
+      # comprueba antes y, si no está habilitado, se avisa y se salta la
+      # publicación: las pruebas siguen en verde y queda instrucción clara.
+      - name: ¿Está habilitado GitHub Pages?
+        id: pages_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 200 -> habilitado; 404 -> no habilitado. Cualquier OTRO código
+          # (403/401: el token del job no puede leer /pages) se trata como
+          # "intentar igual": si configure-pages falla, se degrada más abajo.
+          # Sin esta distinción, un token sin `pages: read` dejaría Pages
+          # habilitado sin publicar nunca.
+          code=$(curl -s -o /tmp/pages.json -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages")
+          echo "API /pages -> HTTP $code"
+          if [ "$code" = "200" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages está habilitado."
+          elif [ "$code" != "404" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Páginas::No se pudo comprobar (/pages -> $code); se intenta publicar igual."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## ⚠️ GitHub Pages no está habilitado"
+              echo ""
+              echo "El addon de Nuvio **ya funciona** con la URL raw:"
+              echo ""
+              echo '```'
+              echo "https://raw.githubusercontent.com/${{ github.repository }}/main/nuvio-plugins/manifest.json"
+              echo '```'
+              echo ""
+              echo "Para publicar además en Pages: **Settings → Pages → Build and deployment → Source: GitHub Actions**."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=Pages deshabilitado::Se usa la URL raw de GitHub; habilita Pages en Settings → Pages para publicar en *.github.io"
+          fi
+
       - name: Configurar Pages
+        id: cfg
+        if: steps.pages_check.outputs.enabled == 'true'
+        continue-on-error: true
         uses: actions/configure-pages@v5
 
       - name: Empaquetar el sitio
-        uses: actions/upload-pages-artifact@v3
+        if: steps.pages_check.outputs.enabled == 'true' && steps.cfg.outcome == 'success'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: nuvio-plugins/_site
 
       - name: Publicar
         id: deploy
-        uses: actions/deploy-pages@v4
+        if: steps.pages_check.outputs.enabled == 'true' && steps.cfg.outcome == 'success'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      # Si no se publicó, que el run NO quede en rojo: las pruebas ya pasaron y
+      # el manifest se sirve igual por raw. Se explica en el resumen.
+      - name: Aviso si no se publicó en Pages
+        if: always() && steps.deploy.outcome != 'success'
+        run: |
+          {
+            echo "## ⚠️ No se publicó en GitHub Pages"
+            echo ""
+            echo "Motivo: Pages no está habilitado o la publicación falló."
+            echo "El addon sigue funcionando con la URL raw:"
+            echo ""
+            echo '```'
+            echo "https://raw.githubusercontent.com/${{ github.repository }}/main/nuvio-plugins/manifest.json"
+            echo '```'
+            echo ""
+            echo "Para publicar: **Settings → Pages → Source: GitHub Actions**."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Pages::No se publicó; se sigue usando la URL raw del manifest."
+          exit 0

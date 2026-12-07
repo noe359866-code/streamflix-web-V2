@@ -19,6 +19,7 @@
  * Subtítulos: los .vtt que publique el player + catálogo de lib/subs.js.
  */
 var core = require("../lib/core.js");
+var cryptoLib = require("../lib/crypto.js");
 var resolvers = require("../lib/resolvers.js");
 var players = require("../lib/players.js");
 var subs = require("../lib/subs.js");
@@ -129,13 +130,14 @@ function pickEntry(list, tmdb) {
 function findEntry(tmdb, isMovie) {
   var titles = core.searchTitles(tmdb);
   var index = 0;
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= titles.length) return Promise.resolve(null);
+    if (index >= titles.length || budget.expired()) return Promise.resolve(null);
     var query = titles[index++];
-    return core
-      .request(BASE + "/search?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 })
+    return budget
+      .guard(core.request(BASE + "/search?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 }), { ok: false })
       .then(function (res) {
-        var found = res.ok ? pickEntry(parseSearch(res.text, isMovie), tmdb) : null;
+        var found = res && res.ok ? pickEntry(parseSearch(res.text, isMovie), tmdb) : null;
         return found || step();
       })
       .catch(function () {
@@ -203,10 +205,13 @@ function deobfuscate(value) {
   return "";
 }
 
+/**
+ * Base64 -> texto. Se usa el decodificador de lib/crypto.js: QuickJS (Nuvio)
+ * no expone ni `atob` ni `Buffer`.
+ */
 function b64(value) {
   try {
-    if (typeof Buffer !== "undefined" && Buffer.from) return Buffer.from(String(value), "base64").toString("utf8");
-    return atob(String(value));
+    return cryptoLib.b64ToUtf8(String(value));
   } catch (e) {
     return "";
   }
@@ -524,8 +529,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     })
     .then(function (res) {
       var streams = [];
-      for (var i = 0; i < res.list.length; i++) {
-        var item = res.list[i];
+      var ordered = core.sortByLang(res.list);
+      for (var i = 0; i < ordered.length; i++) {
+        var item = ordered[i];
         if (!item || !item.url) continue;
         var quality = item.quality && item.quality !== "Auto" ? item.quality : qualityOf(item.url);
         var server = item.server || resolvers.serverLabel(item.url);
@@ -537,7 +543,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
             quality + " · " + lang + " · " + server + tag,
             item.url,
             quality,
-            item.headers || {}
+            item.headers || {},
+            "zonaleros"
           )
         );
       }
@@ -554,6 +561,26 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
+/**
+ * Diagnóstico para dev/live.js: hace UNA búsqueda real y dice qué pasó.
+ * No se usa en producción; sirve para distinguir "el sitio no tiene el título"
+ * de "el sitio nos bloqueó" o "cambió el HTML de las tarjetas".
+ */
+function searchProbe(tmdb, isMovie) {
+  var query = (core.searchTitles(tmdb) || [])[0] || "";
+  if (!query) return Promise.resolve("sin título que buscar");
+  var url = BASE + "/search?q=" + encodeURIComponent(query);
+  return core.request(url, { headers: HEADERS, timeout: 15000, retries: 0 }).then(function (res) {
+    if (!res) return "sin respuesta";
+    if (!res.ok) return "HTTP " + res.status + " (bloqueado o caído)";
+    var found = parseSearch(res.text, isMovie);
+    var hasCards = /card/i.test(res.text);
+    return "HTTP 200, " + found.length + " tarjetas, 'card' en HTML: " + hasCards;
+  }).catch(function (e) {
+    return "error: " + e.message;
+  });
+}
+
 module.exports = {
   getStreams: getStreams,
   getSubtitles: subs.getSubtitles,
@@ -568,5 +595,6 @@ module.exports = {
     qualityIds: qualityIds,
     episodeEmbeds: episodeEmbeds,
     downloads: downloads,
+    searchProbe: searchProbe,
   },
 };

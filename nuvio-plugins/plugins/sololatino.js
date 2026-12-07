@@ -6,7 +6,7 @@
  *   serie:   ficha -> panel data-season-panel="<n>" -> a.ep-item (o por número)
  *   ficha:   data-server-url (directo) o button.server-btn (sin "premium")
  *            -> POST /api/player-url { t } + X-CSRF-TOKEN / Cookie -> { url }
- *   respaldo: Embed69 (https://embed69.org/f/<imdb>[-T x EE]) cifrado AES.
+ *   respaldo: Embed69 (https://embed69.org/video/<imdb>[-T x EE]) cifrado AES.
  *   Cada embed pasa por lib/resolvers.js (VOE, StreamWish, VidHide, Vimeus…).
  *
  * Subtítulos: los que el sitio publica en su reproductor (*.vtt junto al
@@ -113,13 +113,14 @@ function findEntry(tmdb, isMovie) {
     return bestScore >= 0.8 ? best : null;
   }
 
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= titles.length) return Promise.resolve(null);
+    if (index >= titles.length || budget.expired()) return Promise.resolve(null);
     var query = titles[index++];
-    return core
-      .request(BASE + "/buscar?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 })
+    return budget
+      .guard(core.request(BASE + "/buscar?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000 }), { ok: false })
       .then(function (res) {
-        var found = res.ok ? byScore(parseSearch(res.text, isMovie)) : null;
+        var found = res && res.ok ? byScore(parseSearch(res.text, isMovie)) : null;
         return found || step();
       })
       .catch(function () {
@@ -266,13 +267,21 @@ function siteServers(pageUrl) {
   });
 }
 
-/** Respaldo: el catálogo de Embed69 indexado por IMDb. */
+/**
+ * Respaldo: el catálogo de Embed69 indexado por IMDb.
+ *
+ * La ruta vigente es `/video/<imdb>[-<T>x<EE>]` (la que usa también el provider
+ * de referencia para este mismo sitio). `/f/<imdb>` es la antigua y ya no
+ * publica los `dataLink`, así que se prueba la nueva primero y la vieja después
+ * solo por si el sitio vuelve atrás.
+ */
 function embed69Urls(tmdb, isMovie, season, episode) {
   var imdb = (tmdb && tmdb.imdb) || "";
   if (!imdb) return [];
-  if (isMovie) return ["https://embed69.org/f/" + imdb];
   var ep = episode < 10 ? "0" + episode : String(episode);
-  return ["https://embed69.org/f/" + imdb + "-" + season + "x" + ep];
+  var video = isMovie ? "/video/" + imdb : "/video/" + imdb + "-" + season + "x" + ep;
+  var legacy = isMovie ? "/f/" + imdb : "/f/" + imdb + "-" + season + "x" + ep;
+  return ["https://embed69.org" + video, "https://embed69.org" + legacy];
 }
 
 function resolveTarget(target) {
@@ -413,8 +422,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
       var page = res && res.page;
       var html = (res && res.html) || "";
       var streams = [];
-      for (var i = 0; i < list.length; i++) {
-        var item = list[i];
+      var ordered = core.sortByLang(list);
+      for (var i = 0; i < ordered.length; i++) {
+        var item = ordered[i];
         if (!item || !item.url) continue;
         var quality = item.quality || qualityOf(item.url);
         var server = item.server || resolvers.serverLabel(item.url);
@@ -425,7 +435,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
             quality + " · " + lang + " · " + server + (isMovie ? "" : " · T" + t + "E" + e),
             item.url,
             quality,
-            item.headers || { "User-Agent": core.UA, Referer: BASE + "/" }
+            item.headers || { "User-Agent": core.UA, Referer: BASE + "/" },
+            "sololatino"
           )
         );
       }
@@ -443,6 +454,26 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
+/**
+ * Diagnóstico para dev/live.js: hace UNA búsqueda real y dice qué pasó.
+ * No se usa en producción; sirve para distinguir "el sitio no tiene el título"
+ * de "el sitio nos bloqueó" o "cambió el HTML de las tarjetas".
+ */
+function searchProbe(tmdb, isMovie) {
+  var query = (core.searchTitles(tmdb) || [])[0] || "";
+  if (!query) return Promise.resolve("sin título que buscar");
+  var url = BASE + "/buscar?q=" + encodeURIComponent(query);
+  return core.request(url, { headers: HEADERS, timeout: 15000, retries: 0 }).then(function (res) {
+    if (!res) return "sin respuesta";
+    if (!res.ok) return "HTTP " + res.status + " (bloqueado o caído)";
+    var found = parseSearch(res.text, isMovie);
+    var hasCards = /card/i.test(res.text);
+    return "HTTP 200, " + found.length + " tarjetas, 'card' en HTML: " + hasCards;
+  }).catch(function (e) {
+    return "error: " + e.message;
+  });
+}
+
 module.exports = {
   getStreams: getStreams,
   getSubtitles: subs.getSubtitles,
@@ -452,5 +483,6 @@ module.exports = {
     similarity: similarity,
     embed69Urls: embed69Urls,
     matchLang: matchLang,
+    searchProbe: searchProbe,
   },
 };

@@ -50,12 +50,13 @@ function findEntry(tmdb, isMovie) {
   var titles = core.searchTitles(tmdb);
   var index = 0;
 
+  var budget = core.deadline(9000);
   function step() {
-    if (index >= titles.length) return Promise.resolve(null);
+    if (index >= titles.length || budget.expired()) return Promise.resolve(null);
     var query = titles[index++];
-    return search(query).then(function (results) {
-      core.log("[FlixLatam] búsqueda", query, "->", results.length);
-      return core.pickCandidate(results, tmdb, isMovie, 40) || step();
+    return budget.guard(search(query), []).then(function (results) {
+      core.log("[FlixLatam] búsqueda", query, "->", (results || []).length);
+      return core.pickCandidate(results || [], tmdb, isMovie, 40) || step();
     });
   }
 
@@ -168,8 +169,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
 
         return htmlPromise.then(streamsFrom).then(function (resolved) {
           var streams = [];
-          for (var i = 0; i < (resolved || []).length; i++) {
-            var item = resolved[i];
+          var ordered = core.sortByLang(resolved);
+          for (var i = 0; i < ordered.length; i++) {
+            var item = ordered[i];
             if (!item || !item.url) continue;
             var quality = item.quality || core.qualityFromUrl(item.url);
             var server = item.server || resolvers.serverLabel(item.url);
@@ -179,7 +181,8 @@ function getStreams(tmdbId, mediaType, season, episode) {
                 quality + " · " + server + (isMovie ? "" : " · T" + season + "E" + episode),
                 item.url,
                 quality,
-                item.headers
+                item.headers,
+                "flixlatam"
               )
             );
           }
@@ -199,7 +202,25 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
+/** Diagnóstico (sólo dev/live.js): ¿el sitio devuelve tarjetas o un WAF? */
+function searchProbe(tmdb) {
+  var query = (core.searchTitles(tmdb) || [])[0] || "";
+  if (!query) return Promise.resolve("sin título que buscar");
+  return core.request(BASE + "/search?s=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000, retries: 0 }).then(function (res) {
+    if (!res) return "sin respuesta";
+    if (!res.ok) return "HTTP " + res.status;
+    var cards = (res.text.match(/\/(pelicula|serie|anime)\//gi) || []).length;
+    var waf = /cloudflare|just a moment|attention required/i.test(res.text);
+    return "HTTP 200, " + cards + " enlaces" + (waf ? " [WAF]" : "");
+  }).catch(function (e) {
+    return "error: " + e.message;
+  });
+}
+
 module.exports = {
   getStreams: getStreams,
   getSubtitles: subs.getSubtitles,
+  __test: {
+    searchProbe: searchProbe,
+  },
 };
