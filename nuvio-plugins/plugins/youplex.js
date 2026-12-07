@@ -171,6 +171,23 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
+/** Diagnóstico (sólo dev/live.js): estado de la API externa de Youplex. */
+function apiProbe(tmdbId) {
+  var headers = authHeaders("movie", String(tmdbId));
+  return core.requestJson(API_BASE + "/scrape?type=movie&id=" + encodeURIComponent(tmdbId) + "&_enc=1", {
+    headers: headers,
+    timeout: 15000,
+    retries: 0,
+  }).then(function (json) {
+    if (!json) return "API sin JSON (caída o bloqueada)";
+    var payload = decryptPayload(json);
+    if (!payload) return "API responde pero el payload no descifra";
+    return "API OK, sources: " + ((payload.sources || []).length);
+  }).catch(function (e) {
+    return "error: " + e.message;
+  });
+}
+
 module.exports = {
   getStreams: getStreams,
   getSubtitles: subs.getSubtitles,
@@ -182,4 +199,5 @@ module.exports.__test = {
   authHeaders: authHeaders,
   normalize: normalize,
   slugOf: slugOf,
+  apiProbe: apiProbe,
 };

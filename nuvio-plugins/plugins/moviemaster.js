@@ -150,7 +150,22 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
+/** Diagnóstico (sólo dev/live.js): ¿el HTML de búsqueda trae tarjetas? */
+function searchProbe(tmdb) {
+  var query = (core.searchTitles(tmdb) || [])[0] || "";
+  if (!query) return Promise.resolve("sin título que buscar");
+  return core.request(BASE + "/search?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15000, retries: 0 }).then(function (res) {
+    if (!res) return "sin respuesta";
+    if (!res.ok) return "HTTP " + res.status;
+    var urls = (res.text.match(/\/(movie|series)\//gi) || []).length;
+    return "HTTP 200, " + urls + " URLs /movie|/series, " + res.text.length + " bytes";
+  }).catch(function (e) {
+    return "error: " + e.message;
+  });
+}
+
 module.exports = {
   getStreams: getStreams,
+  __test: { searchProbe: searchProbe },
   getSubtitles: subs.getSubtitles,
 };

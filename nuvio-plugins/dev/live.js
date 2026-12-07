@@ -108,9 +108,11 @@ async function runProvider(name) {
         const t = await core.tmdbInfo(c.tmdbId, c.mediaType);
         if (!t || !(t.titles || []).length) {
           why = "TMDB no devolvió títulos (sin buscar)";
-        } else if (mod.__test && mod.__test.searchProbe) {
-          // Diagnóstico del propio provider: ¿qué devolvió el sitio?
-          const probe = await mod.__test.searchProbe(t, c.mediaType !== "tv");
+        } else if (mod.__test && (mod.__test.searchProbe || mod.__test.apiProbe)) {
+          // Diagnóstico del propio provider: ¿qué devolvió el sitio/API?
+          let probe = "(sin diagnóstico)";
+          if (mod.__test.searchProbe) probe = await mod.__test.searchProbe(t, c.mediaType !== "tv");
+          else if (mod.__test.apiProbe) probe = await mod.__test.apiProbe(c.tmdbId);
           why = "TMDB OK (" + (t.titles[0] || "") + "); " + probe;
         } else {
           why = "TMDB OK (" + (t.titles[0] || "") + "); el sitio no dio coincidencia";
