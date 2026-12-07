@@ -1683,8 +1683,19 @@ var require_resolvers = __commonJS({
         return null;
       return { credential: credential || null, url: core2.decodeEntities(url).replace(/\\\//g, "/") };
     }
+    function normalizeVimeosHost(url) {
+      var u = String(url || "");
+      var re = /https?:\/\/(?:[a-zA-Z0-9_.-]+\.)?vimeos\.(?:zip|net)/i;
+      if (!re.test(u))
+        return u;
+      var srv = (u.match(/[?&]srv=(s\d+)/i) || [])[1];
+      if (srv) {
+        return u.replace(re, "https://" + srv.toLowerCase() + ".vimeos.net");
+      }
+      return u.replace(re, "https://vimeos.net");
+    }
     function videoAppStream(baseUrl, mediaUrl, credential) {
-      var url = core2.absoluteUrl(baseUrl, mediaUrl);
+      var url = normalizeVimeosHost(core2.absoluteUrl(baseUrl, mediaUrl));
       var headers = { "User-Agent": UA };
       if (credential)
         headers["X-XVS-Playback"] = credential;
@@ -1966,6 +1977,7 @@ var require_resolvers = __commonJS({
       extractDataLink,
       parseVideoPage,
       normalizeStreamwish,
+      normalizeVimeosHost,
       deriveKey,
       resolveOne,
       resolveEmbedList

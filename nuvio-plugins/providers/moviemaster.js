@@ -1683,8 +1683,19 @@ var require_resolvers = __commonJS({
         return null;
       return { credential: credential || null, url: core2.decodeEntities(url).replace(/\\\//g, "/") };
     }
+    function normalizeVimeosHost(url) {
+      var u = String(url || "");
+      var re = /https?:\/\/(?:[a-zA-Z0-9_.-]+\.)?vimeos\.(?:zip|net)/i;
+      if (!re.test(u))
+        return u;
+      var srv = (u.match(/[?&]srv=(s\d+)/i) || [])[1];
+      if (srv) {
+        return u.replace(re, "https://" + srv.toLowerCase() + ".vimeos.net");
+      }
+      return u.replace(re, "https://vimeos.net");
+    }
     function videoAppStream(baseUrl, mediaUrl, credential) {
-      var url = core2.absoluteUrl(baseUrl, mediaUrl);
+      var url = normalizeVimeosHost(core2.absoluteUrl(baseUrl, mediaUrl));
       var headers = { "User-Agent": UA };
       if (credential)
         headers["X-XVS-Playback"] = credential;
@@ -1966,6 +1977,7 @@ var require_resolvers = __commonJS({
       extractDataLink,
       parseVideoPage,
       normalizeStreamwish,
+      normalizeVimeosHost,
       deriveKey,
       resolveOne,
       resolveEmbedList
@@ -2355,7 +2367,33 @@ function getStreams(tmdbId, mediaType, season, episode) {
     return [];
   });
 }
+function searchProbe(tmdb) {
+  var query = (core.searchTitles(tmdb) || [])[0] || "";
+  if (!query)
+    return Promise.resolve("sin t\xEDtulo que buscar");
+  return core.request(BASE + "/search?q=" + encodeURIComponent(query), { headers: HEADERS, timeout: 15e3, retries: 0 }).then(function(res) {
+    if (!res)
+      return "sin respuesta";
+    if (!res.ok)
+      return "HTTP " + res.status;
+    var urls = (res.text.match(/\/(movie|series)\//gi) || []).length;
+    var t = res.text;
+    var sig = [];
+    if (/cloudflare|cf-browser|just a moment|attention required/i.test(t))
+      sig.push("WAF-Cloudflare");
+    if (/<script[^>]*>\s*window\.__|__NEXT_DATA__|nuxt/i.test(t))
+      sig.push("app-JS");
+    if (/\/movie\/venom/i.test(t))
+      sig.push("tiene-slug-venom");
+    if (/alt=["'][^"']*Venom/i.test(t))
+      sig.push("tiene-alt-Venom");
+    return "HTTP 200, " + urls + " URLs /movie|/series, " + t.length + " bytes [" + (sig.join(",") || "sin se\xF1ales") + "]";
+  }).catch(function(e) {
+    return "error: " + e.message;
+  });
+}
 module.exports = {
   getStreams,
+  __test: { searchProbe },
   getSubtitles: subs.getSubtitles
 };

@@ -10,7 +10,7 @@ adjuntos** (OpenSubtitles v3, sin clave).
 | `flixlatam` | [flixlatam.com](https://flixlatam.com/) | Películas, series, anime, doramas | es | `/search?s=` → ficha → `/vidurl/` (AES-256-CBC) o embed externo → HLS |
 | `moviemaster` | [demo.moviemaster.lat](https://demo.moviemaster.lat/) | Películas y series | LAT / ESP / SUB | `/search?q=` → `/movie` \| `/series` → `PM_UI` → `/servers` → `/video` → HLS |
 | `pelisjuanita` | [pelisjuanita.org](https://pelisjuanita.org/) | Películas y series | es | `/api/rest/v1/search` → `content` → `episodes` → player `videoapp.mov` → Vimeos/VideoAPI |
-| `youplex` | [www.youplex.site](https://www.youplex.site/) | Películas y series | es / en | `api.youplex.site/scrape` firmado (HMAC) + payload cifrado → HLS |
+| `videoapp` | [videoapp.mov](https://videoapp.mov/) | Películas y series | LAT | id de TMDB directo → `/e/movie/…` \| `/e/tv/…` → intersticial `#playback` → HLS (sin buscador ni sitio intermedio) |
 | `sololatino` | [sololatino.net](https://sololatino.net/) | Películas y series | LAT / ESP / SUB | `/buscar?q=` → ficha → token de `server-btn` → `POST /api/player-url` (respaldo Embed69) |
 | `cuevana` | [cuevanas3.pro](https://cuevanas3.pro/) | Películas, series y anime | LAT / ESP / SUB | `/wp-api/v1/search` → `player?postId=` → `player.php` → Vimeos/VideoApp/VOE/StreamWish |
 | `latanime` | [latanime.org](https://latanime.org/) | Anime (películas y series) | LAT / ESP / SUB | `/buscar?q=` → `/anime/<slug>` → `/ver/…-episodio-n` → `data-player` (base64) → Filemoon/Dood/Lulu/MixDrop/VOE |
@@ -22,7 +22,7 @@ adjuntos** (OpenSubtitles v3, sin clave).
 
 ## Subtítulos (van con el vídeo)
 
-Los ocho plugins devuelven, además de los streams, la lista de subtítulos:
+Los nueve plugins devuelven, además de los streams, la lista de subtítulos:
 
 1. Cada stream lleva `subtitles: [{ url, lang, label }]`, así el reproductor los
    ofrece aunque no tengas add-ons de subtítulos.
@@ -160,9 +160,9 @@ cambio de HTML —que sería un bug nuestro— de un bloqueo del sitio.
 
 Estado real en la última corrida desde Actions: **7 PASS · 11 SKIP · 0 FAIL**.
 Cloudflare bloquea al runner en SoloLatino, ZonaLeRoS, LatAnime y MovieMaster
-(estos sitios sí funcionan desde un navegador normal), y la API externa de
-Youplex está caída. Los providers que resuelven de punta a punta son Cuevana,
-LaMovie, PelisJuanita y FlixLatam (series).
+(estos sitios sí funcionan desde un navegador normal). Los providers que
+resuelven de punta a punta son Cuevana, LaMovie, PelisJuanita, FlixLatam
+(series) y VideoAPI.
 
 La tabla completa queda en el resumen del run. `SKIP` no es un fallo: el objetivo
 es detectar errores del plugin, no castigar al sitio por su Cloudflare.
@@ -266,9 +266,16 @@ puede romperse primero:
   descarga: los datos siguen en el HTML/API.
 - **Todos**: si OpenSubtitles v3 cambia de host, se ajusta `OS_BASE` en
   `lib/subs.js`; el vídeo sigue funcionando sin subtítulos.
-- **Youplex**: la API firma con HMAC (`X-Scraper-Token`) y cifra la respuesta
-  (keystream SHA-256 + tag HMAC). La clave está en `plugins/youplex.js`; si la
-  rotan, hay que actualizarla. Como respaldo se siguen los iframes de la ficha.
+- **VideoAPI**: el catálogo (`videoapp.mov`) está indexado por el id de TMDB, así
+  que no hay buscador que se pueda romper: película `/e/movie/<id>` y serie
+  `/e/tv/<id>/<temporada>/<episodio>`. El player sirve un intersticial con el
+  formulario `#playback`; tras el POST aparece el `.m3u8` del CDN (y a veces
+  exige la cabecera `X-XVS-Playback`, que ya aplica `lib/resolvers.js`). Se
+  prueban los dos hosts (`videoapp.mov` y `videoapp.zip`) por si uno cae.
+- **Youplex** (retirado): su backend devolvía `Scraper JSON HTTP 403` con
+  `attemptedProviders: []` tanto en películas como en series. La web seguía en
+  pie y mostraba la ficha, pero nunca el vídeo, así que se sustituyó por
+  VideoAPI.
 
 ## Aviso
 

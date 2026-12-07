@@ -1683,8 +1683,19 @@ var require_resolvers = __commonJS({
         return null;
       return { credential: credential || null, url: core2.decodeEntities(url).replace(/\\\//g, "/") };
     }
+    function normalizeVimeosHost(url) {
+      var u = String(url || "");
+      var re = /https?:\/\/(?:[a-zA-Z0-9_.-]+\.)?vimeos\.(?:zip|net)/i;
+      if (!re.test(u))
+        return u;
+      var srv = (u.match(/[?&]srv=(s\d+)/i) || [])[1];
+      if (srv) {
+        return u.replace(re, "https://" + srv.toLowerCase() + ".vimeos.net");
+      }
+      return u.replace(re, "https://vimeos.net");
+    }
     function videoAppStream(baseUrl, mediaUrl, credential) {
-      var url = core2.absoluteUrl(baseUrl, mediaUrl);
+      var url = normalizeVimeosHost(core2.absoluteUrl(baseUrl, mediaUrl));
       var headers = { "User-Agent": UA };
       if (credential)
         headers["X-XVS-Playback"] = credential;
@@ -1966,6 +1977,7 @@ var require_resolvers = __commonJS({
       extractDataLink,
       parseVideoPage,
       normalizeStreamwish,
+      normalizeVimeosHost,
       deriveKey,
       resolveOne,
       resolveEmbedList
@@ -2625,8 +2637,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     var page = res && res.page;
     var html = res && res.html || "";
     var streams = [];
-    for (var i = 0; i < list.length; i++) {
-      var item = list[i];
+    var ordered = core.sortByLang(list);
+    for (var i = 0; i < ordered.length; i++) {
+      var item = ordered[i];
       if (!item || !item.url)
         continue;
       var quality = item.quality || qualityOf(item.url);
@@ -2655,6 +2668,23 @@ function getStreams(tmdbId, mediaType, season, episode) {
     return [];
   });
 }
+function searchProbe(tmdb, isMovie) {
+  var query = (core.searchTitles(tmdb) || [])[0] || "";
+  if (!query)
+    return Promise.resolve("sin t\xEDtulo que buscar");
+  var url = BASE + "/buscar?q=" + encodeURIComponent(query);
+  return core.request(url, { headers: HEADERS, timeout: 15e3, retries: 0 }).then(function(res) {
+    if (!res)
+      return "sin respuesta";
+    if (!res.ok)
+      return "HTTP " + res.status + " (bloqueado o ca\xEDdo)";
+    var found = parseSearch(res.text, isMovie);
+    var hasCards = /card/i.test(res.text);
+    return "HTTP 200, " + found.length + " tarjetas, 'card' en HTML: " + hasCards;
+  }).catch(function(e) {
+    return "error: " + e.message;
+  });
+}
 module.exports = {
   getStreams,
   getSubtitles: subs.getSubtitles,
@@ -2663,6 +2693,7 @@ module.exports = {
     episodeHref,
     similarity,
     embed69Urls,
-    matchLang
+    matchLang,
+    searchProbe
   }
 };

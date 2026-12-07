@@ -5,7 +5,7 @@
  *   node dev/test.js --provider=flixlatam --id=550 --type=movie
  *   node dev/test.js --provider=pelisjuanita --id=1399 --type=tv --season=1 --episode=1
  *   node dev/test.js --all --id=1399 --type=tv --season=1 --episode=1
- *   node dev/test.js --provider=youplex --id=550 --probe
+ *   node dev/test.js --provider=videoapp --id=550 --probe
  *   node dev/test.js --provider=cuevana --id=1399 --type=tv --season=1 --episode=1 --subs
  *
  * --probe pide la primera URL con Range para comprobar que el CDN responde.
@@ -25,7 +25,7 @@ const PROVIDERS = [
   "flixlatam",
   "moviemaster",
   "pelisjuanita",
-  "youplex",
+  "videoapp",
   "sololatino",
   "cuevana",
   "latanime",

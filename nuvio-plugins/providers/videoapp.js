@@ -1,4 +1,4 @@
-/* youplex — plugin de Nuvio. Generado por build.js, no editar a mano. */
+/* videoapp — plugin de Nuvio. Generado por build.js, no editar a mano. */
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
@@ -196,7 +196,7 @@ var require_core = __commonJS({
     function stripTags(value) {
       return decodeEntities(String(value || "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
     }
-    function normalize2(value) {
+    function normalize(value) {
       return String(value || "").toLowerCase().replace(/[\u00e1\u00e0\u00e4\u00e2\u00e3]/g, "a").replace(/[\u00e9\u00e8\u00eb\u00ea]/g, "e").replace(/[\u00ed\u00ec\u00ef\u00ee]/g, "i").replace(/[\u00f3\u00f2\u00f6\u00f4]/g, "o").replace(/[\u00fa\u00f9\u00fc\u00fb]/g, "u").replace(/\u00f1/g, "n").replace(/\u00e7/g, "c").replace(/[^a-z0-9]+/g, " ").trim();
     }
     function yearOf(value) {
@@ -230,7 +230,7 @@ var require_core = __commonJS({
     }
     function scoreCandidate(candidate, tmdb, isMovie) {
       var score = 0;
-      var name = normalize2(candidate.title);
+      var name = normalize(candidate.title);
       if (!name)
         return -1;
       if (candidate.kind && isMovie && candidate.kind !== "movie")
@@ -239,7 +239,7 @@ var require_core = __commonJS({
         score -= 25;
       var titles = tmdb.titles || [];
       for (var i = 0; i < titles.length; i++) {
-        var q = normalize2(titles[i]);
+        var q = normalize(titles[i]);
         if (!q)
           continue;
         if (name === q) {
@@ -306,7 +306,7 @@ var require_core = __commonJS({
           if (!text)
             return;
           for (var i2 = 0; i2 < titles.length; i2++) {
-            if (normalize2(titles[i2]) === normalize2(text))
+            if (normalize(titles[i2]) === normalize(text))
               return;
           }
           if (titles.length < 8)
@@ -476,7 +476,7 @@ var require_core = __commonJS({
       absoluteUrl,
       decodeEntities,
       stripTags,
-      normalize: normalize2,
+      normalize,
       yearOf,
       cleanTitle,
       extractCards,
@@ -491,162 +491,6 @@ var require_core = __commonJS({
       isHls,
       makeStream,
       dedupe
-    };
-  }
-});
-
-// lib/subs.js
-var require_subs = __commonJS({
-  "lib/subs.js"(exports2, module2) {
-    var core2 = require_core();
-    var OS_BASE = "https://opensubtitles-v3.strem.io";
-    var LABELS = { spa: "Espa\xF1ol", eng: "Ingl\xE9s", por: "Portugu\xE9s" };
-    var WANTED = ["spa", "eng"];
-    var MAX = 12;
-    function normLang(value) {
-      var key = String(value || "").toLowerCase().trim();
-      if (!key || key === "und" || key === "unknown")
-        return "";
-      if (key === "es" || key === "esp" || key === "es-es" || key === "es-mx" || key === "spanish")
-        return "spa";
-      if (key === "en" || key === "english")
-        return "eng";
-      if (key === "pt" || key === "pob" || key === "pt-br" || key === "portuguese")
-        return "por";
-      if (/^[a-z]{2,3}$/.test(key))
-        return key;
-      return "";
-    }
-    function labelOf(lang) {
-      return LABELS[lang] || String(lang || "Sub").toUpperCase();
-    }
-    function iso2Of(lang) {
-      if (lang === "spa" || lang === "es")
-        return "es";
-      if (lang === "eng" || lang === "en")
-        return "en";
-      if (lang === "por" || lang === "pt")
-        return "pt";
-      return String(lang || "");
-    }
-    function imdbFromId(id) {
-      var m = String(id || "").match(/tt\d{5,}/);
-      return m ? m[0] : "";
-    }
-    function imdbFromTmdb(tmdbId, mediaType) {
-      var kind = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
-      var url = "https://api.themoviedb.org/3/" + kind + "/" + encodeURIComponent(tmdbId) + "/external_ids?api_key=" + core2.TMDB_API_KEY;
-      return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
-        if (!data)
-          return "";
-        return data.imdb_id || data.external_ids && data.external_ids.imdb_id || "";
-      }).catch(function() {
-        return "";
-      });
-    }
-    function resolveVideoId(type, id, context) {
-      var ctx = context || {};
-      var isSeries = type === "series" || type === "tv";
-      var raw = String(id || "");
-      var embedded = raw.match(/:(\d+):(\d+)\s*$/);
-      var season = parseInt(ctx.season, 10) || (embedded ? parseInt(embedded[1], 10) : 0);
-      var episode = parseInt(ctx.episode, 10) || (embedded ? parseInt(embedded[2], 10) : 0);
-      function withEpisode(imdb) {
-        if (isSeries && season && episode)
-          return imdb + ":" + season + ":" + episode;
-        return imdb;
-      }
-      var direct = imdbFromId(raw);
-      if (direct)
-        return Promise.resolve(withEpisode(direct));
-      if (ctx.imdbId && imdbFromId(ctx.imdbId))
-        return Promise.resolve(withEpisode(imdbFromId(ctx.imdbId)));
-      var tmdb = core2.tmdbIdOf(raw, ctx);
-      if (!tmdb)
-        return Promise.resolve("");
-      return imdbFromTmdb(tmdb, isSeries ? "tv" : "movie").then(function(imdb) {
-        return imdb ? withEpisode(imdb) : "";
-      });
-    }
-    function extraPath(context) {
-      var parts = [];
-      if (context.filename)
-        parts.push("filename=" + encodeURIComponent(context.filename));
-      if (context.videoSize)
-        parts.push("videoSize=" + context.videoSize);
-      if (context.videoHash)
-        parts.push("videoHash=" + encodeURIComponent(context.videoHash));
-      return parts.length ? "/" + parts.join("&") : "";
-    }
-    function fetchSubtitles(type, id, context) {
-      var ctx = context || {};
-      var isSeries = type === "series" || type === "tv";
-      return resolveVideoId(type, id, ctx).then(function(vid) {
-        if (!vid)
-          return [];
-        var url = OS_BASE + "/subtitles/" + (isSeries ? "series" : "movie") + "/" + encodeURIComponent(vid) + extraPath(ctx) + ".json";
-        return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
-          var list = data && data.subtitles || [];
-          var out = [];
-          var seen = {};
-          for (var i = 0; i < list.length; i++) {
-            var item = list[i] || {};
-            var lang = normLang(item.lang || item.language);
-            if (!item.url || !lang)
-              continue;
-            if (WANTED.indexOf(lang) === -1)
-              continue;
-            var key = lang + "|" + item.url;
-            if (seen[key])
-              continue;
-            seen[key] = true;
-            out.push({
-              url: item.url,
-              lang,
-              language: iso2Of(lang),
-              label: labelOf(lang) + " \xB7 " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles")
-            });
-          }
-          out.sort(function(a, b) {
-            return WANTED.indexOf(a.lang) - WANTED.indexOf(b.lang);
-          });
-          if (out.length > MAX)
-            out = out.slice(0, MAX);
-          core2.log("[subs]", vid, out.length + "/" + list.length);
-          return out;
-        });
-      });
-    }
-    function getSubtitles(type, id, context) {
-      return fetchSubtitles(type, id, context).catch(function(err) {
-        core2.log("[subs] error", err && err.message);
-        return [];
-      });
-    }
-    function attach(streams, type, id, context, budgetMs) {
-      var list = streams || [];
-      if (!list.length)
-        return Promise.resolve(list);
-      return core2.withTimeout(fetchSubtitles(type, id, context), budgetMs || 7e3, []).catch(function() {
-        return [];
-      }).then(function(subs2) {
-        if (!subs2 || !subs2.length)
-          return list;
-        for (var i = 0; i < list.length; i++) {
-          if (!list[i].subtitles)
-            list[i].subtitles = subs2.slice();
-        }
-        return list;
-      });
-    }
-    module2.exports = {
-      getSubtitles,
-      fetchSubtitles,
-      attach,
-      resolveVideoId,
-      normLang,
-      iso2Of,
-      imdbFromId
     };
   }
 });
@@ -1342,7 +1186,7 @@ var require_crypto = __commonJS({
 var require_resolvers = __commonJS({
   "lib/resolvers.js"(exports2, module2) {
     var core2 = require_core();
-    var cryptoLib2 = require_crypto();
+    var cryptoLib = require_crypto();
     var UA = core2.UA;
     var HOST_LABELS = [
       [/vimeus/i, "Vimeus"],
@@ -1519,7 +1363,7 @@ var require_resolvers = __commonJS({
       var challenge = text.match(/LINK_CHALLENGE\s*=\s*['"]([^'"]+)['"]/);
       var salt = text.match(/LINK_SALT\s*=\s*['"]([^'"]+)['"]/);
       if (challenge && salt) {
-        return cryptoLib2.sha256Bytes(cryptoLib2.utf8ToBytes(challenge[1] + salt[1]));
+        return cryptoLib.sha256Bytes(cryptoLib.utf8ToBytes(challenge[1] + salt[1]));
       }
       var powChallenge = text.match(/POW_CHALLENGE\s*=\s*['"]([^'"]+)['"]/);
       var powDifficulty = text.match(/POW_DIFFICULTY\s*=\s*(\d+)/);
@@ -1529,8 +1373,8 @@ var require_resolvers = __commonJS({
         for (var i = 0; i < parseInt(powDifficulty[1], 10); i++)
           zeros += "0";
         for (var nonce = 0; nonce < 3e5; nonce++) {
-          if (cryptoLib2.sha256Hex(powChallenge[1] + nonce).indexOf(zeros) === 0) {
-            return cryptoLib2.sha256Bytes(cryptoLib2.utf8ToBytes(powChallenge[1] + nonce + powSalt[1]));
+          if (cryptoLib.sha256Hex(powChallenge[1] + nonce).indexOf(zeros) === 0) {
+            return cryptoLib.sha256Bytes(cryptoLib.utf8ToBytes(powChallenge[1] + nonce + powSalt[1]));
           }
         }
       }
@@ -1564,7 +1408,7 @@ var require_resolvers = __commonJS({
               d += 1;
               continue;
             }
-            var plain = cryptoLib2.decryptIvPrefixed(embed.link, key);
+            var plain = cryptoLib.decryptIvPrefixed(embed.link, key);
             if (!plain || !/^https?:\/\//i.test(plain)) {
               z += 1;
               continue;
@@ -1839,8 +1683,19 @@ var require_resolvers = __commonJS({
         return null;
       return { credential: credential || null, url: core2.decodeEntities(url).replace(/\\\//g, "/") };
     }
+    function normalizeVimeosHost(url) {
+      var u = String(url || "");
+      var re = /https?:\/\/(?:[a-zA-Z0-9_.-]+\.)?vimeos\.(?:zip|net)/i;
+      if (!re.test(u))
+        return u;
+      var srv = (u.match(/[?&]srv=(s\d+)/i) || [])[1];
+      if (srv) {
+        return u.replace(re, "https://" + srv.toLowerCase() + ".vimeos.net");
+      }
+      return u.replace(re, "https://vimeos.net");
+    }
     function videoAppStream(baseUrl, mediaUrl, credential) {
-      var url = core2.absoluteUrl(baseUrl, mediaUrl);
+      var url = normalizeVimeosHost(core2.absoluteUrl(baseUrl, mediaUrl));
       var headers = { "User-Agent": UA };
       if (credential)
         headers["X-XVS-Playback"] = credential;
@@ -2122,6 +1977,7 @@ var require_resolvers = __commonJS({
       extractDataLink,
       parseVideoPage,
       normalizeStreamwish,
+      normalizeVimeosHost,
       deriveKey,
       resolveOne,
       resolveEmbedList
@@ -2129,163 +1985,265 @@ var require_resolvers = __commonJS({
   }
 });
 
-// plugins/youplex.js
-var core = require_core();
-var subs = require_subs();
-var cryptoLib = require_crypto();
-var resolvers = require_resolvers();
-var BASE = "https://www.youplex.site";
-var API_BASE = "https://api.youplex.site";
-var SCRAPER_SECRET = "yp_sw_v6_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c";
-function authHeaders(type, id) {
-  var ts = String(Math.floor(Date.now() / 1e3));
-  var sig = cryptoLib.hmacSha256Hex(SCRAPER_SECRET, type + ":" + id + ":" + ts).slice(0, 32);
-  return {
-    "X-Scraper-Token": ts + "." + sig,
-    "X-Requested-With": "XMLHttpRequest",
-    Accept: "application/json",
-    "User-Agent": core.UA,
-    Origin: BASE,
-    Referer: BASE + "/"
-  };
-}
-function decryptPayload(payload) {
-  if (!payload || payload.encrypted !== true || !payload.enc)
-    return payload;
-  var enc = payload.enc || {};
-  if (!enc.iv || !enc.data || !enc.tag)
-    return null;
-  var expected = cryptoLib.hmacSha256Hex(SCRAPER_SECRET, enc.iv + "." + enc.data).slice(0, 32);
-  if (expected !== enc.tag)
-    return null;
-  var plain = cryptoLib.xorKeystream(cryptoLib.b64ToBytes(enc.data), SCRAPER_SECRET, enc.iv);
-  try {
-    var json = JSON.parse(cryptoLib.bytesToUtf8(plain));
-    for (var key in json)
-      payload[key] = json[key];
-    delete payload.encrypted;
-    delete payload.enc;
-    return payload;
-  } catch (e) {
-    return null;
+// lib/subs.js
+var require_subs = __commonJS({
+  "lib/subs.js"(exports2, module2) {
+    var core2 = require_core();
+    var OS_BASE = "https://opensubtitles-v3.strem.io";
+    var LABELS = { spa: "Espa\xF1ol", eng: "Ingl\xE9s", por: "Portugu\xE9s" };
+    var WANTED = ["spa", "eng"];
+    var MAX = 12;
+    function normLang(value) {
+      var key = String(value || "").toLowerCase().trim();
+      if (!key || key === "und" || key === "unknown")
+        return "";
+      if (key === "es" || key === "esp" || key === "es-es" || key === "es-mx" || key === "spanish")
+        return "spa";
+      if (key === "en" || key === "english")
+        return "eng";
+      if (key === "pt" || key === "pob" || key === "pt-br" || key === "portuguese")
+        return "por";
+      if (/^[a-z]{2,3}$/.test(key))
+        return key;
+      return "";
+    }
+    function labelOf(lang) {
+      return LABELS[lang] || String(lang || "Sub").toUpperCase();
+    }
+    function iso2Of(lang) {
+      if (lang === "spa" || lang === "es")
+        return "es";
+      if (lang === "eng" || lang === "en")
+        return "en";
+      if (lang === "por" || lang === "pt")
+        return "pt";
+      return String(lang || "");
+    }
+    function imdbFromId(id) {
+      var m = String(id || "").match(/tt\d{5,}/);
+      return m ? m[0] : "";
+    }
+    function imdbFromTmdb(tmdbId, mediaType) {
+      var kind = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
+      var url = "https://api.themoviedb.org/3/" + kind + "/" + encodeURIComponent(tmdbId) + "/external_ids?api_key=" + core2.TMDB_API_KEY;
+      return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
+        if (!data)
+          return "";
+        return data.imdb_id || data.external_ids && data.external_ids.imdb_id || "";
+      }).catch(function() {
+        return "";
+      });
+    }
+    function resolveVideoId(type, id, context) {
+      var ctx = context || {};
+      var isSeries = type === "series" || type === "tv";
+      var raw = String(id || "");
+      var embedded = raw.match(/:(\d+):(\d+)\s*$/);
+      var season = parseInt(ctx.season, 10) || (embedded ? parseInt(embedded[1], 10) : 0);
+      var episode = parseInt(ctx.episode, 10) || (embedded ? parseInt(embedded[2], 10) : 0);
+      function withEpisode(imdb) {
+        if (isSeries && season && episode)
+          return imdb + ":" + season + ":" + episode;
+        return imdb;
+      }
+      var direct = imdbFromId(raw);
+      if (direct)
+        return Promise.resolve(withEpisode(direct));
+      if (ctx.imdbId && imdbFromId(ctx.imdbId))
+        return Promise.resolve(withEpisode(imdbFromId(ctx.imdbId)));
+      var tmdb = core2.tmdbIdOf(raw, ctx);
+      if (!tmdb)
+        return Promise.resolve("");
+      return imdbFromTmdb(tmdb, isSeries ? "tv" : "movie").then(function(imdb) {
+        return imdb ? withEpisode(imdb) : "";
+      });
+    }
+    function extraPath(context) {
+      var parts = [];
+      if (context.filename)
+        parts.push("filename=" + encodeURIComponent(context.filename));
+      if (context.videoSize)
+        parts.push("videoSize=" + context.videoSize);
+      if (context.videoHash)
+        parts.push("videoHash=" + encodeURIComponent(context.videoHash));
+      return parts.length ? "/" + parts.join("&") : "";
+    }
+    function fetchSubtitles(type, id, context) {
+      var ctx = context || {};
+      var isSeries = type === "series" || type === "tv";
+      return resolveVideoId(type, id, ctx).then(function(vid) {
+        if (!vid)
+          return [];
+        var url = OS_BASE + "/subtitles/" + (isSeries ? "series" : "movie") + "/" + encodeURIComponent(vid) + extraPath(ctx) + ".json";
+        return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
+          var list = data && data.subtitles || [];
+          var out = [];
+          var seen = {};
+          for (var i = 0; i < list.length; i++) {
+            var item = list[i] || {};
+            var lang = normLang(item.lang || item.language);
+            if (!item.url || !lang)
+              continue;
+            if (WANTED.indexOf(lang) === -1)
+              continue;
+            var key = lang + "|" + item.url;
+            if (seen[key])
+              continue;
+            seen[key] = true;
+            out.push({
+              url: item.url,
+              lang,
+              language: iso2Of(lang),
+              label: labelOf(lang) + " \xB7 " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles")
+            });
+          }
+          out.sort(function(a, b) {
+            return WANTED.indexOf(a.lang) - WANTED.indexOf(b.lang);
+          });
+          if (out.length > MAX)
+            out = out.slice(0, MAX);
+          core2.log("[subs]", vid, out.length + "/" + list.length);
+          return out;
+        });
+      });
+    }
+    function getSubtitles(type, id, context) {
+      return fetchSubtitles(type, id, context).catch(function(err) {
+        core2.log("[subs] error", err && err.message);
+        return [];
+      });
+    }
+    function attach(streams, type, id, context, budgetMs) {
+      var list = streams || [];
+      if (!list.length)
+        return Promise.resolve(list);
+      return core2.withTimeout(fetchSubtitles(type, id, context), budgetMs || 7e3, []).catch(function() {
+        return [];
+      }).then(function(subs2) {
+        if (!subs2 || !subs2.length)
+          return list;
+        for (var i = 0; i < list.length; i++) {
+          if (!list[i].subtitles)
+            list[i].subtitles = subs2.slice();
+        }
+        return list;
+      });
+    }
+    module2.exports = {
+      getSubtitles,
+      fetchSubtitles,
+      attach,
+      resolveVideoId,
+      normLang,
+      iso2Of,
+      imdbFromId
+    };
   }
+});
+
+// plugins/videoapp.js
+var core = require_core();
+var resolvers = require_resolvers();
+var subs = require_subs();
+var BASE = "https://videoapp.mov";
+var PLAYER_HOSTS = ["https://videoapp.mov", "https://videoapp.zip"];
+function playerUrlFor(host, tmdbId, isMovie, season, episode) {
+  if (isMovie)
+    return host + "/e/movie/" + encodeURIComponent(String(tmdbId));
+  return host + "/e/tv/" + encodeURIComponent(String(tmdbId)) + "/" + encodeURIComponent(String(season || 1)) + "/" + encodeURIComponent(String(episode || 1));
 }
-function normalize(sources) {
-  var out = [];
-  for (var i = 0; i < (sources || []).length; i++) {
-    var src = sources[i] || {};
-    var url = src.url || src.rawUrl || src.proxyUrl;
-    if (!url)
-      continue;
-    out.push({
-      url,
-      quality: src.quality || core.qualityFromUrl(url),
-      server: src.server || src.name || "Youplex",
-      headers: core.merge(
-        { "User-Agent": core.UA, Referer: BASE + "/", Origin: BASE },
-        src.headers || {}
-      )
+function resolveFromHosts(urls) {
+  var index = 0;
+  function step() {
+    if (index >= urls.length)
+      return Promise.resolve(null);
+    var url = urls[index++];
+    return resolvers.resolveOne(url).then(function(one) {
+      if (one && one.url) {
+        core.log("[VideoAPI] resuelto", url, "->", one.url);
+        return one;
+      }
+      return step();
     });
   }
-  return out;
-}
-function callApi(type, tmdbId, season, episode) {
-  var qs = "?type=" + type + "&id=" + encodeURIComponent(tmdbId) + "&_enc=1";
-  if (type === "tv")
-    qs += "&season=" + (season || 1) + "&episode=" + (episode || 1);
-  var headers = authHeaders(type, String(tmdbId));
-  return core.requestJson(API_BASE + "/scrape" + qs, { headers, timeout: 25e3 }).then(function(json) {
-    if (json)
-      return json;
-    return core.requestJson(BASE + "/api/scrape" + qs, { headers, timeout: 25e3 });
-  }).then(function(json) {
-    if (!json)
-      return null;
-    var payload = decryptPayload(json);
-    if (!payload || payload.success === false)
-      return null;
-    var list = normalize(payload.sources);
-    if (!list.length && (payload.url || payload.stream)) {
-      list = normalize([{ url: payload.url || payload.stream, quality: payload.quality, server: payload.server }]);
-    }
-    return list;
-  }).catch(function() {
-    return null;
-  });
-}
-function slugOf(text) {
-  return core.normalize(text || "").replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-");
-}
-function fallbackFromSite(tmdb, isMovie, season, episode) {
-  var slug = slugOf(tmdb.titles[0]);
-  var path = isMovie ? "/watch/movie/" : "/watch/tv/";
-  var url = BASE + path + slug + "?id=" + tmdb.tmdbId;
-  if (!isMovie)
-    url += "&sn=" + (season || 1) + "&ep=" + (episode || 1);
-  return core.request(url, { headers: { "User-Agent": core.UA }, timeout: 18e3 }).then(function(res) {
-    if (!res.ok || !res.text)
-      return [];
-    var re = /<iframe[^>]+(?:data-src|src)=["']([^"']+)["']/gi;
-    var embeds = [];
-    var m;
-    while ((m = re.exec(res.text)) !== null) {
-      var embed = core.absoluteUrl(url, core.decodeEntities(m[1]));
-      if (embed && embeds.indexOf(embed) === -1)
-        embeds.push(embed);
-    }
-    return resolvers.resolveEmbedList(embeds, { concurrency: 3, budgetMs: 18e3 }).then(normalize);
-  });
+  return step();
 }
 function getStreams(tmdbId, mediaType, season, episode) {
   var isMovie = !(mediaType === "tv" || mediaType === "series");
-  core.log("[Youplex] petici\xF3n", mediaType, tmdbId, season, episode);
-  return core.tmdbInfo(tmdbId, isMovie ? "movie" : "tv").then(function(tmdb) {
-    if (!tmdb)
+  core.log("[VideoAPI] petici\xF3n", mediaType, tmdbId, season, episode);
+  var id = core.tmdbIdOf(tmdbId, { tmdbId });
+  if (!id) {
+    core.log("[VideoAPI] sin id de TMDB");
+    return Promise.resolve([]);
+  }
+  var urls = [];
+  for (var i = 0; i < PLAYER_HOSTS.length; i++) {
+    urls.push(playerUrlFor(PLAYER_HOSTS[i], id, isMovie, season, episode));
+  }
+  return resolveFromHosts(urls).then(function(one) {
+    if (!one) {
+      core.log("[VideoAPI] sin streams");
       return [];
-    return callApi(isMovie ? "movie" : "tv", tmdbId, season, episode).then(function(list) {
-      if (list && list.length)
-        return list;
-      return fallbackFromSite(tmdb, isMovie, season, episode);
-    });
-  }).then(function(list) {
-    var streams = [];
-    var ordered = core.sortByLang(list);
-    for (var i = 0; i < ordered.length; i++) {
-      var item = ordered[i];
-      if (!item || !item.url)
-        continue;
-      var quality = item.quality || core.qualityFromUrl(item.url);
-      var server = item.server || "Youplex";
-      streams.push(
-        core.makeStream(
-          "Youplex \xB7 " + server,
-          quality + " \xB7 " + server + (isMovie ? "" : " \xB7 T" + season + "E" + episode),
-          item.url,
-          quality,
-          item.headers,
-          "youplex"
-        )
-      );
     }
-    core.log("[Youplex] streams", streams.length);
-    var unique = core.dedupe(streams);
-    return subs.attach(unique, isMovie ? "movie" : "series", "tmdb:" + tmdbId, {
-      tmdbId,
-      season: isMovie ? null : season || 1,
-      episode: isMovie ? null : episode || 1
-    }, 6e3);
+    var headers = core.merge({ "User-Agent": core.UA }, one.headers || {});
+    delete headers.Referer;
+    delete headers.referer;
+    var quality = one.quality || core.qualityFromUrl(one.url);
+    var stream = core.makeStream(
+      "VideoAPI \xB7 Latino",
+      quality + " \xB7 Latino" + (isMovie ? "" : " \xB7 T" + (season || 1) + "E" + (episode || 1)),
+      one.url,
+      quality,
+      headers,
+      "videoapp"
+    );
+    var list = core.dedupe([stream]);
+    return subs.attach(
+      list,
+      isMovie ? "movie" : "series",
+      "tmdb:" + id,
+      {
+        tmdbId: id,
+        season: isMovie ? null : season || 1,
+        episode: isMovie ? null : episode || 1
+      },
+      6e3
+    );
   }).catch(function(err) {
-    core.log("[Youplex] error", err && err.message);
+    core.log("[VideoAPI] error", err && err.message);
     return [];
+  });
+}
+function searchProbe(tmdbId, mediaType, season, episode) {
+  var isMovie = !(mediaType === "tv" || mediaType === "series");
+  var url = playerUrlFor(BASE, tmdbId || "550", isMovie, season, episode);
+  return core.request(url, { headers: { "User-Agent": core.UA }, timeout: 15e3 }).then(function(res) {
+    var html = res && res.text || "";
+    var signals = [];
+    if (res && res.ok)
+      signals.push("HTTP " + res.status);
+    if (/id=["']playback["']/i.test(html))
+      signals.push("intersticial-playback");
+    if (/<iframe[^>]+src=/i.test(html))
+      signals.push("iframe");
+    if (/\.m3u8/i.test(html))
+      signals.push("m3u8-directo");
+    var title = core.titleFromHtml(html);
+    return {
+      ok: !!(res && res.ok) && signals.length > 0,
+      url,
+      bytes: html.length,
+      title,
+      signals
+    };
   });
 }
 module.exports = {
   getStreams,
-  getSubtitles: subs.getSubtitles
-};
-module.exports.__test = {
-  decryptPayload,
-  authHeaders,
-  normalize,
-  slugOf
+  getSubtitles: subs.getSubtitles,
+  __test: {
+    playerUrlFor,
+    resolveFromHosts,
+    searchProbe
+  }
 };

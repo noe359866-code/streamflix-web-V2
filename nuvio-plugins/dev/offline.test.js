@@ -6,7 +6,7 @@
  *  · utilidades de texto y scoring
  *  · SHA-256 / AES-256-CBC / HMAC contra node:crypto
  *  · unpacker de P.A.C.K.E.R. y parser de `dataLink` cifrado
- *  · descifrado del payload de Youplex
+ *  · URL del catálogo VideoAPI por id de TMDB
  *  · integración de los 4 providers con un `fetch` simulado (sin red)
  */
 
@@ -343,33 +343,24 @@ async function integration() {
     restore();
   }
 
-  /* Youplex: payload cifrado de su API */
-  const secret = "yp_sw_v6_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c";
-  const yiv = "deadbeef";
-  const yPlain = JSON.stringify({
-    success: true,
-    sources: [{ url: "https://cdn.example/yp/master.m3u8", quality: "1080p", server: "Movi47" }],
-  });
-  const keystream = [];
-  let counter = 0;
-  while (keystream.length < Buffer.byteLength(yPlain)) {
-    keystream.push(...nc.createHash("sha256").update(`${secret}:${yiv}:${counter}`).digest());
-    counter += 1;
-  }
-  const yData = Buffer.from([...Buffer.from(yPlain)].map((b, i) => b ^ keystream[i])).toString("base64");
-  const yTag = nc.createHmac("sha256", secret).update(`${yiv}.${yData}`).digest("hex").slice(0, 32);
+  /* VideoAPI: TMDB id -> player -> intersticial #playback -> HLS */
+  const pbHtml =
+    '<form id="playback" action="/playback" method="post">' +
+    '<input type="hidden" name="t" value="tok-vapp"></form>';
 
   restore = mockFetch({
     "api.themoviedb.org/3/movie/550": JSON.stringify({ title: "Venom", release_date: "2018-10-03" }),
-    "api.youplex.site/scrape": JSON.stringify({ encrypted: true, enc: { iv: yiv, data: yData, tag: yTag } }),
+    "videoapp.mov/e/movie/550": () => pbHtml,
+    "videoapp.mov/playback": () =>
+      '<script>var cfg = { file: "https://cdn.example/vapp/master.m3u8" };</script>',
   });
 
   try {
-    const yp = require("../providers/youplex.js");
-    const streams = await yp.getStreams("550", "movie", null, null);
-    assert.strictEqual(streams.length, 1, `esperaba 1 stream, llegaron ${streams.length}`);
-    assert.strictEqual(streams[0].quality, "1080p");
-    console.log("✔ Youplex: API firmada -> payload cifrado -> HLS");
+    const vapp = require("../providers/videoapp.js");
+    const streams = await vapp.getStreams("550", "movie", null, null);
+    assert.ok(streams.length >= 1, "sin streams de VideoAPI");
+    assert.strictEqual(streams[0].url, "https://cdn.example/vapp/master.m3u8");
+    console.log("✔ VideoAPI: TMDB id -> player -> HLS");
   } finally {
     restore();
   }
@@ -615,24 +606,22 @@ test("resolveVidhide lee links.hls4 de un player empacado", () => {
   });
 });
 
-test("el payload cifrado de Youplex se descifra", () => {
-  const { decryptPayload } = require("../plugins/youplex.js").__test || {};
-  assert.ok(decryptPayload, "el plugin debe exportar __test.decryptPayload");
-
-  const secret = "yp_sw_v6_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c";
-  const iv = "a1b2c3d4";
-  const plain = JSON.stringify({ success: true, sources: [{ url: "https://cdn.example/x.m3u8", quality: "1080p" }] });
-  const keystream = [];
-  let counter = 0;
-  while (keystream.length < Buffer.byteLength(plain)) {
-    keystream.push(...nc.createHash("sha256").update(`${secret}:${iv}:${counter}`).digest());
-    counter += 1;
-  }
-  const data = Buffer.from([...Buffer.from(plain)].map((b, i) => b ^ keystream[i])).toString("base64");
-  const tag = nc.createHmac("sha256", secret).update(`${iv}.${data}`).digest("hex").slice(0, 32);
-  const decoded = decryptPayload({ success: true, encrypted: true, enc: { iv, data, tag } });
-  assert.ok(decoded);
-  assert.strictEqual(decoded.sources[0].url, "https://cdn.example/x.m3u8");
+test("VideoAPI arma las URLs por id de TMDB (película y serie)", () => {
+  const { playerUrlFor } = require("../plugins/videoapp.js").__test;
+  assert.ok(playerUrlFor, "el plugin debe exportar __test.playerUrlFor");
+  assert.strictEqual(
+    playerUrlFor("https://videoapp.mov", 912649, true),
+    "https://videoapp.mov/e/movie/912649"
+  );
+  assert.strictEqual(
+    playerUrlFor("https://videoapp.mov", 1396, false, 2, 5),
+    "https://videoapp.mov/e/tv/1396/2/5"
+  );
+  // Sin temporada ni episodio la serie cae en S1E1 en vez de armar una URL rota.
+  assert.strictEqual(
+    playerUrlFor("https://videoapp.mov", 1396, false),
+    "https://videoapp.mov/e/tv/1396/1/1"
+  );
 });
 
 

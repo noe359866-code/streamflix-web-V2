@@ -87,21 +87,20 @@
       ]
     },
     {
-      "id": "youplex",
-      "name": "Youplex",
-      "description": "Películas y series (multi idioma) desde youplex.site; usa su API de scrape y la descifra en el dispositivo.",
+      "id": "videoapp",
+      "name": "VideoAPI",
+      "description": "Películas y series en latino desde el catálogo VideoAPI (videoapp.mov). Va directo por el id de TMDB, sin buscador ni sitio intermedio.",
       "version": "1.0.0",
       "author": "NuvioLatamPlugins",
       "supportedTypes": [
         "movie",
         "tv"
       ],
-      "filename": "providers/youplex.js",
+      "filename": "providers/videoapp.js",
       "enabled": true,
-      "logo": "https://www.google.com/s2/favicons?domain=youplex.site&sz=128",
+      "logo": "https://www.google.com/s2/favicons?domain=videoapp.mov&sz=128",
       "contentLanguage": [
-        "es",
-        "en"
+        "es"
       ],
       "formats": [
         "m3u8",

@@ -37,7 +37,7 @@ const PROVIDERS = {
   zonaleros: "../plugins/zonaleros.js",
   flixlatam: "../plugins/flixlatam.js",
   moviemaster: "../plugins/moviemaster.js",
-  youplex: "../plugins/youplex.js",
+  videoapp: "../plugins/videoapp.js",
 };
 
 // Títulos estables y presentes en todos los catálogos (año + TMDB para series).
