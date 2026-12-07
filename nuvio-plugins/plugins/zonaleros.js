@@ -529,8 +529,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     })
     .then(function (res) {
       var streams = [];
-      for (var i = 0; i < res.list.length; i++) {
-        var item = res.list[i];
+      var ordered = core.sortByLang(res.list);
+      for (var i = 0; i < ordered.length; i++) {
+        var item = ordered[i];
         if (!item || !item.url) continue;
         var quality = item.quality && item.quality !== "Auto" ? item.quality : qualityOf(item.url);
         var server = item.server || resolvers.serverLabel(item.url);

@@ -169,8 +169,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
 
         return htmlPromise.then(streamsFrom).then(function (resolved) {
           var streams = [];
-          for (var i = 0; i < (resolved || []).length; i++) {
-            var item = resolved[i];
+          var ordered = core.sortByLang(resolved);
+          for (var i = 0; i < ordered.length; i++) {
+            var item = ordered[i];
             if (!item || !item.url) continue;
             var quality = item.quality || core.qualityFromUrl(item.url);
             var server = item.server || resolvers.serverLabel(item.url);

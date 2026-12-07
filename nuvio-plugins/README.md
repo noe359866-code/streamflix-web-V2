@@ -64,7 +64,7 @@ npm install            # esbuild + quickjs-emscripten (ambos de desarrollo)
 npm run build          # plugins/*.js -> providers/*.js (transpila async/await)
 npm run build -- flixlatam
 npm run check          # falla si queda async/await en la salida
-npm test               # sin red: 37 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
+npm test               # sin red: 38 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
 npm run validate       # manifest + bundles: campos, exports y APIs prohibidas
 npm run test:sandbox   # ejecuta cada provider en QuickJS, sin atob/Buffer/process
 npm run test:all       # las tres cosas en orden (lo mismo que corre el CI)
@@ -123,7 +123,7 @@ CDN responde (y si el cuerpo empieza con `#EXTM3U`). `--subs` llama a
 Cada push corre **Pruebas** (`.github/workflows/pruebas.yml`): dos trabajos en
 paralelo, **Compilar providers** (`npm run build` + `npm run check` +
 `npm run validate` + `npm run test:sandbox`) y **Pruebas sin red** (`npm test`:
-37 pruebas). Los dos dejan su salida en el **resumen del run**, así que al
+38 pruebas). Los dos dejan su salida en el **resumen del run**, así que al
 lanzarlo a mano (*Actions → Pruebas → Run workflow*) se ve el resultado sin
 abrir los logs. En `main` se suma **publicar**, que deja `manifest.json` y
 `providers/` en GitHub Pages:

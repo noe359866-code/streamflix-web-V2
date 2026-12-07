@@ -1148,6 +1148,23 @@ test("core.deadline corta búsquedas lentas en vez de colgarse", async () => {
   assert.ok(Date.now() - t2 < 1500, "no debe esperar a la promesa lenta");
 });
 
+test("sortByLang prioriza Latino y es estable", () => {
+  const list = [
+    { lang: "SUB", url: "a" },
+    { lang: "ESP", url: "b" },
+    { lang: "LAT", url: "c" },
+    { lang: "", url: "d" },
+    { lang: "latino", url: "e" },
+  ];
+  const out = core.sortByLang(list);
+  assert.deepStrictEqual(out.map((x) => x.lang), ["LAT", "latino", "ESP", "SUB", ""]);
+  // No muta el original.
+  assert.strictEqual(list[0].lang, "SUB");
+  // Acepta `language` además de `lang`, y listas vacías/nulas.
+  assert.deepStrictEqual(core.sortByLang([{ language: "ESP" }, { language: "LAT" }]).map((x) => x.language), ["LAT", "ESP"]);
+  assert.deepStrictEqual(core.sortByLang(null), []);
+});
+
 runQueue()
   .then(() => integration())
   .then(() => {
