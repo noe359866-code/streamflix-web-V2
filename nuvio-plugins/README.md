@@ -159,11 +159,12 @@ Cuando un provider da 0 streams, el SKIP dice **por qué** (TMDB respondió, el
 sitio devolvió 403, o sirvió una página de Cloudflare), así que se distingue un
 cambio de HTML —que sería un bug nuestro— de un bloqueo del sitio.
 
-Estado real en la última corrida desde Actions: **7 PASS · 11 SKIP · 0 FAIL**.
-Cloudflare bloquea al runner en SoloLatino, ZonaLeRoS, LatAnime y MovieMaster
-(estos sitios sí funcionan desde un navegador normal). Los providers que
-resuelven de punta a punta son Cuevana, LaMovie, PelisJuanita, FlixLatam
-(series) y VideoAPI.
+Estado real en la última corrida desde Actions: **9 PASS · 11 SKIP · 0 FAIL**.
+Cloudflare bloquea al runner en SoloLatino, ZonaLeRoS, LatAnime, MovieMaster y
+CineHax (estos sitios sí funcionan desde un navegador normal; en el caso de
+CineHax el run lo dice explícitamente: `HTTP 200 [WAF-Cloudflare]`). Los
+providers que resuelven de punta a punta son Cuevana, LaMovie, PelisJuanita,
+FlixLatam (series) y VideoAPI.
 
 La tabla completa queda en el resumen del run. `SKIP` no es un fallo: el objetivo
 es detectar errores del plugin, no castigar al sitio por su Cloudflare.
@@ -279,7 +280,10 @@ puede romperse primero:
   Breaking Bad T1E1 anunciaba 20 entre Vimeos, VidHide, StreamWish, VOE,
   FileMoon y StreamTape, todos con resolver propio. Los enlaces van en
   atributos `data-*` (algunos en base64); `embedsOf` los recoge y descarta
-  publicidad y enlaces del propio sitio.
+  publicidad y enlaces del propio sitio. **Desde Actions da
+  `HTTP 200 [WAF-Cloudflare]`**: el muro de Cloudflare sólo aparece en IPs de
+  datacenter, así que en el móvil del usuario funciona y por eso se conserva
+  (mismo criterio que MovieMaster).
 - **Youplex** (retirado): su backend devolvía `Scraper JSON HTTP 403` con
   `attemptedProviders: []` tanto en películas como en series. La web seguía en
   pie y mostraba la ficha, pero nunca el vídeo, así que se sustituyó por
