@@ -183,6 +183,23 @@ async function main() {
     );
   }
 
+  // Anotaciones: además del resumen (que no siempre se puede leer por API),
+  // se emiten ::notice por provider. Así el resultado queda consultable con
+  // `gh api .../check-runs/<job>/annotations` sin abrir la UI.
+  for (const name of names) {
+    const mine = results.filter((r) => r.provider === name);
+    if (!mine.length) continue;
+    const p = mine.filter((r) => r.status === "PASS").length;
+    const s = mine.filter((r) => r.status === "SKIP").length;
+    const f = mine.filter((r) => r.status === "FAIL").length;
+    const detail = mine
+      .map((r) => `${r.label}: ${r.status}${r.detail ? " (" + r.detail + ")" : ""}`)
+      .join(" | ");
+    const level = f ? "error" : p ? "notice" : "warning";
+    console.log(`::${level} title=${name} ${p}PASS/${s}SKIP/${f}FAIL::${detail}`);
+  }
+  console.log(`::notice title=Resumen::${line}`);
+
   // Sólo los fallos reales rompen el job.
   process.exit(failed ? 1 : 0);
 }
