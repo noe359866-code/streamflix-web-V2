@@ -1,0 +1,179 @@
+# Nuvio Latam Plugins
+
+Plugins (providers) de **Nuvio** para nueve webs en español. Cada provider corre
+dentro de la app (QuickJS/Hermes), recibe el **TMDB ID** del título y devuelve
+los HLS listos para el reproductor nativo, **con subtítulos en español
+adjuntos** (OpenSubtitles v3, sin clave).
+
+| Provider | Web | Contenido | Idiomas | Cadena |
+|---|---|---|---|---|
+| `flixlatam` | [flixlatam.com](https://flixlatam.com/) | Películas, series, anime, doramas | es | `/search?s=` → ficha → `/vidurl/` (AES-256-CBC) o embed externo → HLS |
+| `moviemaster` | [demo.moviemaster.lat](https://demo.moviemaster.lat/) | Películas y series | LAT / ESP / SUB | `/search?q=` → `/movie` \| `/series` → `PM_UI` → `/servers` → `/video` → HLS |
+| `pelisjuanita` | [pelisjuanita.org](https://pelisjuanita.org/) | Películas y series | es | `/api/rest/v1/search` → `content` → `episodes` → player `videoapp.mov` → Vimeos/VideoAPI |
+| `youplex` | [www.youplex.site](https://www.youplex.site/) | Películas y series | es / en | `api.youplex.site/scrape` firmado (HMAC) + payload cifrado → HLS |
+| `sololatino` | [sololatino.net](https://sololatino.net/) | Películas y series | LAT / ESP / SUB | `/buscar?q=` → ficha → token de `server-btn` → `POST /api/player-url` (respaldo Embed69) |
+| `cuevana` | [cuevanas3.pro](https://cuevanas3.pro/) | Películas, series y anime | LAT / ESP / SUB | `/wp-api/v1/search` → `player?postId=` → `player.php` → Vimeos/VideoApp/VOE/StreamWish |
+| `latanime` | [latanime.org](https://latanime.org/) | Anime (películas y series) | LAT / ESP / SUB | `/buscar?q=` → `/anime/<slug>` → `/ver/…-episodio-n` → `data-player` (base64) → Filemoon/Dood/Lulu/MixDrop/VOE |
+| `lamovie` | [lamovie.org](https://lamovie.org/) | Películas y series | LAT | slug directo → `/wp-api/v1/single` → `player?postId=` → Vimeos/VideoApp |
+| `zonaleros` | [zona-leros.com](https://www.zona-leros.com/) | Películas, series y anime | LAT | `/search?q=` → ficha → `POST /api/calidades` (ROT13+Base64) → Vimeos/Netu → HLS; si no hay player, torrents y enlaces MEGA/1fichier |
+
+> Los plugins solo **buscan streams y subtítulos**: no añaden catálogos, pósters
+> ni metadatos.
+
+## Subtítulos (van con el vídeo)
+
+Los ocho plugins devuelven, además de los streams, la lista de subtítulos:
+
+1. Cada stream lleva `subtitles: [{ url, lang, label }]`, así el reproductor los
+   ofrece aunque no tengas add-ons de subtítulos.
+2. El manifest declara `"resources": ["stream", "subtitles"]`, por lo que Nuvio
+   también llama a `getSubtitles(type, id, context)` y los muestra en la lista
+   de subtítulos del reproductor (Android y Apple TV).
+
+La fuente es el add-on público **OpenSubtitles v3** (`opensubtitles-v3.strem.io`),
+sin API key: se filtran `spa` (primero) e `eng`, máximo 12 por título, y el id se
+resuelve desde `tmdb:<id>` con `external_ids` de TMDB (`lib/subs.js`). SoloLatino
+añade antes los `.vtt` que publique su propio player. Si OpenSubtitles no
+responde, el stream sale igual, sin subtítulos.
+
+## Instalación en Nuvio
+
+Los plugins solo funcionan en la **versión sideloaded** (APK de GitHub Releases o
+build propio), no en la de Play Store/App Store.
+
+1. Sube esta carpeta a un repo público de GitHub (por ejemplo `tu-usuario/nuvio-latam-plugins`).
+2. En Nuvio: **Ajustes → Contenido y descubrimiento → Plugins → Añadir repositorio**.
+3. Pega la URL del manifest:
+   ```
+   https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/nuvio-plugins/manifest.json
+   ```
+   (ajusta la rama y la ruta según dónde quede la carpeta).
+4. Refresca el repositorio y **activa los providers** que quieras (el manifest
+   los trae encendidos; apaga los que no uses).
+5. Verifica que **Enable plugin providers globally** esté encendido y abre una
+   película o un episodio: los resultados aparecen junto a los de tus addons.
+
+Para probar sin subir nada: **Ajustes → Developer → Plugin Tester**, carga
+`providers/moviemaster.js` por URL (o pega el archivo) y usa un TMDB ID.
+
+## Desarrollo
+
+```bash
+cd nuvio-plugins
+npm install            # solo esbuild (dev)
+npm run build          # plugins/*.js -> providers/*.js (transpila async/await)
+npm run build -- flixlatam
+npm run check          # falla si queda async/await en la salida
+npm test               # sin red: crypto, packer, dataLink, subtítulos y los 8 providers con fetch simulado
+npm run serve          # http://0.0.0.0:3000/manifest.json para el Plugin Tester
+```
+
+Prueba real contra los sitios (desde la compu, no dentro de la app):
+
+```bash
+npm run test:live -- --provider=pelisjuanita --id=1399 --type=tv --season=1 --episode=1
+npm run test:live -- --provider=flixlatam   --id=912649 --type=movie --probe
+npm run test:live -- --all --id=550 --type=movie
+npm run test:live -- --provider=cuevana --id=1399 --type=tv --season=1 --episode=1 --subs
+```
+
+`--probe` pide la primera URL con `Range: bytes=0-2048` para confirmar que el
+CDN responde (y si el cuerpo empieza con `#EXTM3U`). `--subs` llama a
+`getSubtitles(type, "tmdb:<id>", {…})` y lista lo que llega.
+
+### GitHub Actions
+
+Cada push corre **Pruebas** (`.github/workflows/pruebas.yml`): dos trabajos en
+paralelo, **Compilar providers** (`npm run build` + `npm run check` + revisión de
+que el manifest tenga los 9 providers con `getStreams`/`getSubtitles`) y
+**Pruebas sin red** (`npm test`: 22 pruebas + 10 cadenas de integración). En `main`
+se suma **publicar**, que deja `manifest.json` y `providers/` en GitHub Pages:
+
+```
+https://TU_USUARIO.github.io/streamflix-web-V2/manifest.json
+```
+
+Para que Pages funcione: **Settings → Pages → Build and deployment → Source:
+GitHub Actions** (una sola vez). Las pruebas no necesitan ninguna clave: usan un
+`fetch` simulado, así que no dependen de que los sitios estén arriba.
+
+### Estructura
+
+```
+manifest.json          lista de providers que lee Nuvio
+plugins/*.js           código fuente (un archivo por provider)
+providers/*.js         salida compilada — es lo que descarga Nuvio
+lib/core.js            HTTP con timeout/reintentos, TMDB, normalización, scoring
+lib/crypto.js          SHA-256, AES-256-CBC, HMAC, base64 (JS puro)
+lib/resolvers.js       embed69/vidurl (dataLink), P.A.C.K.E.R., VidHide, Vimeos, VOE, netu
+lib/players.js         player de MovieMaster (PM_UI → /servers → /video)
+lib/subs.js            subtítulos es/en de OpenSubtitles v3 + attach() a los streams
+build.js               esbuild CJS, target es2016 (generadores en vez de async/await)
+dev/test.js            prueba en vivo contra los sitios
+dev/offline.test.js    pruebas sin red (+ integración con fetch simulado)
+dev/serve.js           servidor local para el Plugin Tester
+.github/workflows/     CI: build + test en cada push, Pages en main
+```
+
+### Reglas del runtime (por qué el código se ve así)
+
+- **Nada de `async/await` a mano** en `providers/`: Hermes lanza
+  `SyntaxError: async functions are unsupported`. `build.js` transpila a
+  generadores con `esbuild --target=es2016`.
+- **Sin** `require()` dinámico, `Buffer`, `crypto`, `URL`, `URLSearchParams`,
+  `TextDecoder` obligatorio. Solo `fetch`, `console`, `setTimeout`, `atob`/`btoa`.
+  Por eso el SHA-256/AES/HMAC están escritos a mano en `lib/crypto.js`.
+- **Sin `AbortController`**: los timeouts se hacen con `Promise.race` +
+  `setTimeout`.
+- Cada provider devuelve `[]` (nunca lanza) si el sitio cambia o está caído.
+
+### Formato del stream
+
+```js
+{
+  name: "FlixLatam · VidHide",   // proveedor + servidor
+  title: "1080p · VidHide",       // calidad + idioma/servidor
+  url: "https://…/master.m3u8",
+  quality: "1080p",
+  headers: { "User-Agent": "…", Referer: "…" }
+}
+```
+
+## Estado y mantenimiento
+
+Estos sitios cambian de dominio, de player y de ofuscación sin avisar. Lo que
+puede romperse primero:
+
+- **FlixLatam**: el esquema `dataLink` + `LINK_CHALLENGE`/`LINK_SALT`. Si cambia,
+  revisa `deriveKey()`/`parseVidurlPage()` en `lib/resolvers.js`. También existe
+  el respaldo por iframes (`/vidurl/`, embed69, VOE, netu).
+- **MovieMaster**: el handshake `PM_UI → /servers → /video`. Los endpoints están
+  en `lib/players.js`.
+- **PelisJuanita**: API REST estable, pero el `player_url` apunta a
+  `videoapp.mov`, que a su vez embebe Vimeos/VideoAPI; si ese host desaparece, el
+  provider devuelve vacío.
+- **SoloLatino**: el token de `server-btn` (`POST /api/player-url` con
+  `X-CSRF-TOKEN`) y, si el sitio cambia, el respaldo `embed69.org/f/<imdb>`.
+- **Cuevana 3 / LaMovie**: el API `wp-api/v1` (`search`, `single`,
+  `single/episodes/list`, `player`). Si lo cierran, quedan el HTML de búsqueda
+  (respaldos ya incluidos) y los resolvers de los embeds.
+- **LatAnime**: los `data-player` en base64 y la lista `col-6 my-3` del buscador.
+- **ZonaLeRoS**: es un sitio de **descargas**, así que lo online depende de lo
+  que incruste cada ficha: las películas piden `POST /api/calidades`
+  (`calidad_id` + `_token`) y los episodios traen los `<iframe>` de
+  `#option0..3`. Los enlaces del API vienen en ROT13+Base64 (a veces apuntan a
+  un acortador `anomizador.zona-leros.com` que termina en zpaste/MEGA y NO es
+  reproducible); si no hay player, el provider devuelve los `.torrent` que la
+  ficha publique. El gate de "desactive su ADBLOCK" solo esconde los botones de
+  descarga: los datos siguen en el HTML/API.
+- **Todos**: si OpenSubtitles v3 cambia de host, se ajusta `OS_BASE` en
+  `lib/subs.js`; el vídeo sigue funcionando sin subtítulos.
+- **Youplex**: la API firma con HMAC (`X-Scraper-Token`) y cifra la respuesta
+  (keystream SHA-256 + tag HMAC). La clave está en `plugins/youplex.js`; si la
+  rotan, hay que actualizarla. Como respaldo se siguen los iframes de la ficha.
+
+## Aviso
+
+Este repo no aloja ni distribuye contenido: solo automatiza búsquedas en sitios
+de terceros, igual que un navegador. Los derechos del contenido son de sus
+titulares y el uso es responsabilidad de quien instala los plugins.

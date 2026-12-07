@@ -1,0 +1,134 @@
+name: Pruebas
+
+# Dos trabajos independientes, en paralelo:
+#   build   — compila los 9 providers y falla si queda async/await (Hermes).
+#   test    — corre las 22 pruebas + las 10 cadenas de integración, sin red.
+# El tercero (publicar) solo corre en main, después de los dos, y deja
+# manifest.json + providers/ en GitHub Pages para instalar el repo en Nuvio.
+#
+# Este archivo está duplicado: en la raíz del repo (es el que GitHub ejecuta) y
+# en nuvio-plugins/.github/ (por si esa carpeta se sube como repositorio propio).
+
+on:
+  push:
+    branches:
+      - main
+      - "arena/**"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar providers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: nuvio-plugins/package-lock.json
+
+      - name: Dependencias (solo esbuild)
+        working-directory: nuvio-plugins
+        run: npm ci
+
+      - name: Compilar y verificar (sin async/await en la salida)
+        working-directory: nuvio-plugins
+        run: |
+          npm run build
+          npm run check
+
+      - name: El manifest apunta a providers existentes con getStreams y getSubtitles
+        working-directory: nuvio-plugins
+        run: |
+          node -e '
+          const fs = require("fs");
+          const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+          const errores = [];
+          if (!Array.isArray(manifest.scrapers) || !manifest.scrapers.length) errores.push("manifest sin scrapers");
+          for (const scraper of manifest.scrapers || []) {
+            if (!fs.existsSync(scraper.filename)) { errores.push("falta " + scraper.filename); continue; }
+            const plugin = require("./" + scraper.filename);
+            if (typeof plugin.getStreams !== "function") errores.push(scraper.id + ": falta getStreams");
+            if (typeof plugin.getSubtitles !== "function") errores.push(scraper.id + ": falta getSubtitles");
+            if (!Array.isArray(scraper.resources) || scraper.resources.indexOf("subtitles") === -1) errores.push(scraper.id + ": resources sin subtitles");
+          }
+          console.log("providers revisados:", (manifest.scrapers || []).length);
+          if (errores.length) { console.error(errores.join("\n")); process.exit(1); }
+          '
+
+      - name: Guardar los bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: providers
+          path: nuvio-plugins/providers/
+          retention-days: 7
+
+  test:
+    name: Pruebas sin red
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: nuvio-plugins/package-lock.json
+
+      - name: Dependencias (solo esbuild)
+        working-directory: nuvio-plugins
+        run: npm ci
+
+      - name: Pruebas unitarias + integración con fetch simulado
+        working-directory: nuvio-plugins
+        run: npm test
+
+  publicar:
+    name: Publicar manifest (GitHub Pages)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Preparar el sitio (manifest.json + providers/)
+        working-directory: nuvio-plugins
+        run: |
+          mkdir -p _site/providers
+          cp manifest.json _site/manifest.json
+          cp providers/*.js _site/providers/
+          ls -la _site _site/providers
+
+      - name: Configurar Pages
+        uses: actions/configure-pages@v5
+
+      - name: Empaquetar el sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: nuvio-plugins/_site
+
+      - name: Publicar
+        id: deploy
+        uses: actions/deploy-pages@v4

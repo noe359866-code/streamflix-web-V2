@@ -1,0 +1,825 @@
+#!/usr/bin/env node
+/**
+ * dev/offline.test.js — pruebas sin red de las piezas críticas.
+ *   node dev/offline.test.js
+ *
+ *  · utilidades de texto y scoring
+ *  · SHA-256 / AES-256-CBC / HMAC contra node:crypto
+ *  · unpacker de P.A.C.K.E.R. y parser de `dataLink` cifrado
+ *  · descifrado del payload de Youplex
+ *  · integración de los 4 providers con un `fetch` simulado (sin red)
+ */
+
+const assert = require("assert");
+const nc = require("crypto");
+
+const core = require("../lib/core.js");
+const cryptoLib = require("../lib/crypto.js");
+const resolvers = require("../lib/resolvers.js");
+const players = require("../lib/players.js");
+
+let passed = 0;
+// Todas las pruebas corren EN SERIE: las que usan mockFetch() instalan su
+// propio global.fetch y no deben pisarse entre sí.
+const queue = [];
+
+function check(name, err) {
+  if (err) {
+    console.error(`✖ ${name}\n  ${err.stack || err.message}`);
+    process.exitCode = 1;
+    return;
+  }
+  passed += 1;
+  console.log(`✔ ${name}`);
+}
+
+/** Encola una prueba (síncrona o que devuelve promesa). */
+function test(name, fn) {
+  queue.push(() =>
+    Promise.resolve()
+      .then(fn)
+      .then(() => check(name))
+      .catch((err) => check(name, err))
+  );
+}
+
+function runQueue() {
+  return queue.reduce((chain, task) => chain.then(task), Promise.resolve());
+}
+
+/* ------------------------------------------------------------- utilidades */
+
+test("normalize quita acentos y signos", () => {
+  assert.strictEqual(core.normalize("Spider-Man: No Way Home (2021)"), "spider man no way home 2021");
+  assert.strictEqual(core.normalize("Ñandú"), "nandu");
+});
+
+test("cleanTitle limpia prefijos de los sitios", () => {
+  assert.strictEqual(core.cleanTitle("Ver Venom: El último baile online"), "Venom: El último baile");
+});
+
+test("absoluteUrl resuelve rutas y esquemas", () => {
+  assert.strictEqual(core.absoluteUrl("https://a.com/x/y", "/z"), "https://a.com/z");
+  assert.strictEqual(core.absoluteUrl("https://a.com/x/y", "z.js"), "https://a.com/x/z.js");
+  assert.strictEqual(core.absoluteUrl("https://a.com/x", "//cdn.com/a.js"), "https://cdn.com/a.js");
+});
+
+test("extractCards saca fichas de un HTML de búsqueda", () => {
+  const html = `
+    <article class="item">
+      <div class="poster"><a href="/pelicula/venom-el-ultimo-baile"><img src="a.jpg" alt="Venom"></a></div>
+      <div class="data"><h3><a href="/pelicula/venom-el-ultimo-baile">Venom: El último baile</a></h3><span>2024</span></div>
+    </article>
+    <article class="item">
+      <div class="data"><h3><a href="/serie/stranger-things">Stranger Things</a></h3><span>2016</span></div>
+    </article>`;
+  const cards = core.extractCards(html, {
+    kindOf: (href) => (/\/pelicula\//.test(href) ? "movie" : /\/serie\//.test(href) ? "series" : null),
+  });
+  assert.strictEqual(cards.length, 2);
+  assert.deepStrictEqual(
+    cards.map((c) => [c.title, c.kind, c.year]),
+    [
+      ["Venom: El último baile", "movie", 2024],
+      ["Stranger Things", "series", 2016],
+    ]
+  );
+});
+
+test("pickCandidate prefiere el título y año correctos", () => {
+  const best = core.pickCandidate(
+    [
+      { title: "Stranger Things: Relatos del 85", kind: "series", year: 2026 },
+      { title: "Stranger Things", kind: "series", year: 2016 },
+    ],
+    { titles: ["Stranger Things"], year: 2016 },
+    false
+  );
+  assert.strictEqual(best.year, 2016);
+});
+
+/* ------------------------------------------------------------------ crypto */
+
+test("sha256Bytes coincide con node:crypto", () => {
+  for (const text of ["", "abc", "LINK_CHALLENGE" + "SALT", "x".repeat(300)]) {
+    assert.strictEqual(cryptoLib.sha256Hex(text), nc.createHash("sha256").update(text).digest("hex"));
+  }
+});
+
+test("aes-256-cbc descifra un payload con IV al inicio", () => {
+  const key = nc.randomBytes(32);
+  const iv = nc.randomBytes(16);
+  const cipher = nc.createCipheriv("aes-256-cbc", key, iv);
+  const encrypted = Buffer.concat([cipher.update("https://cdn.example/master.m3u8", "utf8"), cipher.final()]);
+  const payload = Buffer.concat([iv, encrypted]).toString("base64");
+  assert.strictEqual(cryptoLib.decryptIvPrefixed(payload, [...key]), "https://cdn.example/master.m3u8");
+});
+
+test("hmacSha256Hex coincide con node:crypto", () => {
+  assert.strictEqual(
+    cryptoLib.hmacSha256Hex("secreto", "movie:550:1700000000"),
+    nc.createHmac("sha256", "secreto").update("movie:550:1700000000").digest("hex")
+  );
+});
+
+/* --------------------------------------------------------- packer / vidurl */
+
+/** Genera un bloque P.A.C.K.E.R. (formato clásico con payload entre comillas). */
+function packer(payload, words, radix) {
+  return (
+    "eval(function(p,a,c,k,e,d){e=function(c){return c};if(!''.replace(/^/,String)){while(c--){d[c]=k[c]||c}" +
+    "k=[function(e){return d[e]}];e=function(){return'\\w+'};c=1};while(c--){if(k[c]){p=p.replace(new RegExp('\\b'+e(c)+'\\b','g'),k[c])}}" +
+    "return p}('" +
+    payload.replace(/'/g, "\\'") +
+    "'," +
+    (radix || words.length) +
+    "," +
+    words.length +
+    ",'" +
+    words.join("|") +
+    "'" +
+    ".split('|'),0,{}))"
+  );
+}
+
+test("unpackAll desempaca P.A.C.K.E.R. sin eval", () => {
+  const packed = packer("var links={};", ["var", "links", "{}"]);
+  const blocks = resolvers.unpackAll(packed);
+  assert.strictEqual(blocks.length, 1, "no desempacó nada");
+  assert.ok(blocks[0].indexOf("var links") >= 0, blocks[0]);
+});
+
+test("parseVidurlPage descifra dataLink con LINK_CHALLENGE + LINK_SALT", () => {
+  const challenge = "abc123";
+  const salt = "xyz789";
+  const key = cryptoLib.sha256Bytes(cryptoLib.utf8ToBytes(challenge + salt));
+  const iv = nc.randomBytes(16);
+  const cipher = nc.createCipheriv("aes-256-cbc", Buffer.from(key), iv);
+  const encrypted = Buffer.concat([cipher.update("https://vidhide.example/e/xyz", "utf8"), cipher.final()]);
+  const link = Buffer.concat([iv, encrypted]).toString("base64");
+
+  const html = `
+    <script>
+      const LINK_CHALLENGE = '${challenge}';
+      const LINK_SALT = '${salt}';
+      let dataLink = [{"video_language":"LAT","sortedEmbeds":[{"servername":"vidhide","link":"${link}"}]}];
+    </script>`;
+  const embeds = resolvers.parseVidurlPage(html);
+  assert.strictEqual(embeds.length, 1);
+  assert.strictEqual(embeds[0].link, "https://vidhide.example/e/xyz");
+  assert.strictEqual(embeds[0].lang, "LAT");
+});
+
+test("players.mmEmbedUrl arma las rutas del player", () => {
+  assert.strictEqual(players.mmEmbedUrl("550", "movie"), "https://api.moviemaster.lat/e/movie/550");
+  assert.strictEqual(players.mmEmbedUrl("1399", "tv", 2, 5), "https://api.moviemaster.lat/e/tv/1399/2/5");
+});
+
+/* --------------------------------------------------------------- fetch falso */
+
+function mockFetch(routes) {
+  const original = global.fetch;
+  // Las rutas se evalúan en orden: una función recibe (url, init) y puede
+  // devolver `undefined` para dejar pasar la petición a la siguiente regla.
+  global.fetch = async (url, init) => {
+    // Los ids de Stremio llevan ":" (tt…:1:1) y viajan codificados.
+    let target = String(url);
+    try {
+      target = decodeURIComponent(target);
+    } catch (e) {}
+    let body;
+    let routed = false;
+    for (const key of Object.keys(routes)) {
+      if (!target.includes(key)) continue;
+      const raw = routes[key];
+      const candidate = typeof raw === "function" ? raw(target, init) : raw;
+      if (candidate === undefined) continue;
+      body = candidate;
+      routed = true;
+      break;
+    }
+    if (!routed) {
+      return {
+        ok: false,
+        status: 404,
+        url: target,
+        headers: { get: () => "" },
+        text: async () => "",
+        json: async () => null,
+      };
+    }
+    const isJson = String(body).trim().startsWith("{") || String(body).trim().startsWith("[");
+    return {
+      ok: true,
+      status: 200,
+      url: target,
+      headers: { get: () => (isJson ? "application/json" : "text/html") },
+      json: async () => JSON.parse(body),
+      text: async () => body,
+    };
+  };
+  const installed = global.fetch;
+  return () => {
+    if (global.fetch === installed) global.fetch = original;
+  };
+}
+
+async function integration() {
+  console.log("\n--- integración (fetch simulado)");
+
+  /* FlixLatam: TMDB -> search -> ficha -> vidurl cifrado -> VidHide -> HLS */
+  const challenge = "chal";
+  const salt = "salt";
+  const key = cryptoLib.sha256Bytes(cryptoLib.utf8ToBytes(challenge + salt));
+  const iv = nc.randomBytes(16);
+  const cipher = nc.createCipheriv("aes-256-cbc", Buffer.from(key), iv);
+  const encryptedLink = Buffer.concat([
+    iv,
+    Buffer.concat([cipher.update("https://vidhide.example/e/abc", "utf8"), cipher.final()]),
+  ]).toString("base64");
+  const packed = packer('var links={"hls4":"https://cdn.example/hls/master.m3u8"}', [
+    "var",
+    "links",
+    '{"hls4":"https://cdn.example/hls/master.m3u8"}',
+  ]);
+
+  let restore = mockFetch({
+    "api.themoviedb.org/3/movie/550": JSON.stringify({
+      title: "Venom: El último baile",
+      original_title: "Venom: The Last Dance",
+      release_date: "2024-10-25",
+    }),
+    "/search?s=": (target) =>
+      target.includes("api.themoviedb.org") ? undefined : '<article class="item"><div class="data"><h3><a href="/pelicula/venom-el-ultimo-baile">Venom: El último baile</a></h3><span>2024</span></div></article>',
+    "/pelicula/venom-el-ultimo-baile": '<html><div class="play"><iframe src="/vidurl/abc123/"></iframe></div></html>',
+    "/vidurl/abc123/": () =>
+      `<script>const LINK_CHALLENGE = '${challenge}';const LINK_SALT = '${salt}';` +
+      `let dataLink = [{"video_language":"LAT","sortedEmbeds":[{"servername":"vidhide","link":"${encryptedLink}"}]}];</script>`,
+    "vidhide.example/e/abc": `<html><script>${packed}</script></html>`,
+  });
+
+  try {
+    const flix = require("../providers/flixlatam.js");
+    const streams = await flix.getStreams("550", "movie", null, null);
+    assert.strictEqual(streams.length, 1, `esperaba 1 stream, llegaron ${streams.length}`);
+    assert.strictEqual(streams[0].url, "https://cdn.example/hls/master.m3u8");
+    assert.ok(streams[0].name.indexOf("FlixLatam") === 0, streams[0].name);
+    console.log("✔ FlixLatam: search -> ficha -> vidurl AES -> VidHide -> HLS");
+  } finally {
+    restore();
+  }
+
+  /* MovieMaster: TMDB -> search -> temporada -> PM_UI -> /servers -> /video */
+  restore = mockFetch({
+    "api.themoviedb.org/3/tv/1399": JSON.stringify({
+      name: "Juego de Tronos",
+      original_name: "Game of Thrones",
+      first_air_date: "2011-04-17",
+    }),
+    "/search?q=": (target) => (target.includes("api.themoviedb.org") ? undefined : '<a href="/series/juego-de-tronos">Juego de Tronos</a>'),
+    "/series/juego-de-tronos/season/1/episode/1": () =>
+      '<div data-embed="&lt;iframe src=&#34;https://api.moviemaster.lat/e/tv/1399/1/1&#34;' +
+      ' data-pass=&#34;https://demo.moviemaster.lat/pass/1&#34;&gt;&lt;/iframe&gt;"></div>',
+    "api.moviemaster.lat/e/tv/1399/1/1": '<script>window.PM_UI="ui-123";</script>',
+    "api.moviemaster.lat/servers?": JSON.stringify({
+      servers: [
+        { id: "s1", lang: "LAT" },
+        { id: "s2", lang: "ESP" },
+      ],
+    }),
+    "api.moviemaster.lat/video?": (target) =>
+      JSON.stringify({
+        url: target.includes("embed=s2")
+          ? "https://cdn.example/mm/esp.m3u8"
+          : "https://cdn.example/mm/lat.m3u8",
+        quality: "1080p",
+      }),
+  });
+
+  try {
+    const mm = require("../providers/moviemaster.js");
+    const streams = await mm.getStreams("1399", "tv", 1, 1);
+    assert.strictEqual(streams.length, 2, `esperaba 2 streams, llegaron ${streams.length}`);
+    assert.ok(streams[0].title.indexOf("T1E1") >= 0, streams[0].title);
+    assert.ok(streams.some((s) => s.name.indexOf("Latino") >= 0), "falta latino");
+    assert.ok(streams.some((s) => s.name.indexOf("Castellano") >= 0), "falta castellano");
+    console.log("✔ MovieMaster: search -> temporada -> PM_UI -> servers -> video");
+  } finally {
+    restore();
+  }
+
+  /* PelisJuanita: API de búsqueda -> ficha -> episodios -> player -> HLS */
+  restore = mockFetch({
+    "api.themoviedb.org/3/tv/66732": JSON.stringify({ name: "Stranger Things", first_air_date: "2016-07-15" }),
+    "/api/rest/v1/search?q=": JSON.stringify({
+      items: [
+        {
+          title: "Stranger Things",
+          kind: "serie",
+          slug: "stranger-things-2016",
+          catalog_item_id: 4836,
+          tmdb_id: 66732,
+          year: 2016,
+        },
+      ],
+    }),
+    "/api/rest/v1/content/series/stranger-things-2016": JSON.stringify({
+      item: { catalog_item_id: 4836, player_url: "https://videoapp.mov/e/tv/66732/1/0" },
+    }),
+    "/api/rest/v1/episodes?item_id=4836": JSON.stringify({
+      episodes: [{ season: 1, episode: 1, player_url: "https://videoapp.mov/e/tv/66732/1/1" }],
+    }),
+    "videoapp.mov/e/tv/66732/1/1": '<iframe src="https://videoapi.la/embed/abc"></iframe>',
+    "videoapi.la/embed/abc": '<script>var player = { file: "https://cdn.example/pj/master.m3u8" };</script>',
+  });
+
+  try {
+    const pj = require("../providers/pelisjuanita.js");
+    const streams = await pj.getStreams("66732", "tv", 1, 1);
+    assert.ok(streams.length >= 1, "sin streams de PelisJuanita");
+    assert.strictEqual(streams[0].url, "https://cdn.example/pj/master.m3u8");
+    console.log("✔ PelisJuanita: API -> episodio -> player -> HLS");
+  } finally {
+    restore();
+  }
+
+  /* Youplex: payload cifrado de su API */
+  const secret = "yp_sw_v6_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c";
+  const yiv = "deadbeef";
+  const yPlain = JSON.stringify({
+    success: true,
+    sources: [{ url: "https://cdn.example/yp/master.m3u8", quality: "1080p", server: "Movi47" }],
+  });
+  const keystream = [];
+  let counter = 0;
+  while (keystream.length < Buffer.byteLength(yPlain)) {
+    keystream.push(...nc.createHash("sha256").update(`${secret}:${yiv}:${counter}`).digest());
+    counter += 1;
+  }
+  const yData = Buffer.from([...Buffer.from(yPlain)].map((b, i) => b ^ keystream[i])).toString("base64");
+  const yTag = nc.createHmac("sha256", secret).update(`${yiv}.${yData}`).digest("hex").slice(0, 32);
+
+  restore = mockFetch({
+    "api.themoviedb.org/3/movie/550": JSON.stringify({ title: "Venom", release_date: "2018-10-03" }),
+    "api.youplex.site/scrape": JSON.stringify({ encrypted: true, enc: { iv: yiv, data: yData, tag: yTag } }),
+  });
+
+  try {
+    const yp = require("../providers/youplex.js");
+    const streams = await yp.getStreams("550", "movie", null, null);
+    assert.strictEqual(streams.length, 1, `esperaba 1 stream, llegaron ${streams.length}`);
+    assert.strictEqual(streams[0].quality, "1080p");
+    console.log("✔ Youplex: API firmada -> payload cifrado -> HLS");
+  } finally {
+    restore();
+  }
+
+  /* SoloLatino: buscar -> ficha -> token del server -> Vimeos -> HLS */
+  restore = mockFetch({
+    "api.themoviedb.org/3/movie/912649": JSON.stringify({
+      title: "Venom: El último baile",
+      original_title: "Venom: The Last Dance",
+      release_date: "2024-10-25",
+      external_ids: { imdb_id: "tt16366836" },
+    }),
+    "/buscar?q=": () =>
+      '<div class="card"><a href="/pelicula/venom-el-ultimo-baile">x</a><p class="card__title">Venom: El último baile</p><span>2024</span></div>',
+    "/pelicula/venom-el-ultimo-baile": () =>
+      '<meta name="csrf-token" content="tok-csrf">' +
+      '<button class="btn server-btn" data-player-token="tok-1" data-lang="Latino">Latino</button>' +
+      '<button class="btn server-btn" data-player-token="tok-2" data-lang="Castellano">Premium</button>',
+    "/api/player-url": (target, init) => {
+      const payload = JSON.parse(init.body);
+      return payload.t === "tok-1" ? JSON.stringify({ url: "https://vimeos.net/embed-solo.html" }) : JSON.stringify({});
+    },
+    "vimeos.net/embed-solo.html": () => '<script>var player={"file":"https://cdn.example/solo/master.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/solo.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const solo = require("../providers/sololatino.js");
+    const streams = await solo.getStreams("912649", "movie", null, null);
+    assert.ok(streams.length >= 1, "sin streams de SoloLatino");
+    assert.strictEqual(streams[0].url, "https://cdn.example/solo/master.m3u8");
+    assert.ok(streams[0].name.indexOf("SoloLatino") === 0, streams[0].name);
+    assert.strictEqual(streams[0].subtitles.length, 1);
+    console.log("✔ SoloLatino: buscar -> token -> Vimeos -> HLS + subtítulos");
+  } finally {
+    restore();
+  }
+
+  /* Cuevana 3: search API -> episodio -> player.php -> StreamWish -> HLS */
+  restore = mockFetch({
+    "api.themoviedb.org/3/tv/66732": JSON.stringify({
+      name: "Stranger Things",
+      original_name: "Stranger Things",
+      first_air_date: "2016-07-15",
+      external_ids: { imdb_id: "tt4574334" },
+    }),
+    "/wp-api/v1/search?q=": () =>
+      JSON.stringify({
+        data: {
+          posts: [
+            { _id: 48251, title: "Stranger Things: Relatos del 85 (2026)", slug: "stranger-things-relatos-del-85-2026", type: "tvshows", release_date: "2026-04-23" },
+            { _id: 3537, title: "Stranger Things (2016)", slug: "stranger-things-2016", type: "tvshows", release_date: "2016-07-15" },
+          ],
+        },
+      }),
+    "/wp-api/v1/single/tvshows": () => JSON.stringify({ data: { _id: 3537, title: "Stranger Things (2016)", slug: "stranger-things-2016", type: "tvshows" } }),
+    "/wp-api/v1/single/episodes/list": () =>
+      JSON.stringify({ data: { posts: [{ _id: 3547, season_number: 1, episode_number: 1 }] } }),
+    "/wp-api/v1/player?postId=3547": () =>
+      JSON.stringify({
+        data: {
+          embeds: [
+            { url: "https://cuevanas3.pro/player.php?t=abc&server=vimeos", language: "Latino", quality: "Full HD", server: "Online" },
+          ],
+        },
+      }),
+    "/player.php?t=abc": () => "<script>var url = 'https://hlswish.com/e/cv1';</script>",
+    "hlswish.com/e/cv1": () => '<script>var player={"file":"https://cdn.example/cv/master.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/cv.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const cue = require("../providers/cuevana.js");
+    const streams = await cue.getStreams("66732", "tv", 1, 1);
+    assert.ok(streams.length >= 1, "sin streams de Cuevana");
+    assert.strictEqual(streams[0].url, "https://cdn.example/cv/master.m3u8");
+    assert.ok(streams[0].title.indexOf("T1E1") >= 0, streams[0].title);
+    console.log("✔ Cuevana 3: search API -> episodio -> player.php -> HLS");
+  } finally {
+    restore();
+  }
+
+  /* LatAnime: buscar -> anime -> capítulo -> data-player base64 -> Filemoon */
+  const playerB64 = Buffer.from("https://mojon.latanime.org/aqua/fn?url=https://filemoon.sx/e/la1", "utf8").toString("base64");
+  restore = mockFetch({
+    "api.themoviedb.org/3/tv/46260": JSON.stringify({ name: "Naruto", original_name: "Naruto", first_air_date: "2002-10-03" }),
+    "/buscar?q=": () =>
+      '<div class="col-6 my-3"><a href="/anime/naruto-latino"><img src="x.jpg"></a><h3>Naruto Latino</h3></div>' +
+      '<div class="col-6 my-3"><a href="/anime/naruto-shippuden-latino"><img src="y.jpg"></a><h3>Naruto Shippuden Latino</h3></div>',
+    "/anime/naruto-latino": () =>
+      '<a href="/ver/naruto-latino-episodio-1">1</a><a href="/ver/naruto-latino-episodio-2">2</a>',
+    "/ver/naruto-latino-episodio-1": () => `<div data-player="${playerB64}"></div>`,
+    "filemoon.sx/e/la1": () => '<script>var player={"file":"https://cdn.example/la/master.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/la.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const la = require("../providers/latanime.js");
+    const streams = await la.getStreams("46260", "tv", 1, 1);
+    assert.ok(streams.length >= 1, "sin streams de LatAnime");
+    assert.strictEqual(streams[0].url, "https://cdn.example/la/master.m3u8");
+    assert.ok(streams[0].title.indexOf("Latino") >= 0, streams[0].title);
+    console.log("✔ LatAnime: buscar -> anime -> capítulo -> data-player -> HLS");
+  } finally {
+    restore();
+  }
+
+  /* LaMovie: slug directo -> API single -> player -> Vimeos -> HLS */
+  restore = mockFetch({
+    "api.themoviedb.org/3/movie/912649": JSON.stringify({
+      title: "Venom: El último baile",
+      original_title: "Venom: The Last Dance",
+      release_date: "2024-10-25",
+      external_ids: { imdb_id: "tt16366836" },
+    }),
+    "/wp-api/v1/single/movies": (target) =>
+      target.indexOf("venom-el-ultimo-baile-2024") === -1
+        ? undefined
+        : JSON.stringify({ data: { _id: 20729, title: "Venom: El último baile (2024)", slug: "venom-el-ultimo-baile-2024", type: "movies", release_date: "2024-10-22" } }),
+    "/wp-api/v1/player?postId=20729": () =>
+      JSON.stringify({
+        data: {
+          embeds: [
+            { url: "https://vimeos.net/embed-x0502elyecz5.html", language: "Latino", quality: "Full HD", server: "Online" },
+            { url: "https://videoapp.zip/e/movie/912649", language: "Latino", quality: "Full HD", server: "Online" },
+          ],
+        },
+      }),
+    "vimeos.net/embed-x0502elyecz5.html": () => '<script>var player={"file":"https://cdn.example/lm/master.m3u8"}</script>',
+    "videoapp.zip/e/movie/912649": () => '<script>var player={"file":"https://cdn.example/lm/backup.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/lm.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const lm = require("../providers/lamovie.js");
+    const streams = await lm.getStreams("912649", "movie", null, null);
+    assert.ok(streams.length >= 1, "sin streams de LaMovie");
+    assert.ok(streams.some((s) => s.url === "https://cdn.example/lm/master.m3u8"), "falta el HLS de Vimeos");
+    assert.ok(streams[0].name.indexOf("LaMovie") === 0, streams[0].name);
+    console.log("✔ LaMovie: slug -> API -> player -> Vimeos/VideoApp -> HLS");
+  } finally {
+    restore();
+  }
+
+  /* ZonaLeRoS: buscador -> ficha -> /api/calidades -> Vimeos -> HLS */
+  const zlLink = Buffer.from("https://vimeos.net/embed-zl1.html", "utf8")
+    .toString("base64")
+    .replace(/[a-zA-Z]/g, (c) => {
+      const base = c <= "Z" ? 65 : 97;
+      return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+    });
+  restore = mockFetch({
+    "api.themoviedb.org/3/movie/912649": JSON.stringify({
+      title: "Venom: El último baile",
+      original_title: "Venom: The Last Dance",
+      release_date: "2024-10-25",
+      external_ids: { imdb_id: "tt16366836" },
+    }),
+    "/search?q=": (target) =>
+      target.includes("api.themoviedb.org")
+        ? undefined
+        : '<h1>Resultados de: venom en Peliculas</h1><ul class="ListAnimes">' +
+          '<li><a href="/peliculas/veneno"><strong>Veneno</strong></a><p>del año 2005</p></li>' +
+          '<li><a href="/peliculas/venom-el-ultimo-baile-2024-a"><strong>Venom: El último baile</strong></a><p>del año 2024</p></li>' +
+          '</ul><h1>Resultados de: venom en Series TV</h1>',
+    "/peliculas/venom-el-ultimo-baile-2024-a": () =>
+      '<meta name="csrf-token" content="tk-zl"><span id="value-1" data-value="11"></span>',
+    "/api/calidades": (target, init) => {
+      assert.ok(String(init.body).indexOf("calidad_id=11") >= 0, init.body);
+      assert.ok(String(init.body).indexOf("_token=tk-zl") >= 0, init.body);
+      return '<script>var video["a1"] = "' + zlLink + '";</script>';
+    },
+    "vimeos.net/embed-zl1.html": () => '<script>var player={"file":"https://cdn.example/zl/master.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/zl.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const zl = require("../providers/zonaleros.js");
+    const streams = await zl.getStreams("912649", "movie", null, null);
+    assert.ok(streams.length >= 1, "sin streams de ZonaLeRoS");
+    assert.strictEqual(streams[0].url, "https://cdn.example/zl/master.m3u8");
+    assert.ok(streams[0].name.indexOf("ZonaLeRoS") === 0, streams[0].name);
+    assert.ok(streams[0].title.indexOf("Latino") >= 0, streams[0].title);
+    assert.strictEqual(streams[0].quality, "1080p", streams[0].quality);
+    assert.strictEqual(streams[0].subtitles.length, 1);
+    console.log("✔ ZonaLeRoS: búsqueda -> ficha -> /api/calidades -> Vimeos -> HLS");
+  } finally {
+    restore();
+  }
+
+  /* ZonaLeRoS (serie): ficha -> #temp-n -> episodio -> iframe -> Vimeos -> HLS */
+  restore = mockFetch({
+    "api.themoviedb.org/3/tv/66732": JSON.stringify({
+      name: "Stranger Things",
+      original_name: "Stranger Things",
+      first_air_date: "2016-07-15",
+      external_ids: { imdb_id: "tt4574334" },
+    }),
+    "/search?q=": (target) =>
+      target.includes("api.themoviedb.org")
+        ? undefined
+        : '<h1>Resultados de: stranger things en Peliculas</h1>' +
+          '<h1>Resultados de: stranger things en Series TV</h1><ul class="ListAnimes">' +
+          '<li><a href="/series/stranger-things-hd-latino-2025-on"><strong>Stranger Things</strong></a><p>del año 2016</p></li>' +
+          '</ul>',
+    "/series/stranger-things-hd-latino-2025-on": () =>
+      '<div id="temp-4"><ul><li><a href="/series/episode/stranger-things-4-1"><span class="Capi">4x1</span></a></li></ul></div>' +
+      '<div id="temp-1"><ul>' +
+      '<li><a href="/series/episode/stranger-things-1-1"><span class="Capi">1x1</span></a></li>' +
+      '<li><a href="/series/episode/stranger-things-1-2"><span class="Capi">1x2</span></a></li>' +
+      '</ul></div>',
+    "/series/episode/stranger-things-1-2": () =>
+      '<iframe src="https://anal.vimeos.net/info?site=vimeus.net"></iframe>' +
+      '<iframe src="https://vimeos.net/embed-zl2.html"></iframe>',
+    "vimeos.net/embed-zl2.html": () => '<script>var player={"file":"https://cdn.example/zl/serie.m3u8"}</script>',
+    "opensubtitles-v3.strem.io": JSON.stringify({ subtitles: [{ url: "https://subs5.strem.io/zl-serie.srt", lang: "spa" }] }),
+  });
+
+  try {
+    const zl = require("../providers/zonaleros.js");
+    const streams = await zl.getStreams("66732", "tv", 1, 2);
+    assert.ok(streams.length >= 1, "sin streams de ZonaLeRoS (serie)");
+    assert.strictEqual(streams[0].url, "https://cdn.example/zl/serie.m3u8");
+    assert.ok(streams[0].title.indexOf("T1E2") >= 0, streams[0].title);
+    assert.strictEqual(streams[0].subtitles.length, 1);
+    console.log("✔ ZonaLeRoS (serie): ficha -> temporada -> episodio -> iframe -> HLS");
+  } finally {
+    restore();
+  }
+}
+
+test("resolveVidhide lee links.hls4 de un player empacado", () => {
+  const packed = packer('var links={"hls4":"https://cdn.example/hls/master.m3u8"}', [
+    "var",
+    "links",
+    '{"hls4":"https://cdn.example/hls/master.m3u8"}',
+  ]);
+  const restore = mockFetch({ "vidhide.example/e/abc": `<html><script>${packed}</script></html>` });
+  return resolvers.resolveVidhide("https://vidhide.example/e/abc").then((result) => {
+    restore();
+    assert.ok(result, "sin resultado");
+    assert.strictEqual(result.url, "https://cdn.example/hls/master.m3u8");
+  });
+});
+
+test("el payload cifrado de Youplex se descifra", () => {
+  const { decryptPayload } = require("../plugins/youplex.js").__test || {};
+  assert.ok(decryptPayload, "el plugin debe exportar __test.decryptPayload");
+
+  const secret = "yp_sw_v6_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c";
+  const iv = "a1b2c3d4";
+  const plain = JSON.stringify({ success: true, sources: [{ url: "https://cdn.example/x.m3u8", quality: "1080p" }] });
+  const keystream = [];
+  let counter = 0;
+  while (keystream.length < Buffer.byteLength(plain)) {
+    keystream.push(...nc.createHash("sha256").update(`${secret}:${iv}:${counter}`).digest());
+    counter += 1;
+  }
+  const data = Buffer.from([...Buffer.from(plain)].map((b, i) => b ^ keystream[i])).toString("base64");
+  const tag = nc.createHmac("sha256", secret).update(`${iv}.${data}`).digest("hex").slice(0, 32);
+  const decoded = decryptPayload({ success: true, encrypted: true, enc: { iv, data, tag } });
+  assert.ok(decoded);
+  assert.strictEqual(decoded.sources[0].url, "https://cdn.example/x.m3u8");
+});
+
+
+/* ------------------------------------------------------------- subtítulos */
+
+const subsLib = require("../lib/subs.js");
+
+test("subs reconoce IMDb, temporadas y códigos de idioma", () => {
+  assert.strictEqual(subsLib.imdbFromId("tt16366836"), "tt16366836");
+  assert.strictEqual(subsLib.imdbFromId("tmdb:912649"), "");
+  assert.strictEqual(subsLib.normLang("es"), "spa");
+  assert.strictEqual(subsLib.normLang("SPA"), "spa");
+  assert.strictEqual(subsLib.normLang("en"), "eng");
+  assert.strictEqual(subsLib.normLang("und"), "");
+});
+
+test("subs resuelve tt:s:e y consulta OpenSubtitles filtrando español", () => {
+  const restore = mockFetch({
+    "opensubtitles-v3.strem.io/subtitles/series/tt4574334:1:1": JSON.stringify({
+      subtitles: [
+        { url: "https://subs5.strem.io/x/eng.srt", lang: "eng", releaseGroup: "TURBO" },
+        { url: "https://subs5.strem.io/x/spa.srt", lang: "spa", releaseGroup: "LAT" },
+        { url: "https://subs5.strem.io/x/fra.srt", lang: "fra" },
+      ],
+    }),
+  });
+  return subsLib
+    .getSubtitles("series", "tt4574334:1:1", {})
+    .then((list) => {
+      restore();
+      assert.deepStrictEqual(list.map((s) => s.lang), ["spa", "eng"]);
+      assert.ok(list[0].label.indexOf("Español") === 0, list[0].label);
+    })
+    .catch((err) => {
+      restore();
+      throw err;
+    });
+});
+
+test("subs.attach deja la lista en cada stream y no rompe si el id no sirve", () => {
+  const restore = mockFetch({
+    "opensubtitles-v3.strem.io/subtitles/movie/tt16366836": JSON.stringify({
+      subtitles: [{ url: "https://subs5.strem.io/x/spa.srt", lang: "spa" }],
+    }),
+  });
+  return Promise.all([
+    subsLib.attach([{ url: "https://cdn.example/a.m3u8" }], "movie", "tt16366836", {}, 4000),
+    subsLib.attach([{ url: "https://cdn.example/b.m3u8" }], "movie", "sin-id", {}, 4000),
+  ])
+    .then(([withSubs, without]) => {
+      restore();
+      assert.strictEqual(withSubs[0].subtitles.length, 1);
+      assert.strictEqual(without[0].subtitles, undefined);
+    })
+    .catch((err) => {
+      restore();
+      throw err;
+    });
+});
+
+test("SoloLatino lee tarjetas y elige el episodio del panel correcto", () => {
+  const solo = require("../plugins/sololatino.js").__test;
+  const html = `
+    <div class="results"><div class="card">
+      <a href="/pelicula/venom-el-ultimo-baile"><img src="a.webp"></a>
+      <p class="card__title">Venom: El último baile</p><span>2024</span>
+    </div><div class="card">
+      <a href="/serie/stranger-things"><img src="b.webp"></a>
+      <p class="card__title">Stranger Things</p><span>2016</span>
+    </div></div>`;
+  const movies = solo.parseSearch(html, true);
+  assert.strictEqual(movies.length, 1);
+  assert.strictEqual(movies[0].slug, "venom-el-ultimo-baile");
+  assert.ok(solo.similarity("Venom: El último baile", "Venom: The Last Dance") >= 0.2, "esperaba parecido por 'venom'");
+  assert.ok(solo.similarity("Ver Venom: El último baile online", "Venom: El último baile") > 0.9);
+  assert.ok(solo.similarity("Venom", "Stranger Things") < 0.2);
+
+  const show = `
+    <div data-season-panel="2"><a class="ep-item" href="/ver/x-t2e1"><p class="ep-num">E1</p></a></div>
+    <div data-season-panel="1">
+      <a class="ep-item" href="/ver/x-t1e1"><p class="ep-num">E1</p></a>
+      <a class="ep-item" href="/ver/x-t1e2"><p class="ep-num">E2</p></a>
+    </div>`;
+  assert.strictEqual(solo.episodeHref(show, 1, 2), "/ver/x-t1e2");
+  assert.strictEqual(solo.episodeHref(show, 1, 9), null);
+  assert.deepStrictEqual(solo.embed69Urls({ imdb: "tt16366836" }, false, 2, 3), ["https://embed69.org/f/tt16366836-2x03"]);
+});
+
+test("Cuevana elige el post correcto y arma la URL de Embed69/Cuevana", () => {
+  const cue = require("../plugins/cuevana.js").__test;
+  // Respuesta real de /wp-api/v1/search?q=venom (2026-12).
+  const posts = [
+    { id: "45056", title: "Venom: El último baile (2024)", originalTitle: "Venom: The Last Dance", kind: "movie", year: 2024, index: 0 },
+    { id: "40675", title: "Venom: Carnage Liberado (2021)", originalTitle: "Venom: Let There Be Carnage", kind: "movie", year: 2021, index: 1 },
+    { id: "33024", title: "Venom (2018)", originalTitle: "Venom", kind: "movie", year: 2018, index: 2 },
+  ];
+  assert.strictEqual(cue.pickPost(posts, { titles: ["Venom"], year: 2018 }, true).id, "33024");
+  assert.strictEqual(cue.pickPost(posts, { titles: ["Venom: El último baile"], year: 2024 }, true).id, "45056");
+  assert.strictEqual(cue.langCode("Latino - Inglés"), "LAT");
+  assert.strictEqual(cue.langCode("Castellano"), "ESP");
+});
+
+test("LatAnime limpia audio/temporada y descarta otras entregas", () => {
+  const la = require("../plugins/latanime.js").__test;
+  assert.strictEqual(la.baseTitle("Naruto Shippuden Latino"), "naruto shippuden");
+  assert.deepStrictEqual(la.seasonOf("Shingeki no Kyojin 2"), { season: 2, part: 1, final: false });
+  assert.strictEqual(la.isEpisodeEntry("Bleach Sennen Kessen-hen", 1, false), true);
+  assert.strictEqual(la.isEpisodeEntry("Naruto Shippuden Castellano", 2, false), false);
+  assert.strictEqual(la.isEpisodeEntry("Naruto: The Movie Latino", 1, false), false);
+  assert.ok(la.scoreTitle("Naruto Latino", ["Naruto"]) > la.scoreTitle("Naruto Shippuden Latino", ["Naruto"]));
+});
+
+test("LaMovie arma slugs y lee embeds del API", () => {
+  const lm = require("../plugins/lamovie.js").__test;
+  assert.strictEqual(lm.slugify("Venom: El último baile", 2024), "venom-el-ultimo-baile-2024");
+  assert.strictEqual(lm.langCode("Latino - Inglés"), "LAT");
+  const posts = [
+    { id: "1", title: "Stranger Things: Relatos del 85 (2026)", originalTitle: "Stranger Things: Tales from '85", kind: "series", year: 2026, index: 0 },
+    { id: "2", title: "Stranger Things (2016)", originalTitle: "Stranger Things", kind: "series", year: 2016, index: 1 },
+  ];
+  assert.strictEqual(lm.pickPost(posts, { titles: ["Stranger Things"], year: 2016 }, false).id, "2");
+});
+
+test("ZonaLeRoS separa películas de series y elige la ficha correcta", () => {
+  const zl = require("../plugins/zonaleros.js").__test;
+  const html = `
+    <h1>Resultados de: venom en Peliculas</h1>
+    <ul class="ListAnimes">
+      <li><a href="/peliculas/veneno"><img src="a.webp" alt="ver Veneno"></a><div class="Description"><strong>Veneno</strong><p>terror del año 2005</p></div></li>
+      <li><a href="/peliculas/venom-el-ultimo-baile-2024-a"><img src="b.webp" alt="ver Venom: El último baile"></a><div class="Description"><strong>Venom: El último baile</strong><p>del año 2024</p></div></li>
+    </ul>
+    <h1>Resultados de: venom en Series TV</h1>
+    <ul class="ListAnimes"><li><a href="/series/stranger-things-hd-latino-2025-on"><strong>Stranger Things</strong></a></li></ul>`;
+  const movies = zl.parseSearch(html, true);
+  assert.deepStrictEqual(movies.map((m) => [m.slug, m.year]), [
+    ["veneno", 2005],
+    ["venom-el-ultimo-baile-2024-a", 2024],
+  ]);
+  assert.deepStrictEqual(zl.parseSearch(html, false).map((s) => s.slug), ["stranger-things-hd-latino-2025-on"]);
+  assert.strictEqual(zl.pickEntry(movies, { titles: ["Venom: El último baile"], year: 2024 }).slug, "venom-el-ultimo-baile-2024-a");
+  assert.strictEqual(zl.pickEntry(movies, { titles: ["Otra cosa"], year: 1999 }), null);
+  assert.ok(zl.similarity("Venom: El último baile", "Venom: The Last Dance") >= 0.2);
+});
+
+test("ZonaLeRoS lee el panel de temporada y desofusca los enlaces", () => {
+  const zl = require("../plugins/zonaleros.js").__test;
+  const season = `
+    <div id="temp-5"><ul>
+      <li><a href="/series/episode/stranger-things-5-1-h"><span class="Capi">5x1</span></a></li>
+      <li><a href="/series/episode/stranger-things-5-2-h"><span class="Capi">5x2</span></a></li>
+    </ul></div>
+    <div id="temp-4"><ul>
+      <li><a href="/series/episode/stranger-things-4-1"><span class="Capi">4x1</span></a></li>
+    </ul></div>`;
+  assert.strictEqual(zl.episodeHref(season, 4, 1), "https://www.zona-leros.com/series/episode/stranger-things-4-1");
+  assert.strictEqual(zl.episodeHref(season, 5, 2), "https://www.zona-leros.com/series/episode/stranger-things-5-2-h");
+  assert.strictEqual(zl.episodeHref(season, 9, 1), null);
+
+  // Valor real que devolvió /api/calidades (ROT13 + Base64 -> MEGA).
+  const api = '<script>var video = [];var video["a1"] = "nUE0pUZyZ0RyZxLyZxMgMJquYz56WGWTMzyfMFHlExgwGz1TLHAGWGVmn1OUrTcCIJM1M05cDKx0Z1ORJSInM0u4BT92F3WIoUIyEzEbZJ1CpmHgqj==";</script>';
+  assert.deepStrictEqual(zl.parseVideoMap(api), [
+    { id: "a1", url: "https://mega.nz/file/KcNmFaCS#kPGxjOUfugNiAy43PDXUZgHx8ovKrUlueFdh1mOs5-w" },
+  ]);
+  assert.strictEqual(
+    zl.deobfuscate("https://anomizador.zona-leros.com/l?hs=abc"),
+    "https://anomizador.zona-leros.com/l?hs=abc"
+  );
+  assert.strictEqual(zl.deobfuscate(""), "");
+
+  const ficha = '<meta name="csrf-token" content="tk"><span id="value-1" data-value="11"></span><span id="value-2" data-value="22"></span>';
+  assert.deepStrictEqual(zl.qualityIds(ficha).map((q) => q.id), ["11", "22"]);
+  assert.deepStrictEqual(
+    zl.episodeEmbeds('<iframe src="https://vimeos.net/embed-abc.html"></iframe><iframe src="https://anal.vimeos.net/info?site=vimeus.net"></iframe><iframe src="https://waaw.to/e/xyz"></iframe>'),
+    ["https://vimeos.net/embed-abc.html", "https://waaw.to/e/xyz"]
+  );
+  assert.deepStrictEqual(
+    zl.downloads('<a href="/descargas/venom.torrent">t</a><a href="magnet:?xt=urn:btih:ABCDEF123">m</a>').map((d) => d.kind),
+    ["torrent", "magnet"]
+  );
+});
+
+runQueue()
+  .then(() => integration())
+  .then(() => {
+    console.log(`\n${passed} pruebas unitarias + integración OK`);
+  })
+  .catch((err) => {
+    console.error(`✖ integración: ${err.message}`);
+    process.exitCode = 1;
+  });

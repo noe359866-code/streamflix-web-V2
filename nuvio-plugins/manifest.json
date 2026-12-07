@@ -1,0 +1,261 @@
+{
+  "name": "Nuvio Latam Plugins",
+  "version": "2.1.0",
+  "scrapers": [
+    {
+      "id": "flixlatam",
+      "name": "FlixLatam",
+      "description": "Películas, series, anime y doramas en español desde flixlatam.com (player cifrado vidurl/embed69).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/flixlatam.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=flixlatam.com&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true,
+      "resources": [
+        "stream",
+        "subtitles"
+      ]
+    },
+    {
+      "id": "moviemaster",
+      "name": "MovieMaster",
+      "description": "Películas y series en latino/castellano/subtitulado desde demo.moviemaster.lat (player propio con PM_UI).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/moviemaster.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=moviemaster.lat&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true,
+      "resources": [
+        "stream",
+        "subtitles"
+      ]
+    },
+    {
+      "id": "pelisjuanita",
+      "name": "PelisJuanita",
+      "description": "Películas y series en español desde pelisjuanita.org (API REST propia + player VideoAPI/Vimeos).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/pelisjuanita.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=pelisjuanita.org&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true,
+      "resources": [
+        "stream",
+        "subtitles"
+      ]
+    },
+    {
+      "id": "youplex",
+      "name": "Youplex",
+      "description": "Películas y series (multi idioma) desde youplex.site; usa su API de scrape y la descifra en el dispositivo.",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/youplex.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=youplex.site&sz=128",
+      "contentLanguage": [
+        "es",
+        "en"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true,
+      "resources": [
+        "stream",
+        "subtitles"
+      ]
+    },
+    {
+      "id": "sololatino",
+      "name": "SoloLatino",
+      "description": "Películas y series en latino/castellano desde sololatino.net (player propio con token + respaldo Embed69).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "resources": [
+        "stream",
+        "subtitles"
+      ],
+      "filename": "providers/sololatino.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=sololatino.net&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true
+    },
+    {
+      "id": "cuevana",
+      "name": "Cuevana 3",
+      "description": "Películas, series y anime desde cuevanas3.pro (API propia /wp-api/v1; players Vimeos, VideoApp, VOE, StreamWish).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "resources": [
+        "stream",
+        "subtitles"
+      ],
+      "filename": "providers/cuevana.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=cuevanas3.pro&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true
+    },
+    {
+      "id": "latanime",
+      "name": "LatAnime",
+      "description": "Anime en latino/castellano/subtitulado desde latanime.org (Filemoon, Doodstream, Lulu, MixDrop, VOE…).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "resources": [
+        "stream",
+        "subtitles"
+      ],
+      "filename": "providers/latanime.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=latanime.org&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true
+    },
+    {
+      "id": "lamovie",
+      "name": "LaMovie",
+      "description": "Películas y series en latino desde lamovie.org (API wp-api, players Vimeos, VideoApp, VOE).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "resources": [
+        "stream",
+        "subtitles"
+      ],
+      "filename": "providers/lamovie.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=lamovie.org&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true
+    },
+    {
+      "id": "zonaleros",
+      "name": "ZonaLeRoS",
+      "description": "Películas, series y anime en latino desde zona-leros.com (player del sitio vía /api/calidades, Vimeos, Netu; también torrents y enlaces MEGA/1fichier).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "resources": [
+        "stream",
+        "subtitles"
+      ],
+      "filename": "providers/zonaleros.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=zona-leros.com&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4",
+        "torrent"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true
+    }
+  ],
+  "description": "9 plugins de Nuvio (películas, series y anime en español) con subtítulos automáticos."
+}
