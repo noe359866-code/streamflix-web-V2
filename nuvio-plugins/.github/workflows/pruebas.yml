@@ -130,9 +130,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then
+          # 200 -> habilitado; 404 -> no habilitado. Cualquier OTRO código
+          # (403/401: el token del job no puede leer /pages) se trata como
+          # "intentar igual": si configure-pages falla, se degrada más abajo.
+          # Sin esta distinción, un token sin `pages: read` dejaría Pages
+          # habilitado sin publicar nunca.
+          code=$(curl -s -o /tmp/pages.json -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages")
+          echo "API /pages -> HTTP $code"
+          if [ "$code" = "200" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
             echo "GitHub Pages está habilitado."
+          elif [ "$code" != "404" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Páginas::No se pudo comprobar (/pages -> $code); se intenta publicar igual."
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             {
@@ -141,7 +154,7 @@ jobs:
               echo "El addon de Nuvio **ya funciona** con la URL raw:"
               echo ""
               echo '```'
-              echo "https://raw.githubusercontent.com/${{ github.repository }}/main/manifest.json"
+              echo "https://raw.githubusercontent.com/${{ github.repository }}/main/nuvio-plugins/manifest.json"
               echo '```'
               echo ""
               echo "Para publicar además en Pages: **Settings → Pages → Build and deployment → Source: GitHub Actions**."
@@ -150,16 +163,39 @@ jobs:
           fi
 
       - name: Configurar Pages
+        id: cfg
         if: steps.pages_check.outputs.enabled == 'true'
+        continue-on-error: true
         uses: actions/configure-pages@v5
 
       - name: Empaquetar el sitio
-        if: steps.pages_check.outputs.enabled == 'true'
+        if: steps.pages_check.outputs.enabled == 'true' && steps.cfg.outcome == 'success'
         uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
       - name: Publicar
         id: deploy
-        if: steps.pages_check.outputs.enabled == 'true'
+        if: steps.pages_check.outputs.enabled == 'true' && steps.cfg.outcome == 'success'
+        continue-on-error: true
         uses: actions/deploy-pages@v5
+
+      # Si no se publicó, que el run NO quede en rojo: las pruebas ya pasaron y
+      # el manifest se sirve igual por raw. Se explica en el resumen.
+      - name: Aviso si no se publicó en Pages
+        if: always() && steps.deploy.outcome != 'success'
+        run: |
+          {
+            echo "## ⚠️ No se publicó en GitHub Pages"
+            echo ""
+            echo "Motivo: Pages no está habilitado o la publicación falló."
+            echo "El addon sigue funcionando con la URL raw:"
+            echo ""
+            echo '```'
+            echo "https://raw.githubusercontent.com/${{ github.repository }}/main/nuvio-plugins/manifest.json"
+            echo '```'
+            echo ""
+            echo "Para publicar: **Settings → Pages → Source: GitHub Actions**."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Pages::No se publicó; se sigue usando la URL raw del manifest."
+          exit 0
