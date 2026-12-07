@@ -158,7 +158,13 @@ function searchProbe(tmdb) {
     if (!res) return "sin respuesta";
     if (!res.ok) return "HTTP " + res.status;
     var urls = (res.text.match(/\/(movie|series)\//gi) || []).length;
-    return "HTTP 200, " + urls + " URLs /movie|/series, " + res.text.length + " bytes";
+    var t = res.text;
+    var sig = [];
+    if (/cloudflare|cf-browser|just a moment|attention required/i.test(t)) sig.push("WAF-Cloudflare");
+    if (/<script[^>]*>\s*window\.__|__NEXT_DATA__|nuxt/i.test(t)) sig.push("app-JS");
+    if (/\/movie\/venom/i.test(t)) sig.push("tiene-slug-venom");
+    if (/alt=["'][^"']*Venom/i.test(t)) sig.push("tiene-alt-Venom");
+    return "HTTP 200, " + urls + " URLs /movie|/series, " + t.length + " bytes [" + (sig.join(",") || "sin señales") + "]";
   }).catch(function (e) {
     return "error: " + e.message;
   });
