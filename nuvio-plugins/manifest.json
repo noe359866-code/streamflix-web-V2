@@ -115,6 +115,34 @@
       ]
     },
     {
+      "id": "cinehax",
+      "name": "CineHax",
+      "description": "Películas y series en latino/castellano/subtitulado desde cinehax.com. Va directo por el id de TMDB y reúne hasta 20 servidores por título (Vimeos, VidHide, StreamWish, VOE, FileMoon, StreamTape).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/cinehax.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=cinehax.com&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true,
+      "resources": [
+        "stream",
+        "subtitles"
+      ]
+    },
+    {
       "id": "sololatino",
       "name": "SoloLatino",
       "description": "Películas y series en latino/castellano desde sololatino.net (player propio con token + respaldo Embed69).",
@@ -256,5 +284,5 @@
       "supportsExternalPlayer": true
     }
   ],
-  "description": "9 plugins de Nuvio (películas, series y anime en español) con subtítulos automáticos."
+  "description": "10 plugins de Nuvio (películas, series y anime en español) con subtítulos automáticos."
 }

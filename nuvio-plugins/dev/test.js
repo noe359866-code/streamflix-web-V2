@@ -26,6 +26,7 @@ const PROVIDERS = [
   "moviemaster",
   "pelisjuanita",
   "videoapp",
+  "cinehax",
   "sololatino",
   "cuevana",
   "latanime",

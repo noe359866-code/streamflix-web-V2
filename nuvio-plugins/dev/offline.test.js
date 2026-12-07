@@ -625,6 +625,49 @@ test("VideoAPI arma las URLs por id de TMDB (película y serie)", () => {
 });
 
 
+test("CineHax arma la ficha por id de TMDB e ignora el slug", () => {
+  const { pageUrlFor } = require("../plugins/cinehax.js").__test;
+  assert.ok(pageUrlFor, "el plugin debe exportar __test.pageUrlFor");
+  assert.strictEqual(
+    pageUrlFor(912649, true),
+    "https://cinehax.com/pelicula/912649-x/"
+  );
+  assert.strictEqual(
+    pageUrlFor(1396, false, 1, 2),
+    "https://cinehax.com/serie/1396-x/temporada-1/episodio-2/"
+  );
+  assert.strictEqual(
+    pageUrlFor(1396, false),
+    "https://cinehax.com/serie/1396-x/temporada-1/episodio-1/"
+  );
+});
+
+test("CineHax saca los reproductores del HTML y descarta la publicidad", () => {
+  const { embedsOf, asUrl, b64decode } = require("../plugins/cinehax.js").__test;
+  const vimeos = "https://vimeos.net/embed-abc123.html";
+  const b64 = Buffer.from(vimeos).toString("base64");
+  assert.strictEqual(b64decode(b64), vimeos, "base64 propio");
+  assert.strictEqual(asUrl(vimeos), vimeos, "url directa");
+  assert.strictEqual(asUrl(b64), vimeos, "url en base64");
+
+  const html = [
+    `<div data-src="${b64}"></div>`,
+    '<iframe src="https://2vidhide.com/e/xyz789"></iframe>',
+    '<a data-player="https://streamwish.to/e/abc">x</a>',
+    '<img src="https://image.tmdb.org/t/p/w500/x.jpg">',
+    '<script src="https://adsanalytics.org/x.js"></script>',
+    '<iframe src="https://cinehax.com/ad"></iframe>',
+  ].join("\n");
+
+  const found = embedsOf(html, "https://cinehax.com/pelicula/1-x/");
+  assert.deepStrictEqual(found, [
+    "https://2vidhide.com/e/xyz789",
+    "https://vimeos.net/embed-abc123.html",
+    "https://streamwish.to/e/abc",
+  ]);
+});
+
+
 /* ------------------------------------------------------------- subtítulos */
 
 const subsLib = require("../lib/subs.js");

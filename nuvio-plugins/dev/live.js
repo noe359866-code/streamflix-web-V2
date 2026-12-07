@@ -38,6 +38,7 @@ const PROVIDERS = {
   flixlatam: "../plugins/flixlatam.js",
   moviemaster: "../plugins/moviemaster.js",
   videoapp: "../plugins/videoapp.js",
+  cinehax: "../plugins/cinehax.js",
 };
 
 // Títulos estables y presentes en todos los catálogos (año + TMDB para series).

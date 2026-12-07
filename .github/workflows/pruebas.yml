@@ -2,7 +2,7 @@ name: Pruebas
 
 # Tres comprobaciones sobre nuvio-plugins/:
 #   build    — compila los 9 providers y falla si queda async/await (Hermes).
-#   test     — 40 pruebas + integraciones sin red, valida el manifest y ejecuta
+#   test     — 42 pruebas + integraciones sin red, valida el manifest y ejecuta
 #              cada provider dentro de QuickJS (el motor real de la app).
 #   publicar — solo en main: deja manifest.json + providers/ en GitHub Pages.
 #
@@ -96,7 +96,7 @@ jobs:
         working-directory: nuvio-plugins
         run: |
           # `tee` deja la salida en el resumen del run: al lanzarlo a mano se
-          # ve el resultado (40 pruebas...) sin abrir los logs.
+          # ve el resultado (42 pruebas...) sin abrir los logs.
           node dev/offline.test.js 2>&1 | tee salida.txt
           {
             echo "## Pruebas sin red"

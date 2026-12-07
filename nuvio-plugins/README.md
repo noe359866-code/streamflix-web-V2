@@ -1,6 +1,6 @@
 # Nuvio Latam Plugins
 
-Plugins (providers) de **Nuvio** para nueve webs en español. Cada provider corre
+Plugins (providers) de **Nuvio** para diez webs en español. Cada provider corre
 dentro de la app (QuickJS/Hermes), recibe el **TMDB ID** del título y devuelve
 los HLS listos para el reproductor nativo, **con subtítulos en español
 adjuntos** (OpenSubtitles v3, sin clave).
@@ -11,6 +11,7 @@ adjuntos** (OpenSubtitles v3, sin clave).
 | `moviemaster` | [demo.moviemaster.lat](https://demo.moviemaster.lat/) | Películas y series | LAT / ESP / SUB | `/search?q=` → `/movie` \| `/series` → `PM_UI` → `/servers` → `/video` → HLS |
 | `pelisjuanita` | [pelisjuanita.org](https://pelisjuanita.org/) | Películas y series | es | `/api/rest/v1/search` → `content` → `episodes` → player `videoapp.mov` → Vimeos/VideoAPI |
 | `videoapp` | [videoapp.mov](https://videoapp.mov/) | Películas y series | LAT | id de TMDB directo → `/e/movie/…` \| `/e/tv/…` → intersticial `#playback` → HLS (sin buscador ni sitio intermedio) |
+| `cinehax` | [cinehax.com](https://cinehax.com/) | Películas y series | LAT / ESP / SUB | id de TMDB directo → ficha → hasta 20 embeds (Vimeos, VidHide, StreamWish, VOE, FileMoon, StreamTape) → HLS |
 | `sololatino` | [sololatino.net](https://sololatino.net/) | Películas y series | LAT / ESP / SUB | `/buscar?q=` → ficha → token de `server-btn` → `POST /api/player-url` (respaldo Embed69) |
 | `cuevana` | [cuevanas3.pro](https://cuevanas3.pro/) | Películas, series y anime | LAT / ESP / SUB | `/wp-api/v1/search` → `player?postId=` → `player.php` → Vimeos/VideoApp/VOE/StreamWish |
 | `latanime` | [latanime.org](https://latanime.org/) | Anime (películas y series) | LAT / ESP / SUB | `/buscar?q=` → `/anime/<slug>` → `/ver/…-episodio-n` → `data-player` (base64) → Filemoon/Dood/Lulu/MixDrop/VOE |
@@ -22,7 +23,7 @@ adjuntos** (OpenSubtitles v3, sin clave).
 
 ## Subtítulos (van con el vídeo)
 
-Los nueve plugins devuelven, además de los streams, la lista de subtítulos:
+Los diez plugins devuelven, además de los streams, la lista de subtítulos:
 
 1. Cada stream lleva `subtitles: [{ url, lang, label }]`, así el reproductor los
    ofrece aunque no tengas add-ons de subtítulos.
@@ -64,7 +65,7 @@ npm install            # esbuild + quickjs-emscripten (ambos de desarrollo)
 npm run build          # plugins/*.js -> providers/*.js (transpila async/await)
 npm run build -- flixlatam
 npm run check          # falla si queda async/await en la salida
-npm test               # sin red: 40 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
+npm test               # sin red: 42 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
 npm run validate       # manifest + bundles: campos, exports y APIs prohibidas
 npm run test:sandbox   # ejecuta cada provider en QuickJS, sin atob/Buffer/process
 npm run test:all       # las tres cosas en orden (lo mismo que corre el CI)
@@ -123,7 +124,7 @@ CDN responde (y si el cuerpo empieza con `#EXTM3U`). `--subs` llama a
 Cada push corre **Pruebas** (`.github/workflows/pruebas.yml`): dos trabajos en
 paralelo, **Compilar providers** (`npm run build` + `npm run check` +
 `npm run validate` + `npm run test:sandbox`) y **Pruebas sin red** (`npm test`:
-40 pruebas). Los dos dejan su salida en el **resumen del run**, así que al
+42 pruebas). Los dos dejan su salida en el **resumen del run**, así que al
 lanzarlo a mano (*Actions → Pruebas → Run workflow*) se ve el resultado sin
 abrir los logs. En `main` se suma **publicar**, que deja `manifest.json` y
 `providers/` en GitHub Pages:
@@ -272,6 +273,13 @@ puede romperse primero:
   formulario `#playback`; tras el POST aparece el `.m3u8` del CDN (y a veces
   exige la cabecera `X-XVS-Playback`, que ya aplica `lib/resolvers.js`). Se
   prueban los dos hosts (`videoapp.mov` y `videoapp.zip`) por si uno cae.
+- **CineHax**: igual que VideoAPI, se indexa por el id de TMDB y **el slug es
+  decorativo** (con `/pelicula/912649-x/` devuelve la ficha correcta), así que
+  tampoco necesita buscador. Su valor es la cantidad de servidores: la ficha de
+  Breaking Bad T1E1 anunciaba 20 entre Vimeos, VidHide, StreamWish, VOE,
+  FileMoon y StreamTape, todos con resolver propio. Los enlaces van en
+  atributos `data-*` (algunos en base64); `embedsOf` los recoge y descarta
+  publicidad y enlaces del propio sitio.
 - **Youplex** (retirado): su backend devolvía `Scraper JSON HTTP 403` con
   `attemptedProviders: []` tanto en películas como en series. La web seguía en
   pie y mostraba la ficha, pero nunca el vídeo, así que se sustituyó por
