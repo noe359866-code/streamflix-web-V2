@@ -196,25 +196,34 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
-/** Prueba de humo en vivo: ¿la ficha por id existe y trae reproductores? */
-function searchProbe(tmdbId, mediaType, season, episode) {
-  var isMovie = !(mediaType === "tv" || mediaType === "series");
-  var url = pageUrlFor(tmdbId || "912649", isMovie, season, episode);
-  return core.request(url, { headers: HEADERS, timeout: 15000 }).then(function (res) {
-    var html = (res && res.text) || "";
-    var embeds = embedsOf(html, url);
-    var signals = [];
-    if (res && res.ok) signals.push("HTTP " + res.status);
-    if (/just a moment|cf-browser-verification|challenge-platform/i.test(html)) signals.push("WAF-Cloudflare");
-    if (embeds.length) signals.push(embeds.length + " embeds");
-    return {
-      ok: !!(res && res.ok) && embeds.length > 0,
-      url: url,
-      bytes: html.length,
-      title: core.titleFromHtml(html),
-      signals: signals,
-    };
-  });
+/** Prueba de humo en vivo (ver nota en videoapp.js: siempre devuelve texto). */
+function searchProbe(tmdb, isMovie, season, episode) {
+  var id = core.tmdbIdOf("", tmdb) || (tmdb && tmdb.id) || "912649";
+  var url = pageUrlFor(id, isMovie !== false, season, episode);
+  return core
+    .request(url, { headers: HEADERS, timeout: 15000, retries: 0 })
+    .then(function (res) {
+      if (!res) return "sin respuesta";
+      if (!res.ok) return "HTTP " + res.status + " (bloqueado o caído)";
+      var html = res.text || "";
+      if (/just a moment|cf-browser-verification|challenge-platform/i.test(html)) {
+        return "HTTP " + res.status + " [WAF-Cloudflare]";
+      }
+      var embeds = embedsOf(html, url);
+      var title = core.titleFromHtml(html);
+      return (
+        "HTTP 200, " +
+        html.length +
+        " bytes" +
+        (title ? ", título '" + title + "'" : "") +
+        ", " +
+        embeds.length +
+        " embeds"
+      );
+    })
+    .catch(function (e) {
+      return "error: " + e.message;
+    });
 }
 
 module.exports = {

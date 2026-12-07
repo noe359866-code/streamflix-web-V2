@@ -2289,26 +2289,23 @@ function getStreams(tmdbId, mediaType, season, episode) {
     return [];
   });
 }
-function searchProbe(tmdbId, mediaType, season, episode) {
-  var isMovie = !(mediaType === "tv" || mediaType === "series");
-  var url = pageUrlFor(tmdbId || "912649", isMovie, season, episode);
-  return core.request(url, { headers: HEADERS, timeout: 15e3 }).then(function(res) {
-    var html = res && res.text || "";
+function searchProbe(tmdb, isMovie, season, episode) {
+  var id = core.tmdbIdOf("", tmdb) || tmdb && tmdb.id || "912649";
+  var url = pageUrlFor(id, isMovie !== false, season, episode);
+  return core.request(url, { headers: HEADERS, timeout: 15e3, retries: 0 }).then(function(res) {
+    if (!res)
+      return "sin respuesta";
+    if (!res.ok)
+      return "HTTP " + res.status + " (bloqueado o ca\xEDdo)";
+    var html = res.text || "";
+    if (/just a moment|cf-browser-verification|challenge-platform/i.test(html)) {
+      return "HTTP " + res.status + " [WAF-Cloudflare]";
+    }
     var embeds = embedsOf(html, url);
-    var signals = [];
-    if (res && res.ok)
-      signals.push("HTTP " + res.status);
-    if (/just a moment|cf-browser-verification|challenge-platform/i.test(html))
-      signals.push("WAF-Cloudflare");
-    if (embeds.length)
-      signals.push(embeds.length + " embeds");
-    return {
-      ok: !!(res && res.ok) && embeds.length > 0,
-      url,
-      bytes: html.length,
-      title: core.titleFromHtml(html),
-      signals
-    };
+    var title = core.titleFromHtml(html);
+    return "HTTP 200, " + html.length + " bytes" + (title ? ", t\xEDtulo '" + title + "'" : "") + ", " + embeds.length + " embeds";
+  }).catch(function(e) {
+    return "error: " + e.message;
   });
 }
 module.exports = {

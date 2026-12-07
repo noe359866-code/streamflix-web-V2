@@ -119,30 +119,36 @@ function getStreams(tmdbId, mediaType, season, episode) {
 }
 
 /**
- * Prueba de humo en vivo: comprueba que el player contesta y que trae el
- * intersticial del que sale el vídeo. No resuelve el m3u8 final (eso lo hace
- * resolvers en las pruebas de integración).
+ * Prueba de humo en vivo. `live.js` la llama con (objeto tmdb, isMovie), así
+ * que se aceptan las dos formas y SIEMPRE se devuelve texto: el diagnóstico va
+ * dentro del mensaje del run y un objeto saldría como "[object Object]".
  */
-function searchProbe(tmdbId, mediaType, season, episode) {
-  var isMovie = !(mediaType === "tv" || mediaType === "series");
-  var url = playerUrlFor(BASE, tmdbId || "550", isMovie, season, episode);
+function searchProbe(tmdb, isMovie) {
+  var id = core.tmdbIdOf("", tmdb) || (tmdb && tmdb.id) || "550";
+  var url = playerUrlFor(BASE, id, isMovie !== false);
   return core
-    .request(url, { headers: { "User-Agent": core.UA }, timeout: 15000 })
+    .request(url, { headers: { "User-Agent": core.UA }, timeout: 15000, retries: 0 })
     .then(function (res) {
-      var html = (res && res.text) || "";
+      if (!res) return "sin respuesta";
+      if (!res.ok) return "HTTP " + res.status + " (bloqueado o caído)";
+      var html = res.text || "";
       var signals = [];
-      if (res && res.ok) signals.push("HTTP " + res.status);
       if (/id=["']playback["']/i.test(html)) signals.push("intersticial-playback");
       if (/<iframe[^>]+src=/i.test(html)) signals.push("iframe");
       if (/\.m3u8/i.test(html)) signals.push("m3u8-directo");
       var title = core.titleFromHtml(html);
-      return {
-        ok: !!(res && res.ok) && signals.length > 0,
-        url: url,
-        bytes: html.length,
-        title: title,
-        signals: signals,
-      };
+      return (
+        "HTTP 200, " +
+        html.length +
+        " bytes" +
+        (title ? ", título '" + title + "'" : "") +
+        " [" +
+        (signals.join(",") || "sin señales") +
+        "]"
+      );
+    })
+    .catch(function (e) {
+      return "error: " + e.message;
     });
 }
 

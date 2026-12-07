@@ -2214,14 +2214,16 @@ function getStreams(tmdbId, mediaType, season, episode) {
     return [];
   });
 }
-function searchProbe(tmdbId, mediaType, season, episode) {
-  var isMovie = !(mediaType === "tv" || mediaType === "series");
-  var url = playerUrlFor(BASE, tmdbId || "550", isMovie, season, episode);
-  return core.request(url, { headers: { "User-Agent": core.UA }, timeout: 15e3 }).then(function(res) {
-    var html = res && res.text || "";
+function searchProbe(tmdb, isMovie) {
+  var id = core.tmdbIdOf("", tmdb) || tmdb && tmdb.id || "550";
+  var url = playerUrlFor(BASE, id, isMovie !== false);
+  return core.request(url, { headers: { "User-Agent": core.UA }, timeout: 15e3, retries: 0 }).then(function(res) {
+    if (!res)
+      return "sin respuesta";
+    if (!res.ok)
+      return "HTTP " + res.status + " (bloqueado o ca\xEDdo)";
+    var html = res.text || "";
     var signals = [];
-    if (res && res.ok)
-      signals.push("HTTP " + res.status);
     if (/id=["']playback["']/i.test(html))
       signals.push("intersticial-playback");
     if (/<iframe[^>]+src=/i.test(html))
@@ -2229,13 +2231,9 @@ function searchProbe(tmdbId, mediaType, season, episode) {
     if (/\.m3u8/i.test(html))
       signals.push("m3u8-directo");
     var title = core.titleFromHtml(html);
-    return {
-      ok: !!(res && res.ok) && signals.length > 0,
-      url,
-      bytes: html.length,
-      title,
-      signals
-    };
+    return "HTTP 200, " + html.length + " bytes" + (title ? ", t\xEDtulo '" + title + "'" : "") + " [" + (signals.join(",") || "sin se\xF1ales") + "]";
+  }).catch(function(e) {
+    return "error: " + e.message;
   });
 }
 module.exports = {
