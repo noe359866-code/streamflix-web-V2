@@ -10,6 +10,13 @@ name: Prueba en vivo
 #     un sitio bloqueado o sin el título cuenta como SKIP.
 #
 # Se puede lanzar a mano: Actions → "Prueba en vivo" → Run workflow.
+#
+# NOTA: GitHub sólo registra los `workflow_dispatch` de la rama por defecto
+# (main). Mientras este archivo viva únicamente en una rama de PR, la pestaña
+# "Run workflow" no aparece: se estrena al mergear a main.
+#
+# Requiere permiso `actions:write` para lanzarlo por API (`gh workflow run`);
+# con el token por defecto de una integración responde 403.
 
 on:
   workflow_dispatch:
