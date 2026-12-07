@@ -19,6 +19,13 @@ name: Prueba en vivo
 # con el token por defecto de una integración responde 403.
 
 on:
+  # Además del botón manual, se dispara al tocar el propio archivo o el script.
+  # Sirve para probarlo desde una rama antes de mergear: `workflow_dispatch`
+  # sólo se registra desde la rama por defecto, pero `push` corre en cualquiera.
+  push:
+    paths:
+      - '.github/workflows/vivo.yml'
+      - 'nuvio-plugins/dev/live.js'
   workflow_dispatch:
     inputs:
       provider:
@@ -73,10 +80,10 @@ jobs:
         working-directory: nuvio-plugins
         # GITHUB_STEP_SUMMARY ya lo define el runner; no se debe redefinir.
         run: |
-          if [ "${{ inputs.provider }}" = "todos" ]; then
+          if [ -z "$PROVIDER" ] || [ "$PROVIDER" = "todos" ]; then
             node dev/live.js
           else
-            node dev/live.js "${{ inputs.provider }}"
+            node dev/live.js "$PROVIDER"
           fi
 
       - name: Guardar la salida
