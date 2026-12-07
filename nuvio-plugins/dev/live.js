@@ -100,8 +100,25 @@ async function runProvider(name) {
       continue;
     }
     if (!streams.length) {
-      // Vacío puede ser: el sitio no tiene el título, o nos bloqueó.
-      record(name, label, "SKIP", `0 streams (${ms} ms) — sitio sin el título o bloqueado`);
+      // Vacío puede ser: el sitio no tiene el título, o nos bloqueó. Antes de
+      // dar SKIP se comprueba si TMDB respondió: sin títulos no se busca nada
+      // y el proveedor devuelve vacío por diseño, no por el sitio.
+      let why = "sitio sin el título o bloqueado";
+      try {
+        const t = await core.tmdbInfo(c.tmdbId, c.mediaType);
+        if (!t || !(t.titles || []).length) {
+          why = "TMDB no devolvió títulos (sin buscar)";
+        } else if (mod.__test && mod.__test.searchProbe) {
+          // Diagnóstico del propio provider: ¿qué devolvió el sitio?
+          const probe = await mod.__test.searchProbe(t, c.mediaType !== "tv");
+          why = "TMDB OK (" + (t.titles[0] || "") + "); " + probe;
+        } else {
+          why = "TMDB OK (" + (t.titles[0] || "") + "); el sitio no dio coincidencia";
+        }
+      } catch (e) {
+        why = "TMDB falló: " + e.message;
+      }
+      record(name, label, "SKIP", `0 streams (${ms} ms) — ${why}`);
       continue;
     }
 

@@ -560,6 +560,26 @@ function getStreams(tmdbId, mediaType, season, episode) {
     });
 }
 
+/**
+ * Diagnóstico para dev/live.js: hace UNA búsqueda real y dice qué pasó.
+ * No se usa en producción; sirve para distinguir "el sitio no tiene el título"
+ * de "el sitio nos bloqueó" o "cambió el HTML de las tarjetas".
+ */
+function searchProbe(tmdb, isMovie) {
+  var query = (core.searchTitles(tmdb) || [])[0] || "";
+  if (!query) return Promise.resolve("sin título que buscar");
+  var url = BASE + "/search?q=" + encodeURIComponent(query);
+  return core.request(url, { headers: HEADERS, timeout: 15000, retries: 0 }).then(function (res) {
+    if (!res) return "sin respuesta";
+    if (!res.ok) return "HTTP " + res.status + " (bloqueado o caído)";
+    var found = parseSearch(res.text, isMovie);
+    var hasCards = /card/i.test(res.text);
+    return "HTTP 200, " + found.length + " tarjetas, 'card' en HTML: " + hasCards;
+  }).catch(function (e) {
+    return "error: " + e.message;
+  });
+}
+
 module.exports = {
   getStreams: getStreams,
   getSubtitles: subs.getSubtitles,
@@ -574,5 +594,6 @@ module.exports = {
     qualityIds: qualityIds,
     episodeEmbeds: episodeEmbeds,
     downloads: downloads,
+    searchProbe: searchProbe,
   },
 };
