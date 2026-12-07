@@ -154,6 +154,16 @@ cuevanas3.pro, pelisjuanita.org… y comprueba que cada stream tenga forma váli
 | **SKIP** | el sitio no tiene el título o bloqueó al runner (WAF/403) — no rompe el job |
 | **FAIL** | excepción de nuestro código o stream mal formado — **sí** rompe el job |
 
+Cuando un provider da 0 streams, el SKIP dice **por qué** (TMDB respondió, el
+sitio devolvió 403, o sirvió una página de Cloudflare), así que se distingue un
+cambio de HTML —que sería un bug nuestro— de un bloqueo del sitio.
+
+Estado real en la última corrida desde Actions: **7 PASS · 11 SKIP · 0 FAIL**.
+Cloudflare bloquea al runner en SoloLatino, ZonaLeRoS, LatAnime y MovieMaster
+(estos sitios sí funcionan desde un navegador normal), y la API externa de
+Youplex está caída. Los providers que resuelven de punta a punta son Cuevana,
+LaMovie, PelisJuanita y FlixLatam (series).
+
 La tabla completa queda en el resumen del run. `SKIP` no es un fallo: el objetivo
 es detectar errores del plugin, no castigar al sitio por su Cloudflare.
 

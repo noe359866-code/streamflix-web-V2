@@ -20,6 +20,10 @@
  * es detectar que *nuestro* código resuelve, no castigar al sitio por su WAF.
  * Un fallo real (excepción, stream mal formado, URL que no es de vídeo) sí
  * falla la ejecución.
+ *
+ * Cuando un provider devuelve 0 streams, el SKIP incluye el porqué: si TMDB
+ * respondió, si la búsqueda dio HTTP 403 (WAF) o si devolvió una página de
+ * Cloudflare. Así se distingue un cambio de HTML (bug nuestro) de un bloqueo.
  */
 
 const core = require("../lib/core.js");
