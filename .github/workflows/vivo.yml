@@ -26,6 +26,7 @@ on:
     paths:
       - '.github/workflows/vivo.yml'
       - 'nuvio-plugins/dev/live.js'
+      - 'nuvio-plugins/plugins/**.js'
   workflow_dispatch:
     inputs:
       provider:
