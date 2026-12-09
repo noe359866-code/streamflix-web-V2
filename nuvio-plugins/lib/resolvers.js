@@ -17,6 +17,11 @@ var cryptoLib = require("./crypto.js");
 
 var UA = core.UA;
 
+/* Cabeceras de reproducción: viven en core.js (makeStream las aplica siempre). */
+var playbackHeaders = core.playbackHeaders;
+var rejectsReferer = core.rejectsReferer;
+var needsReferer = core.needsReferer;
+
 var HOST_LABELS = [
   [/unlimplay/i, "UnLimPlay"],
   [/vimeus/i, "Vimeus"],
@@ -700,10 +705,12 @@ function resolvePacked(embedUrl, label) {
     candidates = candidates.concat(lookupJsonMedia(res.text)).concat(collectMedia(res.text, embedUrl));
     var best = pickBest(candidates.filter(Boolean));
     if (!best) return null;
+    var packedUrl = core.absoluteUrl(embedUrl, best);
     return {
-      url: core.absoluteUrl(embedUrl, best),
-      quality: core.qualityFromUrl(best),
-      headers: { "User-Agent": UA, Referer: embedUrl },
+      url: packedUrl,
+      quality: core.qualityFromUrl(packedUrl),
+      // El CDN de streamwish/filemoon/vidhide exige el Referer del embed.
+      headers: playbackHeaders(packedUrl, null, { referer: embedUrl }),
       server: label || serverLabel(embedUrl),
     };
   });
@@ -723,7 +730,7 @@ function resolveNetu(embedUrl) {
       return {
         url: media[0],
         quality: core.qualityFromUrl(media[0]),
-        headers: { "User-Agent": UA, Referer: embedUrl },
+        headers: playbackHeaders(media[0], null, { referer: embedUrl }),
         server: "Netu",
       };
     }
@@ -731,7 +738,7 @@ function resolveNetu(embedUrl) {
     return {
       url: url,
       quality: core.qualityFromUrl(url),
-      headers: { "User-Agent": UA, Referer: embedUrl },
+      headers: playbackHeaders(url, null, { referer: embedUrl }),
       server: "Netu",
     };
   });
@@ -785,10 +792,11 @@ function resolveGeneric(embedUrl, depth) {
     var html = res.text;
     var direct = pickBest(collectMedia(html, embedUrl).concat(lookupJsonMedia(html)));
     if (direct) {
+      var directUrl = core.absoluteUrl(embedUrl, direct);
       return {
-        url: core.absoluteUrl(embedUrl, direct),
-        quality: core.qualityFromUrl(direct),
-        headers: { "User-Agent": UA, Referer: embedUrl },
+        url: directUrl,
+        quality: core.qualityFromUrl(directUrl),
+        headers: playbackHeaders(directUrl, null, { referer: embedUrl }),
         server: serverLabel(embedUrl),
       };
     }
@@ -797,10 +805,11 @@ function resolveGeneric(embedUrl, depth) {
       for (var i = 0; i < blocks.length; i++) {
         var packed = pickBest(collectMedia(blocks[i], embedUrl));
         if (packed) {
+          var packedUrl = core.absoluteUrl(embedUrl, packed);
           return {
-            url: core.absoluteUrl(embedUrl, packed),
-            quality: core.qualityFromUrl(packed),
-            headers: { "User-Agent": UA, Referer: embedUrl },
+            url: packedUrl,
+            quality: core.qualityFromUrl(packedUrl),
+            headers: playbackHeaders(packedUrl, null, { referer: embedUrl }),
             server: serverLabel(embedUrl),
           };
         }
@@ -862,6 +871,22 @@ function pickBest(list) {
   return ranked[0];
 }
 
+/**
+ * `pickBest` gana el master HLS, pero estos CDN sirven el manifiesto sin
+ * extensión (`/hls2/…/index-v1-a1.m3u8` no siempre aparece): si la URL tiene
+ * pinta de playlist no se degrada a `mp4`, o Nuvio pide un MP4 y el CDN
+ * responde 403/404 al reproductor.
+ */
+function looksLikeHls(url) {
+  var u = String(url || "");
+  return (
+    /\.m3u8(\?|$)/i.test(u) ||
+    /\/(?:hls|hls2|hls3|playlist|master)(?:\/|\?|$)/i.test(u) ||
+    /(?:^|[?&])(?:type|format|ext)=m3u8(?:&|$)/i.test(u) ||
+    /index-v1-a1/i.test(u)
+  );
+}
+
 function detectResolver(url) {
   var u = String(url || "");
   // player.php?server=… de Cuevana: el host visible es el del sitio, así que
@@ -897,6 +922,9 @@ function resolveOne(embedUrl) {
     .then(function (result) {
       if (!result || !result.url) return null;
       if (!/^https?:\/\//i.test(result.url)) return null;
+      // Paso final: la URL del CDN manda. Un resolver que se equivoque de
+      // Referer (de más o de menos) daría 403 al reproducir, no al buscar.
+      result.headers = playbackHeaders(result.url, result.headers);
       return result;
     })
     .catch(function () {
@@ -950,6 +978,9 @@ function resolveEmbedList(embedUrls, options) {
 }
 
 module.exports = {
+  playbackHeaders: playbackHeaders,
+  rejectsReferer: rejectsReferer,
+  needsReferer: needsReferer,
   unpackAll: unpackAll,
   collectMedia: collectMedia,
   serverLabel: serverLabel,
@@ -973,4 +1004,5 @@ module.exports = {
   deriveKey: deriveKey,
   resolveOne: resolveOne,
   resolveEmbedList: resolveEmbedList,
+  looksLikeHls: looksLikeHls,
 };

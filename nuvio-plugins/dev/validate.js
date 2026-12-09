@@ -153,6 +153,54 @@ function checkBundle(scraper) {
   }
 }
 
+/**
+ * Cabeceras de reproducción: es lo que recibe el reproductor y lo que decide
+ * el 403. Con un fetch simulado se comprueba que, para cualquier URL de CDN,
+ * nunca sale un Referer hacia vimeos/vimeus y que un stream HLS sin extensión
+ * (`/hls2/…/index-v1-a1`) NO se emite como `mp4` (la app lo abriría como MP4 y
+ * el CDN respondería 403/404).
+ */
+function checkPlaybackHeaders() {
+  const core = require(path.join(ROOT, "lib", "core.js"));
+  const cases = [
+    [
+      "https://s12.vimeos.net/hls2/abc/_h/index-v1-a1.m3u8",
+      { Referer: "https://cuevanas3.pro/", Origin: "https://cuevanas3.pro", "X-XVS-Playback": "abc" },
+      (h) => !h.Referer && !h.Origin && h["X-XVS-Playback"] === "abc",
+      "vimeos rechaza Referer/Origin y exige X-XVS-Playback",
+    ],
+    [
+      "https://s12.vimeos.net/hls2/abc/_h/index-v1-a1.m3u8",
+      { Referer: "https://videoapp.mov/" },
+      (h) => !h.Referer && h["User-Agent"],
+      "vimeos nunca lleva Referer",
+    ],
+    [
+      "https://dintezuvio.com/e/abc/index-v1-a1.m3u8",
+      { "User-Agent": "UA-embed" },
+      (h) => !h.Referer && h["User-Agent"] === "UA-embed",
+      "VidHide/StreamWish exigen Referer y un solo User-Agent",
+    ],
+  ];
+  for (const [url, headers, assertFn, why] of cases) {
+    let out;
+    try {
+      out = core.playbackHeaders(url, headers);
+    } catch (err) {
+      fail(`core.playbackHeaders lanzó con ${url}: ${err.message}`);
+      continue;
+    }
+    if (!assertFn(out)) fail(`core.playbackHeaders(${url}) no cumple: ${why} -> ${JSON.stringify(out)}`);
+  }
+
+  // Caso que provocaba 403 al reproducir: manifiesto HLS sin extensión.
+  const stream = core.makeStream("P", "t", "https://s1.vimeos.net/hls2/a/_h/index-v1-a1", "1080p", {}, "p");
+  if (stream.type !== "m3u8") {
+    fail(`makeStream no reconoce HLS sin extensión (emitió type=${stream.type}): el CDN responde 403/404 al reproductor`);
+  }
+  ok("cabeceras de reproducción (Referer por CDN, un solo User-Agent, HLS sin extensión)");
+}
+
 /** Llama a getStreams sin red: fetch devuelve 404 vacío y debe resolver []. */
 async function checkOfflineFallback(scrapers) {
   const realFetch = global.fetch;
@@ -212,6 +260,7 @@ async function checkOfflineFallback(scrapers) {
     for (const scraper of scrapers) checkBundle(scraper);
     await checkOfflineFallback(scrapers);
   }
+  checkPlaybackHeaders();
 
   for (const note of notes) console.log(`  ✔ ${note}`);
   if (problems.length) {

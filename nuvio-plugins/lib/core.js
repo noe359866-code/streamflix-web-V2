@@ -503,8 +503,98 @@ function qualityFromUrl(url) {
   return "Auto";
 }
 
+/* ------------------------------------------- cabeceras de reproducción (403) */
+
+/**
+ * Hosts de CDN que RECHAZAN `Referer`/`Origin`: si llegan, responden 403.
+ * vimeos/vimeus validan la firma de la URL y cualquier Referer la invalida.
+ */
+var NO_REFERER_HOSTS = /vimeos|vimeus|vms\.sh/i;
+
+/** Hosts que, al contrario, EXIGEN el `Referer` del sitio del embed. */
+var NEEDS_REFERER_HOSTS =
+  /vidhide|minochinos|dintezuvio|dramiyos|hidephp|vhide|streamwish|hlswish|strwish|hglink|ghbrisk|awish|flaswish|filemoon|moonplayer|filelions|lulustream|luluvdo|waaw|netu|voe|streamtape|strtape|goodstream|vidara/i;
+
+/**
+ * cabeceras de reproducción: LA pieza que decide si el stream da 403.
+ *
+ * El plugin resuelve el `.m3u8` con cabeceras correctas, pero al reproductor de
+ * Nuvio sólo le llega lo que se emite en `stream.headers` (la app lo convierte
+ * en `behaviorHints.proxyHeaders.request` y lo aplica al manifiesto y a cada
+ * segmento). Si ahí sobra un `Referer` (vimeos) o falta (VidHide/StreamWish/
+ * VOE/Netu) el CDN responde **403 al reproducir** aunque la búsqueda haya
+ * funcionado: son dos peticiones distintas.
+ *
+ * Es el único punto donde se decide, para no repetir la regla en cada provider:
+ *   · quita `Referer`/`Origin` en los CDN que los rechazan;
+ *   · deja UN solo `User-Agent` (el que el embed aceptó al resolver);
+ *   · pone el `Referer` del embed sólo donde el CDN lo exige;
+ *   · conserva `X-XVS-Playback` (credencial del vimeos nuevo) y `Cookie`.
+ */
+function playbackHeaders(url, resolvedHeaders, fallback) {
+  var target = String(url || "");
+  var extra = fallback || {};
+  var source = resolvedHeaders || {};
+  var out = {};
+  var key;
+  var referer = "";
+
+  for (key in source) {
+    if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
+    var name = String(key).trim();
+    if (!name) continue;
+    if (/^origin$/i.test(name)) continue; // nunca se reenvía
+    if (/^referer$/i.test(name)) {
+      if (!referer) referer = source[key];
+      continue;
+    }
+    if (/^user-agent$/i.test(name)) continue; // se recompone abajo
+    out[name] = source[key];
+  }
+
+  var ua = "";
+  for (key in source) {
+    if (Object.prototype.hasOwnProperty.call(source, key) && /^user-agent$/i.test(key)) {
+      ua = source[key];
+      break;
+    }
+  }
+  out["User-Agent"] = ua || UA;
+
+  if (!NO_REFERER_HOSTS.test(target)) {
+    if (!referer) referer = extra.referer || "";
+    if (referer) out.Referer = referer;
+  }
+
+  if (extra.cookie && !out.Cookie) out.Cookie = extra.cookie;
+  return out;
+}
+
+/** ¿El CDN de esa URL castiga el Referer? (diagnóstico) */
+function rejectsReferer(url) {
+  return NO_REFERER_HOSTS.test(String(url || ""));
+}
+
+/** ¿El CDN de esa URL exige un Referer de sitio? (diagnóstico) */
+function needsReferer(url) {
+  return NEEDS_REFERER_HOSTS.test(String(url || ""));
+}
+
+/**
+ * ¿Es una playlist HLS? No basta con `.m3u8`: vimeos/vimeus y varios CDN
+ * sirven el manifiesto en rutas sin extensión (`/hls2/<id>/_h/index-v1-a1`,
+ * `?type=m3u8`, `/playlist/…`). Sin detectarlas `makeStream` emitía el stream
+ * como `mp4`, Nuvio lo abría como MP4 y el CDN respondía 403/404 al
+ * reproductor aunque el scraping hubiera funcionado.
+ */
 function isHls(url) {
-  return /\.m3u8(\?|$)/i.test(String(url || ""));
+  var u = String(url || "");
+  return (
+    /\.m3u8(\?|$)/i.test(u) ||
+    /\/(?:hls|hls2|hls3|playlist|master)(?:\/|\?|$)/i.test(u) ||
+    /(?:^|[?&])(?:type|format|ext)=m3u8(?:&|$)/i.test(u) ||
+    /index-v1-a1/i.test(u)
+  );
 }
 
 /** Extrae el id de TMDB de "tmdb:123", "123" o de un contexto con tmdbId. */
@@ -527,12 +617,16 @@ function makeStream(name, title, url, quality, headers, providerId) {
   if (isHls(url)) type = "m3u8";
   else if (/\.mkv(\?|$)/i.test(String(url || ""))) type = "mkv";
   else if (/^magnet:/i.test(String(url || "")) || /\.torrent(\?|$)/i.test(String(url || ""))) type = "torrent";
+  // Punto único: ninguna cabecera prohibida (Referer en vimeos) ni User-Agent
+  // duplicado sale al reproductor. Si el provider pasó un Referer de más, el
+  // CDN daba 403 al reproducir aunque el scraping hubiera funcionado.
+  var playHeaders = headers && type !== "torrent" ? playbackHeaders(url, headers) : headers || {};
   var stream = {
     name: name,
     title: title,
     url: url,
     quality: quality || qualityFromUrl(url),
-    headers: headers || {},
+    headers: playHeaders,
     type: type,
   };
   if (providerId) stream.provider = providerId;
@@ -586,5 +680,8 @@ module.exports = {
   qualityFromUrl: qualityFromUrl,
   isHls: isHls,
   makeStream: makeStream,
+  playbackHeaders: playbackHeaders,
+  rejectsReferer: rejectsReferer,
+  needsReferer: needsReferer,
   dedupe: dedupe,
 };
