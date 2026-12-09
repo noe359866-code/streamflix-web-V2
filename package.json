@@ -1,14 +1,14 @@
 {
-  "name": "streamflix-web-v2-beamup",
-  "version": "1.0.0",
+  "name": "nuvio-latam-plugins-workspace",
+  "version": "0.0.2",
   "private": true,
-  "description": "Shim de despliegue BeamUp: instala y arranca Hydra (stremio-kdramahls/) con el buildpack Node de Heroku.",
-  "engines": {
-    "node": "22.x"
-  },
+  "description": "Providers de Nuvio en español latino.",
   "scripts": {
-    "heroku-postbuild": "npm --prefix stremio-kdramahls install --no-audit --no-fund",
-    "start": "node stremio-kdramahls/server.js",
-    "test": "npm --prefix stremio-kdramahls test"
+    "build": "npm --prefix nuvio-plugins run build",
+    "check": "npm --prefix nuvio-plugins run check",
+    "test": "npm --prefix nuvio-plugins test",
+    "validate": "npm --prefix nuvio-plugins run validate",
+    "test:sandbox": "npm --prefix nuvio-plugins run test:sandbox",
+    "test:all": "npm --prefix nuvio-plugins run test:all"
   }
 }
