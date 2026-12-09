@@ -1,8 +1,8 @@
 {
   "name": "nuvio-latam-plugins",
-  "version": "1.0.0",
+  "version": "0.0.2",
   "private": true,
-  "description": "Plugins (providers) de Nuvio en español latino para 10 sitios: FlixLatam, MovieMaster, PelisJuanita, VideoAPI, CineHax, SoloLatino, Cuevana 3, LatAnime, LaMovie y ZonaLeRoS",
+  "description": "Plugins (providers) de Nuvio en español latino para 13 sitios: FlixLatam, MovieMaster, PelisJuanita, VideoAPI, CineHax, SoloLatino, Cuevana 3, LatAnime, LaMovie, ZonaLeRoS, Hackstore, Gnula y Cinecalidad",
   "license": "MIT",
   "scripts": {
     "build": "node build.js",
@@ -10,13 +10,13 @@
     "check": "node build.js --check",
     "test": "node dev/offline.test.js",
     "serve": "node dev/serve.js",
-    "test:live": "node dev/test.js",
+    "test:live": "npm run build && node dev/test.js",
     "test:sandbox": "node dev/sandbox.js",
     "validate": "node dev/validate.js",
-    "test:all": "node dev/offline.test.js && node dev/validate.js && node dev/sandbox.js"
+    "test:all": "npm run build && npm run check && npm test && npm run validate && npm run test:sandbox"
   },
   "devDependencies": {
-    "esbuild": "0.20.2",
+    "esbuild": "^0.28.2",
     "quickjs-emscripten": "0.31.0"
   }
 }

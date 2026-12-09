@@ -98,21 +98,15 @@ Además, la clave de TMDB ahora se lee de `globalThis.TMDB_API_KEY` —la que
 inyecta la app— con la de reserva como respaldo, en lugar de una constante
 propia que tapaba la del usuario.
 
-### Lo que NO es un fallo nuestro (SKIP del CI)
+### Cómo interpretar la prueba en vivo
 
-`Prueba en vivo` da **9 PASS · 11 SKIP · 0 FAIL**. Los SKIP son bloqueos del
-sitio, no bugs:
-
-| Provider | Estado | Motivo |
-|---|---|---|
-| Cuevana 3, LaMovie, PelisJuanita, VideoAPI | PASS | resuelven HLS de punta a punta |
-| FlixLatam | PASS en series | en películas el WAF de Cloudflare cambia según IP |
-| CineHax, MovieMaster | SKIP | `HTTP 200 [WAF-Cloudflare]` |
-| SoloLatino, ZonaLeRoS, LatAnime | SKIP | `HTTP 403` al runner de GitHub |
-
-Esos sitios **sí** abren desde un navegador o un teléfono normal: el datacenter
-de GitHub está en listas de bloqueo. Si un provider falla sólo en la app, el
-sitio de referencia sigue siendo el run de `Prueba en vivo`.
+Los resultados de `Prueba en vivo` cambian entre ejecuciones porque dependen
+del catálogo, disponibilidad y filtros anti-bot de cada sitio. **SKIP** significa
+que el título no está disponible o que el sitio bloqueó al runner; no demuestra
+por sí solo un error del provider. **FAIL** indica una excepción o un stream
+mal formado y sí requiere revisar el código. Consulta el resumen del run más
+reciente para ver el estado actual de cada sitio; no se mantienen cifras
+históricas como si fueran resultados vigentes.
 
 ### Cómo instalar (la otra mitad del problema)
 
@@ -124,9 +118,9 @@ teléfono:
 https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/nuvio-plugins/manifest.json
 ```
 
-GitHub Pages sigue **desactivado** en este repo (`noe359866-code.github.io/…`
-da 404), así que la URL `github.io` no sirve: usa la de `raw`. El repositorio es
-público, así que `raw` responde sin token.
+La URL `raw` de arriba es la ruta canónica para este repositorio y no depende
+de que GitHub Pages esté habilitado. El workflow detecta si Pages está
+configurado y publica una copia allí cuando está disponible.
 
 ## Instalación en Nuvio
 
@@ -137,7 +131,7 @@ build propio), no en la de Play Store/App Store.
 2. En Nuvio: **Ajustes → Contenido y descubrimiento → Plugins → Añadir repositorio**.
 3. Pega la URL del manifest:
    ```
-   https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/nuvio-plugins/manifest.json
+   https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/manifest.json
    ```
    (ajusta la rama y la ruta según dónde quede la carpeta).
 4. Refresca el repositorio y **activa los providers** que quieras (el manifest
@@ -159,7 +153,7 @@ npm run check          # falla si queda async/await en la salida
 npm test               # sin red: 58 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
 npm run validate       # manifest + bundles: campos, exports y APIs prohibidas
 npm run test:sandbox   # ejecuta cada provider en QuickJS, sin atob/Buffer/process
-npm run test:all       # las tres cosas en orden (lo mismo que corre el CI)
+npm run test:all       # build + check + unitarias + validación + QuickJS
 npm run serve          # http://0.0.0.0:3000/manifest.json para el Plugin Tester
 node dev/live.js       # EN VIVO contra los sitios (necesita red; ver más abajo)
 ```
@@ -215,7 +209,7 @@ CDN responde (y si el cuerpo empieza con `#EXTM3U`). `--subs` llama a
 Cada push corre **Pruebas** (`.github/workflows/pruebas.yml`): dos trabajos en
 paralelo, **Compilar providers** (`npm run build` + `npm run check` +
 `npm run validate` + `npm run test:sandbox`) y **Pruebas sin red** (`npm test`:
-42 pruebas). Los dos dejan su salida en el **resumen del run**, así que al
+58 pruebas). Los dos dejan su salida en el **resumen del run**, así que al
 lanzarlo a mano (*Actions → Pruebas → Run workflow*) se ve el resultado sin
 abrir los logs. En `main` se suma **publicar**, que deja `manifest.json` y
 `providers/` en GitHub Pages:
@@ -232,7 +226,7 @@ y estable, pero no detecta que un sitio cambie su HTML. Para eso está
 (*Actions → Prueba en vivo → Run workflow*, opcionalmente con un solo provider):
 
 ```bash
-node dev/live.js              # los 9 providers
+node dev/live.js              # los 13 providers
 node dev/live.js cuevana      # uno solo
 ```
 
@@ -250,15 +244,9 @@ Cuando un provider da 0 streams, el SKIP dice **por qué** (TMDB respondió, el
 sitio devolvió 403, o sirvió una página de Cloudflare), así que se distingue un
 cambio de HTML —que sería un bug nuestro— de un bloqueo del sitio.
 
-Estado real en la última corrida desde Actions: **9 PASS · 11 SKIP · 0 FAIL** (v2.1.0; la v2.2.0 corrige CineHax y el Embed69 de FlixLatam, ver *Diagnóstico*).
-Cloudflare bloquea al runner en SoloLatino, ZonaLeRoS, LatAnime, MovieMaster y
-CineHax (estos sitios sí funcionan desde un navegador normal; en el caso de
-CineHax el run lo dice explícitamente: `HTTP 200 [WAF-Cloudflare]`). Los
-providers que resuelven de punta a punta son Cuevana, LaMovie, PelisJuanita,
-FlixLatam (series) y VideoAPI.
-
-La tabla completa queda en el resumen del run. `SKIP` no es un fallo: el objetivo
-es detectar errores del plugin, no castigar al sitio por su Cloudflare.
+La tabla completa queda en el resumen de cada run. `SKIP` no es un fallo:
+el objetivo es detectar errores del plugin, no castigar a un sitio por sus
+bloqueos, ausencia del título o caídas temporales.
 
 Para que Pages funcione: **Settings → Pages → Build and deployment → Source:
 GitHub Actions** (una sola vez). Si no está habilitado, el trabajo **publicar**

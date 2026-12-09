@@ -50,7 +50,6 @@ on:
           - hackstore
           - gnula
           - cinecalidad
-          - youplex
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -85,6 +84,8 @@ jobs:
 
       - name: Prueba en vivo
         working-directory: nuvio-plugins
+        env:
+          PROVIDER: ${{ github.event.inputs.provider }}
         # GITHUB_STEP_SUMMARY ya lo define el runner; no se debe redefinir.
         run: |
           if [ -z "$PROVIDER" ] || [ "$PROVIDER" = "todos" ]; then

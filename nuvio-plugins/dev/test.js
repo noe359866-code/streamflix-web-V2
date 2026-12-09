@@ -21,18 +21,11 @@ const opt = (name, fallback) => {
 };
 const has = (name) => args.includes(`--${name}`);
 
-const PROVIDERS = [
-  "flixlatam",
-  "moviemaster",
-  "pelisjuanita",
-  "videoapp",
-  "cinehax",
-  "sololatino",
-  "cuevana",
-  "latanime",
-  "lamovie",
-  "zonaleros",
-];
+// Mantén la prueba en vivo alineada con el manifiesto: si se agrega un
+// provider activo, queda incluido automáticamente sin duplicar su ID aquí.
+const PROVIDERS = require("../manifest.json").scrapers
+  .filter((scraper) => scraper.enabled !== false)
+  .map((scraper) => scraper.id);
 const only = opt("provider", null);
 const runAll = has("all") || !only;
 const tmdbId = opt("id", "550");

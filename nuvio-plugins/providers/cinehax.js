@@ -1,7 +1,11 @@
 /* cinehax — plugin de Nuvio. Generado por build.js, no editar a mano. */
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
-  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
 };
 
 // lib/core.js
@@ -17,8 +21,7 @@ var require_core = __commonJS({
     var DEFAULT_TIMEOUT = 15e3;
     function log() {
       var parts = [];
-      for (var i = 0; i < arguments.length; i++)
-        parts.push(String(arguments[i]));
+      for (var i = 0; i < arguments.length; i++) parts.push(String(arguments[i]));
       try {
         console.log(parts.join(" "));
       } catch (e) {
@@ -34,27 +37,23 @@ var require_core = __commonJS({
       });
     }
     function withTimeout(promise, ms, fallback) {
-      if (typeof setTimeout === "undefined")
-        return promise;
+      if (typeof setTimeout === "undefined") return promise;
       return new Promise(function(resolve, reject) {
         var settled = false;
         var timer = setTimeout(function() {
-          if (settled)
-            return;
+          if (settled) return;
           settled = true;
           resolve(fallback === void 0 ? null : fallback);
         }, ms);
         promise.then(
           function(value) {
-            if (settled)
-              return;
+            if (settled) return;
             settled = true;
             clearTimeout(timer);
             resolve(value);
           },
           function(err) {
-            if (settled)
-              return;
+            if (settled) return;
             settled = true;
             clearTimeout(timer);
             reject(err);
@@ -66,11 +65,9 @@ var require_core = __commonJS({
       var out = {};
       for (var i = 0; i < arguments.length; i++) {
         var src = arguments[i];
-        if (!src)
-          continue;
+        if (!src) continue;
         for (var key in src) {
-          if (Object.prototype.hasOwnProperty.call(src, key))
-            out[key] = src[key];
+          if (Object.prototype.hasOwnProperty.call(src, key)) out[key] = src[key];
         }
       }
       return out;
@@ -99,8 +96,7 @@ var require_core = __commonJS({
         },
         guard: function(promise, fallback) {
           var left = this.left();
-          if (left <= 0)
-            return Promise.resolve(fallback);
+          if (left <= 0) return Promise.resolve(fallback);
           return withTimeout(promise, left, fallback);
         }
       };
@@ -117,8 +113,7 @@ var require_core = __commonJS({
         o.headers
       );
       var init = { method: o.method || "GET", headers, redirect: "follow" };
-      if (o.body !== void 0 && o.body !== null)
-        init.body = o.body;
+      if (o.body !== void 0 && o.body !== null) init.body = o.body;
       var retries = o.retries === void 0 ? 1 : o.retries;
       var timeout = o.timeout || DEFAULT_TIMEOUT;
       var attempt = 0;
@@ -139,8 +134,7 @@ var require_core = __commonJS({
           return { ok: false, status: 0, url, text: "", headers: null };
         };
         var retryOrFail = function() {
-          if (attempt <= retries)
-            return sleep(350 * attempt).then(once);
+          if (attempt <= retries) return sleep(350 * attempt).then(once);
           return failed();
         };
         return withTimeout(
@@ -154,16 +148,14 @@ var require_core = __commonJS({
         });
       }
       return once().catch(function(err) {
-        if (attempt <= retries)
-          return sleep(350 * attempt).then(once);
+        if (attempt <= retries) return sleep(350 * attempt).then(once);
         log("[http] error", url, err && err.message);
         return { ok: false, status: 0, url, text: "", headers: null };
       });
     }
     function requestJson(url, opts) {
       return request(url, opts).then(function(res) {
-        if (!res.ok || !res.text)
-          return null;
+        if (!res.ok || !res.text) return null;
         try {
           return JSON.parse(res.text);
         } catch (e) {
@@ -177,15 +169,11 @@ var require_core = __commonJS({
     }
     function absoluteUrl(base, relative) {
       var value = String(relative || "").trim();
-      if (!value)
-        return "";
-      if (/^https?:\/\//i.test(value))
-        return value;
-      if (value.indexOf("//") === 0)
-        return "https:" + value;
+      if (!value) return "";
+      if (/^https?:\/\//i.test(value)) return value;
+      if (value.indexOf("//") === 0) return "https:" + value;
       var origin = originOf(base);
-      if (value.charAt(0) === "/")
-        return origin + value;
+      if (value.charAt(0) === "/") return origin + value;
       var clean = String(base || "").split("?")[0].split("#")[0];
       var slash = clean.lastIndexOf("/");
       return clean.slice(0, slash + 1) + value;
@@ -216,8 +204,7 @@ var require_core = __commonJS({
         "i"
       );
       var m = String(html || "").match(re);
-      if (m)
-        return decodeEntities(m[1]);
+      if (m) return decodeEntities(m[1]);
       var re2 = new RegExp(
         `<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']` + property + `["']`,
         "i"
@@ -227,25 +214,20 @@ var require_core = __commonJS({
     }
     function titleFromHtml(html) {
       var og = metaContent(html, "og:title");
-      if (og)
-        return cleanTitle(og);
+      if (og) return cleanTitle(og);
       var m = String(html || "").match(/<title[^>]*>([\s\S]*?)<\/title>/i);
       return m ? cleanTitle(m[1]) : "";
     }
     function scoreCandidate(candidate, tmdb, isMovie) {
       var score = 0;
       var name = normalize(candidate.title);
-      if (!name)
-        return -1;
-      if (candidate.kind && isMovie && candidate.kind !== "movie")
-        score -= 25;
-      if (candidate.kind && !isMovie && candidate.kind !== "series")
-        score -= 25;
+      if (!name) return -1;
+      if (candidate.kind && isMovie && candidate.kind !== "movie") score -= 25;
+      if (candidate.kind && !isMovie && candidate.kind !== "series") score -= 25;
       var titles = tmdb.titles || [];
       for (var i = 0; i < titles.length; i++) {
         var q = normalize(titles[i]);
-        if (!q)
-          continue;
+        if (!q) continue;
         if (name === q) {
           score += 100;
           break;
@@ -256,18 +238,13 @@ var require_core = __commonJS({
           score += 25;
         }
       }
-      if (score <= 0)
-        return -1;
+      if (score <= 0) return -1;
       var diff = Math.abs((tmdb.year || 0) - (candidate.year || 0));
       if (tmdb.year && candidate.year) {
-        if (diff === 0)
-          score += 60;
-        else if (diff === 1)
-          score += 30;
-        else if (diff <= 2)
-          score += 5;
-        else
-          score -= 30;
+        if (diff === 0) score += 60;
+        else if (diff === 1) score += 30;
+        else if (diff <= 2) score += 5;
+        else score -= 30;
       }
       score += Math.max(0, 12 - (candidate.index || 0) * 2);
       return score;
@@ -284,8 +261,7 @@ var require_core = __commonJS({
           best = item;
         }
       }
-      if (best && bestScore >= (minScore === void 0 ? 40 : minScore))
-        return best;
+      if (best && bestScore >= (minScore === void 0 ? 40 : minScore)) return best;
       return null;
     }
     var TMDB_CACHE = {};
@@ -307,20 +283,16 @@ var require_core = __commonJS({
         var titles = [];
         var push = function(value) {
           var text = String(value || "").trim();
-          if (!text)
-            return;
+          if (!text) return;
           for (var i2 = 0; i2 < titles.length; i2++) {
-            if (normalize(titles[i2]) === normalize(text))
-              return;
+            if (normalize(titles[i2]) === normalize(text)) return;
           }
-          if (titles.length < 8)
-            titles.push(text);
+          if (titles.length < 8) titles.push(text);
         };
         push(data.title || data.name);
         push(data.original_title || data.original_name);
         var alt = data.alternative_titles && (data.alternative_titles.titles || data.alternative_titles.results) || [];
-        for (var i = 0; i < alt.length; i++)
-          push(alt[i] && alt[i].title);
+        for (var i = 0; i < alt.length; i++) push(alt[i] && alt[i].title);
         var info = {
           titles,
           year: yearOf(data.release_date || data.first_air_date),
@@ -330,8 +302,7 @@ var require_core = __commonJS({
         };
         var keys = [];
         for (var key in TMDB_CACHE) {
-          if (Object.prototype.hasOwnProperty.call(TMDB_CACHE, key))
-            keys.push(key);
+          if (Object.prototype.hasOwnProperty.call(TMDB_CACHE, key)) keys.push(key);
         }
         if (keys.length >= TMDB_CACHE_MAX) {
           delete TMDB_CACHE[keys[0]];
@@ -343,8 +314,7 @@ var require_core = __commonJS({
       });
     }
     function searchTitles(tmdb, fallbackTitle) {
-      if (tmdb && tmdb.titles && tmdb.titles.length)
-        return tmdb.titles.slice(0, 5);
+      if (tmdb && tmdb.titles && tmdb.titles.length) return tmdb.titles.slice(0, 5);
       return fallbackTitle ? [fallbackTitle] : [];
     }
     function extractCards(html, opts) {
@@ -357,33 +327,27 @@ var require_core = __commonJS({
       while ((m = re.exec(text)) !== null) {
         var href = decodeEntities(m[1]);
         var kind = options.kindOf ? options.kindOf(href) : null;
-        if (!kind)
-          continue;
+        if (!kind) continue;
         var clean = href.split("#")[0].split("?")[0].replace(/\/+$/, "");
         var slug = clean.split("/").pop();
-        if (!slug || seen[slug])
-          continue;
+        if (!slug || seen[slug]) continue;
         seen[slug] = true;
         var from = Math.max(0, m.index - 400);
         var windowText = text.slice(from, m.index + (options.window || 900));
         var title = stripTags(m[2] || "");
         if (!title) {
           var heading = windowText.match(/<h[1-6][^>]*>([\s\S]{0,200}?)<\/h[1-6]>/i);
-          if (heading)
-            title = stripTags(heading[1]);
+          if (heading) title = stripTags(heading[1]);
         }
         if (!title) {
           var img = windowText.match(/<img[^>]+alt=["']([^"']+)["']/i);
-          if (img)
-            title = decodeEntities(img[1]);
+          if (img) title = decodeEntities(img[1]);
         }
         if (!title) {
           var attr = m[0].match(/title=["']([^"']+)["']/i);
-          if (attr)
-            title = decodeEntities(attr[1]);
+          if (attr) title = decodeEntities(attr[1]);
         }
-        if (!title)
-          title = slug.replace(/-[A-Za-z0-9]{6}$/, "").replace(/-\d{4}$/, "").replace(/[-_]/g, " ");
+        if (!title) title = slug.replace(/-[A-Za-z0-9]{6}$/, "").replace(/-\d{4}$/, "").replace(/[-_]/g, " ");
         var aheadText = text.slice(m.index, m.index + (options.window || 900));
         var yearMatch = aheadText.match(/\b(19|20)\d{2}\b/);
         if (!yearMatch) {
@@ -404,17 +368,12 @@ var require_core = __commonJS({
     }
     function qualityFromUrl(url) {
       var m = String(url || "").match(/[_\-\/\.](\d{3,4})p(?:[_\-\/\.]|$)/i);
-      if (m)
-        return m[1] + "p";
+      if (m) return m[1] + "p";
       var s = String(url || "").toLowerCase();
-      if (s.indexOf("2160") >= 0 || s.indexOf("4k") >= 0)
-        return "4K";
-      if (s.indexOf("1080") >= 0)
-        return "1080p";
-      if (s.indexOf("720") >= 0)
-        return "720p";
-      if (s.indexOf("480") >= 0)
-        return "480p";
+      if (s.indexOf("2160") >= 0 || s.indexOf("4k") >= 0) return "4K";
+      if (s.indexOf("1080") >= 0) return "1080p";
+      if (s.indexOf("720") >= 0) return "720p";
+      if (s.indexOf("480") >= 0) return "480p";
       return "Auto";
     }
     function isHls(url) {
@@ -423,19 +382,15 @@ var require_core = __commonJS({
     function tmdbIdOf(id, context) {
       var raw = String(context && context.tmdbId || id || "");
       var direct = raw.match(/^tmdb:(\d+)/i) || raw.match(/^(\d+)$/);
-      if (direct)
-        return direct[1];
+      if (direct) return direct[1];
       var anywhere = raw.match(/tmdb:(\d+)/i);
       return anywhere ? anywhere[1] : "";
     }
     function makeStream(name, title, url, quality, headers, providerId) {
       var type = "mp4";
-      if (isHls(url))
-        type = "m3u8";
-      else if (/\.mkv(\?|$)/i.test(String(url || "")))
-        type = "mkv";
-      else if (/^magnet:/i.test(String(url || "")) || /\.torrent(\?|$)/i.test(String(url || "")))
-        type = "torrent";
+      if (isHls(url)) type = "m3u8";
+      else if (/\.mkv(\?|$)/i.test(String(url || ""))) type = "mkv";
+      else if (/^magnet:/i.test(String(url || "")) || /\.torrent(\?|$)/i.test(String(url || ""))) type = "torrent";
       var stream = {
         name,
         title,
@@ -444,8 +399,7 @@ var require_core = __commonJS({
         headers: headers || {},
         type
       };
-      if (providerId)
-        stream.provider = providerId;
+      if (providerId) stream.provider = providerId;
       return stream;
     }
     function dedupe(streams) {
@@ -453,11 +407,9 @@ var require_core = __commonJS({
       var out = [];
       for (var i = 0; i < (streams || []).length; i++) {
         var stream = streams[i];
-        if (!stream || !stream.url)
-          continue;
+        if (!stream || !stream.url) continue;
         var key = String(stream.url).split("|")[0];
-        if (seen[key])
-          continue;
+        if (seen[key]) continue;
         seen[key] = true;
         out.push(stream);
       }
@@ -511,11 +463,9 @@ var require_crypto = __commonJS({
       var bits = 0;
       for (var i = 0; i < clean.length; i++) {
         var ch = clean.charAt(i);
-        if (ch === "=")
-          break;
+        if (ch === "=") break;
         var value = B64_CHARS.indexOf(ch);
-        if (value === -1)
-          continue;
+        if (value === -1) continue;
         buffer = buffer << 6 | value;
         bits += 6;
         if (bits >= 8) {
@@ -548,10 +498,8 @@ var require_crypto = __commonJS({
       var out = "";
       for (var i = 0; i < bytes.length; i++) {
         var b = bytes[i];
-        if (b < 128)
-          out += String.fromCharCode(b);
-        else if (b < 224)
-          out += String.fromCharCode((b & 31) << 6 | bytes[++i] & 63);
+        if (b < 128) out += String.fromCharCode(b);
+        else if (b < 224) out += String.fromCharCode((b & 31) << 6 | bytes[++i] & 63);
         else if (b < 240) {
           out += String.fromCharCode((b & 15) << 12 | (bytes[++i] & 63) << 6 | bytes[++i] & 63);
         } else {
@@ -566,8 +514,7 @@ var require_crypto = __commonJS({
       var out = [];
       for (var i = 0; i < str.length; i++) {
         var code = str.charCodeAt(i);
-        if (code < 128)
-          out.push(code);
+        if (code < 128) out.push(code);
         else if (code < 2048) {
           out.push(192 | code >> 6, 128 | code & 63);
         } else if (code >= 55296 && code <= 56319) {
@@ -591,8 +538,7 @@ var require_crypto = __commonJS({
     function hexToBytes(hex) {
       var clean = String(hex || "");
       var out = [];
-      for (var i = 0; i + 1 < clean.length; i += 2)
-        out.push(parseInt(clean.substr(i, 2), 16));
+      for (var i = 0; i + 1 < clean.length; i += 2) out.push(parseInt(clean.substr(i, 2), 16));
       return out;
     }
     var SHA_K = [
@@ -668,8 +614,7 @@ var require_crypto = __commonJS({
       var total = bytes.length + 9;
       var blocks = Math.ceil(total / 64);
       var padded = new Uint8Array(blocks * 64);
-      for (var i = 0; i < bytes.length; i++)
-        padded[i] = bytes[i] & 255;
+      for (var i = 0; i < bytes.length; i++) padded[i] = bytes[i] & 255;
       padded[bytes.length] = 128;
       var high = Math.floor(bitLen / 4294967296);
       var low = bitLen >>> 0;
@@ -1000,24 +945,21 @@ var require_crypto = __commonJS({
       var x = a & 255;
       var y = b & 255;
       while (y) {
-        if (y & 1)
-          result ^= x;
+        if (y & 1) result ^= x;
         x = xtime(x);
         y >>= 1;
       }
       return result & 255;
     }
     (function buildInvSbox() {
-      for (var i = 0; i < 256; i++)
-        INV_SBOX[SBOX[i]] = i;
+      for (var i = 0; i < 256; i++) INV_SBOX[SBOX[i]] = i;
     })();
     function expandKey(key) {
       var keyBytes = key.slice(0, 32);
       var Nk = 8;
       var Nr = 14;
       var expanded = new Uint8Array(16 * (Nr + 1));
-      for (var i = 0; i < keyBytes.length; i++)
-        expanded[i] = keyBytes[i];
+      for (var i = 0; i < keyBytes.length; i++) expanded[i] = keyBytes[i];
       var rconIndex = 0;
       for (var i2 = 32; i2 < expanded.length; i2 += 4) {
         var temp = [expanded[i2 - 4], expanded[i2 - 3], expanded[i2 - 2], expanded[i2 - 1]];
@@ -1042,8 +984,7 @@ var require_crypto = __commonJS({
       return { roundKeys: expanded, rounds: Nr };
     }
     function addRoundKey(state, keys, offset) {
-      for (var i = 0; i < 16; i++)
-        state[i] ^= keys[offset + i];
+      for (var i = 0; i < 16; i++) state[i] ^= keys[offset + i];
     }
     function invShiftRows(state) {
       var tmp;
@@ -1065,8 +1006,7 @@ var require_crypto = __commonJS({
       state[15] = tmp;
     }
     function invSubBytes(state) {
-      for (var i = 0; i < 16; i++)
-        state[i] = INV_SBOX[state[i]];
+      for (var i = 0; i < 16; i++) state[i] = INV_SBOX[state[i]];
     }
     function invMixColumns(state) {
       for (var c = 0; c < 4; c++) {
@@ -1081,8 +1021,7 @@ var require_crypto = __commonJS({
     function decryptBlock(block, expanded) {
       var keys = expanded.roundKeys;
       var state = new Uint8Array(16);
-      for (var i = 0; i < 16; i++)
-        state[i] = block[i];
+      for (var i = 0; i < 16; i++) state[i] = block[i];
       addRoundKey(state, keys, expanded.rounds * 16);
       for (var round = expanded.rounds - 1; round >= 1; round--) {
         invShiftRows(state);
@@ -1103,8 +1042,7 @@ var require_crypto = __commonJS({
         for (var off = 0; off + 16 <= cipherBytes.length; off += 16) {
           var block = cipherBytes.slice(off, off + 16);
           var plain = decryptBlock(block, expanded);
-          for (var i = 0; i < 16; i++)
-            out.push(plain[i] ^ prev[i]);
+          for (var i = 0; i < 16; i++) out.push(plain[i] ^ prev[i]);
           prev = block;
         }
         if (out.length) {
@@ -1117,8 +1055,7 @@ var require_crypto = __commonJS({
                 break;
               }
             }
-            if (valid)
-              out = out.slice(0, out.length - pad);
+            if (valid) out = out.slice(0, out.length - pad);
           }
         }
         return out;
@@ -1130,13 +1067,11 @@ var require_crypto = __commonJS({
       try {
         var key = typeof keyHexOrBytes === "string" ? hexToBytes(keyHexOrBytes) : keyHexOrBytes;
         var raw = b64ToBytes(cipherText);
-        if (!raw || raw.length < 32)
-          return null;
+        if (!raw || raw.length < 32) return null;
         var iv = raw.slice(0, 16);
         var body = raw.slice(16);
         var plain = aesCbcDecrypt(body, key, iv);
-        if (!plain)
-          return null;
+        if (!plain) return null;
         return bytesToUtf8(plain).replace(/\u0060/g, "").trim();
       } catch (e) {
         return null;
@@ -1144,8 +1079,7 @@ var require_crypto = __commonJS({
     }
     function hmacSha256Hex(secret, message) {
       var key = utf8ToBytes(secret);
-      if (key.length > 64)
-        key = sha256Bytes(key);
+      if (key.length > 64) key = sha256Bytes(key);
       var ipad = [];
       var opad = [];
       for (var i = 0; i < 64; i++) {
@@ -1216,12 +1150,10 @@ var require_resolvers = __commonJS({
     function serverLabel(url) {
       var host = String(url || "");
       for (var i = 0; i < HOST_LABELS.length; i++) {
-        if (HOST_LABELS[i][0].test(host))
-          return HOST_LABELS[i][1];
+        if (HOST_LABELS[i][0].test(host)) return HOST_LABELS[i][1];
       }
       var m = host.match(/^https?:\/\/([^\/]+)/i);
-      if (!m)
-        return "Online";
+      if (!m) return "Online";
       var parts = m[1].replace(/^www\./, "").split(".");
       return parts.length > 1 ? parts[parts.length - 2] : m[1];
     }
@@ -1236,20 +1168,17 @@ var require_resolvers = __commonJS({
       var value = 0;
       for (var i = 0; i < word.length; i++) {
         var digit = alphabet.indexOf(word.charAt(i));
-        if (digit < 0)
-          return -1;
+        if (digit < 0) return -1;
         value = value * radix + digit;
       }
       return value;
     }
     function unpackPayload(payload, radix, dictionary) {
-      if (!payload || !(radix >= 2 && radix <= 95) || !dictionary || !dictionary.length)
-        return "";
+      if (!payload || !(radix >= 2 && radix <= 95) || !dictionary || !dictionary.length) return "";
       try {
         return String(payload).replace(/\b[a-zA-Z0-9_$]+\b/g, function(word) {
           var index = unbase(word, radix);
-          if (index >= 0 && index < dictionary.length && dictionary[index])
-            return dictionary[index];
+          if (index >= 0 && index < dictionary.length && dictionary[index]) return dictionary[index];
           return word;
         });
       } catch (e) {
@@ -1259,8 +1188,7 @@ var require_resolvers = __commonJS({
     function unpackAll(html) {
       var src = String(html || "");
       var out = [];
-      if (!/eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e/i.test(src))
-        return out;
+      if (!/eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e/i.test(src)) return out;
       var patterns = [
         /\}\('([\s\S]*?)',(\d+),(\d+),'([\s\S]*?)'\.split\('\|'\)/g,
         /\}\("([\s\S]*?)",(\d+),(\d+),"([\s\S]*?)"\.split\("\|"\)/g,
@@ -1270,14 +1198,11 @@ var require_resolvers = __commonJS({
         var re = patterns[p];
         var m;
         while ((m = re.exec(src)) !== null) {
-          if (m[0].length > 8e5)
-            continue;
+          if (m[0].length > 8e5) continue;
           var payload = m[1].replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
           var unpacked = unpackPayload(payload, parseInt(m[2], 10), m[4].split("|"));
-          if (unpacked && out.indexOf(unpacked) === -1)
-            out.push(unpacked);
-          if (out.length >= 4)
-            return out;
+          if (unpacked && out.indexOf(unpacked) === -1) out.push(unpacked);
+          if (out.length >= 4) return out;
         }
       }
       return out;
@@ -1289,13 +1214,10 @@ var require_resolvers = __commonJS({
       var m;
       while ((m = re.exec(raw)) !== null) {
         var url = m[1] || m[2];
-        if (!url)
-          continue;
+        if (!url) continue;
         var abs = core2.absoluteUrl(base, url);
-        if (abs && found.indexOf(abs) === -1)
-          found.push(abs);
-        if (found.length >= 12)
-          break;
+        if (abs && found.indexOf(abs) === -1) found.push(abs);
+        if (found.length >= 12) break;
       }
       return found;
     }
@@ -1305,8 +1227,7 @@ var require_resolvers = __commonJS({
       var re = /"(?:file|src|hls\d?|hls|m3u8|url|source)"\s*:\s*"([^"]+\.(?:m3u8|mp4|mkv)[^"]*)"/gi;
       var m;
       while ((m = re.exec(raw)) !== null) {
-        if (out.indexOf(m[1]) === -1)
-          out.push(m[1]);
+        if (out.indexOf(m[1]) === -1) out.push(m[1]);
       }
       return out;
     }
@@ -1324,11 +1245,9 @@ var require_resolvers = __commonJS({
       var from = -1;
       for (var s = 0; s < starts.length && from === -1; s++) {
         var found = text.indexOf(starts[s]);
-        if (found !== -1)
-          from = text.indexOf("[", found);
+        if (found !== -1) from = text.indexOf("[", found);
       }
-      if (from === -1)
-        return null;
+      if (from === -1) return null;
       var depth = 0;
       var inString = false;
       var quote = "";
@@ -1336,12 +1255,9 @@ var require_resolvers = __commonJS({
       for (var i = from; i < text.length && i < from + 8e5; i++) {
         var ch = text.charAt(i);
         if (inString) {
-          if (escaped)
-            escaped = false;
-          else if (ch === "\\")
-            escaped = true;
-          else if (ch === quote)
-            inString = false;
+          if (escaped) escaped = false;
+          else if (ch === "\\") escaped = true;
+          else if (ch === quote) inString = false;
           continue;
         }
         if (ch === '"' || ch === "'") {
@@ -1349,8 +1265,7 @@ var require_resolvers = __commonJS({
           quote = ch;
           continue;
         }
-        if (ch === "[")
-          depth += 1;
+        if (ch === "[") depth += 1;
         else if (ch === "]") {
           depth -= 1;
           if (depth === 0) {
@@ -1376,8 +1291,7 @@ var require_resolvers = __commonJS({
       var powSalt = text.match(/POW_SALT\s*=\s*['"]([^'"]+)['"]/);
       if (powChallenge && powDifficulty && powSalt) {
         var zeros = "";
-        for (var i = 0; i < parseInt(powDifficulty[1], 10); i++)
-          zeros += "0";
+        for (var i = 0; i < parseInt(powDifficulty[1], 10); i++) zeros += "0";
         for (var nonce = 0; nonce < 3e5; nonce++) {
           if (cryptoLib.sha256Hex(powChallenge[1] + nonce).indexOf(zeros) === 0) {
             return cryptoLib.sha256Bytes(cryptoLib.utf8ToBytes(powChallenge[1] + nonce + powSalt[1]));
@@ -1389,27 +1303,22 @@ var require_resolvers = __commonJS({
     function parseVidurlPage(html, options) {
       var opts = options || {};
       var dataLink = extractDataLink(html);
-      if (!dataLink)
-        return [];
+      if (!dataLink) return [];
       var key = deriveKey(html);
-      if (!key)
-        return [];
+      if (!key) return [];
       var d = 0;
       var z = 0;
       var out = [];
       for (var f = 0; f < dataLink.length; f++) {
         var entry = dataLink[f];
-        if (!entry || typeof entry !== "object")
-          continue;
+        if (!entry || typeof entry !== "object") continue;
         var blocks = [entry.sortedEmbeds, entry.embeds, entry.downloadEmbeds];
         for (var l = 0; l < blocks.length; l++) {
           var list = blocks[l];
-          if (!list || typeof list.length !== "number")
-            continue;
+          if (!list || typeof list.length !== "number") continue;
           for (var e = 0; e < list.length; e++) {
             var embed = list[e];
-            if (!embed || typeof embed !== "object" || !embed.link)
-              continue;
+            if (!embed || typeof embed !== "object" || !embed.link) continue;
             if (embed.type && embed.type !== "video") {
               d += 1;
               continue;
@@ -1438,22 +1347,18 @@ var require_resolvers = __commonJS({
       var languages = {};
       var liRe = /<li[^>]*class=["']SLD_[A-Z]["'][^>]*data-lang=["'](\d+)["'][^>]*>\s*<img[^>]*\/lang\/([A-Z]+)\.png/g;
       var m;
-      while ((m = liRe.exec(text)) !== null)
-        languages[m[1]] = m[2];
+      while ((m = liRe.exec(text)) !== null) languages[m[1]] = m[2];
       var out = [];
       var seen = {};
       var playRe = /playServerVast\(\s*['"]([^'"]+)['"]\s*\)[^>]*?data-lang=["'](\d+)["']/g;
       while ((m = playRe.exec(text)) !== null) {
         var url = core2.decodeEntities(m[1]).replace(/\\\//g, "/");
-        if (!/^https?:\/\//i.test(url) || seen[url])
-          continue;
+        if (!/^https?:\/\//i.test(url) || seen[url]) continue;
         seen[url] = true;
         var host = String(url).replace(/^https?:\/\/([^/]+).*$/i, "$1");
         var server = host;
-        if (/vidhide/i.test(host))
-          server = "vidhide";
-        else if (/streamwish|hglink|vibuxer/i.test(host))
-          server = "streamwish";
+        if (/vidhide/i.test(host)) server = "vidhide";
+        else if (/streamwish|hglink|vibuxer/i.test(host)) server = "streamwish";
         out.push({ language: languages[m[2]] || "LAT", server, url });
       }
       return out;
@@ -1461,15 +1366,13 @@ var require_resolvers = __commonJS({
     function normalizeStreamwish(url) {
       var text = String(url || "");
       var m = text.match(/^https?:\/\/(?:[a-z0-9-]+\.)*(?:streamwish|hglink|hlswish|strwish|awish|flaswish)\.[a-z]+\/(?:e|f|v)\/([A-Za-z0-9]+)/i);
-      if (!m)
-        return url;
+      if (!m) return url;
       return "https://vibuxer.com/e/" + m[1];
     }
     function resolveVidurlPage(url, options) {
       var opts = options || {};
       return core2.request(url, { headers: { "User-Agent": UA, Referer: core2.originOf(url) + "/" }, timeout: 15e3 }).then(function(res) {
-        if (!res.ok || !res.text)
-          return [];
+        if (!res.ok || !res.text) return [];
         var embeds = res.text.indexOf("dataLink") !== -1 ? parseVidurlPage(res.text) : [];
         if (!embeds.length) {
           var videoEmbeds = parseVideoPage(res.text);
@@ -1477,12 +1380,10 @@ var require_resolvers = __commonJS({
             return { link: normalizeStreamwish(e.url), lang: e.language, server: e.server };
           });
         }
-        if (!embeds.length)
-          return [];
+        if (!embeds.length) return [];
         var links = [];
         for (var i = 0; i < embeds.length && links.length < 8; i++) {
-          if (links.indexOf(embeds[i].link) === -1)
-            links.push(embeds[i].link);
+          if (links.indexOf(embeds[i].link) === -1) links.push(embeds[i].link);
         }
         return resolveEmbedList(links, {
           concurrency: opts.concurrency || 4,
@@ -1494,8 +1395,7 @@ var require_resolvers = __commonJS({
     }
     function resolveVidhide(embedUrl) {
       return core2.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14e3 }).then(function(res) {
-        if (!res.ok || !res.text)
-          return null;
+        if (!res.ok || !res.text) return null;
         var blocks = unpackAll(res.text);
         var candidates = [];
         for (var i = 0; i < blocks.length; i++) {
@@ -1512,8 +1412,7 @@ var require_resolvers = __commonJS({
         candidates = candidates.concat(collectMedia(res.text, embedUrl));
         candidates = candidates.filter(Boolean);
         var best = pickBest(candidates);
-        if (!best)
-          return null;
+        if (!best) return null;
         return {
           url: core2.absoluteUrl(embedUrl, best),
           quality: core2.qualityFromUrl(best),
@@ -1525,44 +1424,35 @@ var require_resolvers = __commonJS({
     var NO_REFERER = { "User-Agent": UA };
     function vimeosFromHtml(html, baseUrl) {
       var grant = readGrant(html);
-      if (grant)
-        return videoAppStream(baseUrl, grant.url, grant.credential);
+      if (grant) return videoAppStream(baseUrl, grant.url, grant.credential);
       var blocks = unpackAll(html);
       var candidates = [];
-      for (var i = 0; i < blocks.length; i++)
-        candidates = candidates.concat(collectMedia(blocks[i], baseUrl));
+      for (var i = 0; i < blocks.length; i++) candidates = candidates.concat(collectMedia(blocks[i], baseUrl));
       candidates = candidates.concat(lookupJsonMedia(html)).concat(collectMedia(html, baseUrl));
       var best = pickBest(candidates.filter(Boolean));
-      if (!best)
-        return null;
+      if (!best) return null;
       return videoAppStream(baseUrl, best, null);
     }
     function resolveVimeos(embedUrl) {
       return core2.request(embedUrl, { headers: { "User-Agent": UA }, timeout: 14e3 }).then(function(res) {
-        if (!res.ok || !res.text)
-          return null;
+        if (!res.ok || !res.text) return null;
         var direct = vimeosFromHtml(res.text, embedUrl);
-        if (direct)
-          return direct;
+        if (direct) return direct;
         var posted = submitPlaybackForm(res.text, embedUrl);
-        if (!posted)
-          return null;
+        if (!posted) return null;
         return posted.then(function(r2) {
-          if (!r2 || !r2.ok || !r2.text)
-            return null;
+          if (!r2 || !r2.ok || !r2.text) return null;
           return vimeosFromHtml(r2.text, embedUrl);
         });
       });
     }
     function resolveVimeusPayload(embedUrl) {
       return core2.request(embedUrl, { headers: { "User-Agent": UA }, timeout: 14e3 }).then(function(res) {
-        if (!res.ok || !res.text)
-          return null;
+        if (!res.ok || !res.text) return null;
         var m = res.text.match(
           /<script[^>]*type=["']text\/json["'][^>]*id=["']data["'][^>]*>([\s\S]*?)<\/script>/i
         );
-        if (!m)
-          return null;
+        if (!m) return null;
         var payload = null;
         try {
           payload = JSON.parse(m[1]);
@@ -1573,19 +1463,14 @@ var require_resolvers = __commonJS({
         var inner = [];
         for (var i = 0; i < list.length && inner.length < 4; i++) {
           var url = String(list[i] && list[i].url || "");
-          if (!/^https?:\/\//i.test(url))
-            continue;
-          if (/vimeus/i.test(url))
-            continue;
-          if (inner.indexOf(url) === -1)
-            inner.push(url);
+          if (!/^https?:\/\//i.test(url)) continue;
+          if (/vimeus/i.test(url)) continue;
+          if (inner.indexOf(url) === -1) inner.push(url);
         }
-        if (!inner.length)
-          return null;
+        if (!inner.length) return null;
         return resolveEmbedList(inner, { concurrency: 2, budgetMs: 14e3 }).then(function(resolved) {
           var first = (resolved || [])[0];
-          if (!first)
-            return null;
+          if (!first) return null;
           return {
             url: first.url,
             quality: first.quality || core2.qualityFromUrl(first.url),
@@ -1598,8 +1483,7 @@ var require_resolvers = __commonJS({
     function resolveUnlimplay(embedUrl) {
       var noRef = { "User-Agent": UA };
       return core2.request(embedUrl, { headers: noRef, timeout: 14e3 }).then(function(res) {
-        if (!res.ok || !res.text)
-          return null;
+        if (!res.ok || !res.text) return null;
         var html = res.text;
         var direct = pickBest(collectMedia(html, embedUrl).concat(lookupJsonMedia(html)));
         if (direct && !/unlimplay\.com/i.test(direct)) {
@@ -1615,8 +1499,7 @@ var require_resolvers = __commonJS({
         var m;
         while ((m = urlRe.exec(html)) !== null) {
           var found = m[0].replace(/\\\//g, "/").replace(/[",]+$/, "");
-          if (known.indexOf(found) === -1)
-            known.push(found);
+          if (known.indexOf(found) === -1) known.push(found);
         }
         var api = unlimplayApiFor(embedUrl);
         var fromApi = api ? core2.requestJson(api, { timeout: 9e3, retries: 0, headers: { Accept: "application/json", "User-Agent": UA } }).then(function(data) {
@@ -1624,8 +1507,7 @@ var require_resolvers = __commonJS({
           var list = data && data.sources || [];
           for (var i = 0; i < list.length; i++) {
             var item = list[i] || {};
-            if (item.url && /^https?:\/\//i.test(item.url) && out.indexOf(item.url) === -1)
-              out.push(item.url);
+            if (item.url && /^https?:\/\//i.test(item.url) && out.indexOf(item.url) === -1) out.push(item.url);
           }
           return out;
         }).catch(function() {
@@ -1634,15 +1516,12 @@ var require_resolvers = __commonJS({
         return fromApi.then(function(apiLinks) {
           var links = known.slice(0, 6);
           for (var i = 0; i < apiLinks.length && links.length < 8; i++) {
-            if (links.indexOf(apiLinks[i]) === -1)
-              links.push(apiLinks[i]);
+            if (links.indexOf(apiLinks[i]) === -1) links.push(apiLinks[i]);
           }
-          if (!links.length)
-            return null;
+          if (!links.length) return null;
           return resolveEmbedList(links, { concurrency: 3, budgetMs: 16e3 }).then(function(resolved) {
             var first = (resolved || [])[0];
-            if (!first)
-              return null;
+            if (!first) return null;
             return {
               url: first.url,
               quality: first.quality || core2.qualityFromUrl(first.url),
@@ -1657,30 +1536,24 @@ var require_resolvers = __commonJS({
       var m = String(embedUrl || "").match(
         /unlimplay\.[a-z]+\/(?:f\/)?embed\/(movie|tv|anime|novel|wwe)\/([^/?#]+)(?:\/(\d+)\/(\d+))?/i
       );
-      if (!m)
-        return "";
+      if (!m) return "";
       return "https://unlimplay.com/api/v1/" + m[1].toLowerCase() + "/" + m[2] + (m[3] && m[4] ? "/" + m[3] + "/" + m[4] : "");
     }
     function resolveVideoApp(embedUrl) {
       var noRef = { "User-Agent": UA };
       return core2.request(embedUrl, { headers: noRef, timeout: 14e3 }).then(function(res) {
-        if (!res.ok || !res.text)
-          return null;
+        if (!res.ok || !res.text) return null;
         var direct = pickBest(collectMedia(res.text, embedUrl).concat(lookupJsonMedia(res.text)));
-        if (direct)
-          return videoAppStream(embedUrl, direct, null);
-        if (/id=["']playback["']/i.test(res.text))
-          return finishVideoApp(res.text, embedUrl);
+        if (direct) return videoAppStream(embedUrl, direct, null);
+        if (/id=["']playback["']/i.test(res.text)) return finishVideoApp(res.text, embedUrl);
         var iframe = res.text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
         if (!iframe) {
           var grant0 = readGrant(res.text);
-          if (grant0)
-            return videoAppStream(embedUrl, grant0.url, grant0.credential);
+          if (grant0) return videoAppStream(embedUrl, grant0.url, grant0.credential);
           return null;
         }
         var innerUrl = core2.absoluteUrl(embedUrl, core2.decodeEntities(iframe[1]));
-        if (!innerUrl)
-          return null;
+        if (!innerUrl) return null;
         var origin = "";
         try {
           origin = embedUrl.replace(/^(https?:\/\/[^/]+).*$/i, "$1") + "/";
@@ -1688,24 +1561,20 @@ var require_resolvers = __commonJS({
           origin = "";
         }
         return core2.request(innerUrl, { headers: { "User-Agent": UA, Referer: origin }, timeout: 14e3 }).then(function(inner) {
-          if (!inner.ok || !inner.text)
-            return null;
+          if (!inner.ok || !inner.text) return null;
           return finishVideoApp(inner.text, innerUrl);
         });
       });
     }
     function finishVideoApp(html, baseUrl) {
       var grant = readGrant(html);
-      if (grant)
-        return videoAppStream(baseUrl, grant.url, grant.credential);
+      if (grant) return videoAppStream(baseUrl, grant.url, grant.credential);
       var posted = submitPlaybackForm(html, baseUrl);
       if (posted) {
         return posted.then(function(r3) {
-          if (!r3 || !r3.ok || !r3.text)
-            return null;
+          if (!r3 || !r3.ok || !r3.text) return null;
           var g2 = readGrant(r3.text);
-          if (g2)
-            return videoAppStream(baseUrl, g2.url, g2.credential);
+          if (g2) return videoAppStream(baseUrl, g2.url, g2.credential);
           var media = pickBest(collectMedia(r3.text, baseUrl).concat(lookupJsonMedia(r3.text)));
           return media ? videoAppStream(baseUrl, media, null) : null;
         });
@@ -1715,16 +1584,14 @@ var require_resolvers = __commonJS({
     }
     function submitPlaybackForm(html, pageUrl) {
       var form = String(html || "").match(/<form[^>]*id=["']playback["'][^>]*>([\s\S]*?)<\/form>/i);
-      if (!form)
-        return null;
+      if (!form) return null;
       var action = (form[0].match(/action=["']([^"']+)["']/i) || [])[1] || pageUrl;
       var pairs = [];
       var inputRe = /<input\b[^>]*>/gi;
       var input;
       while ((input = inputRe.exec(form[1])) !== null) {
         var name = (input[0].match(/name=["']([^"']*)["']/i) || [])[1];
-        if (!name)
-          continue;
+        if (!name) continue;
         var value = (input[0].match(/value=["']([^"']*)["']/i) || [])[1] || "";
         pairs.push(encodeURIComponent(name) + "=" + encodeURIComponent(core2.decodeEntities(value)));
       }
@@ -1751,15 +1618,13 @@ var require_resolvers = __commonJS({
       var text = String(html || "");
       var credential = (text.match(/"credential"\s*:\s*"([0-9a-f]{64})"/i) || [])[1];
       var url = (text.match(/"url"\s*:\s*"([^"]+\.m3u8[^"]*)"/i) || [])[1];
-      if (!url)
-        return null;
+      if (!url) return null;
       return { credential: credential || null, url: core2.decodeEntities(url).replace(/\\\//g, "/") };
     }
     function normalizeVimeosHost(url) {
       var u = String(url || "");
       var re = /https?:\/\/(?:[a-zA-Z0-9_.-]+\.)?vimeos\.(?:zip|net)/i;
-      if (!re.test(u))
-        return u;
+      if (!re.test(u)) return u;
       var srv = (u.match(/[?&]srv=(s\d+)/i) || [])[1];
       if (srv) {
         return u.replace(re, "https://" + srv.toLowerCase() + ".vimeos.net");
@@ -1769,8 +1634,7 @@ var require_resolvers = __commonJS({
     function videoAppStream(baseUrl, mediaUrl, credential) {
       var url = normalizeVimeosHost(core2.absoluteUrl(baseUrl, mediaUrl));
       var headers = { "User-Agent": UA };
-      if (credential)
-        headers["X-XVS-Playback"] = credential;
+      if (credential) headers["X-XVS-Playback"] = credential;
       return {
         url,
         quality: core2.qualityFromUrl(url),
@@ -1782,8 +1646,7 @@ var require_resolvers = __commonJS({
       var out = {};
       for (var key in base) {
         if (Object.prototype.hasOwnProperty.call(base, key)) {
-          if (/^referer$|^origin$/i.test(key))
-            continue;
+          if (/^referer$|^origin$/i.test(key)) continue;
           out[key] = base[key];
         }
       }
@@ -1791,8 +1654,7 @@ var require_resolvers = __commonJS({
     }
     function resolvePacked(embedUrl, label) {
       return core2.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14e3 }).then(function(res) {
-        if (!res.ok || !res.text)
-          return null;
+        if (!res.ok || !res.text) return null;
         var blocks = unpackAll(res.text);
         var candidates = [];
         for (var i = 0; i < blocks.length; i++) {
@@ -1800,8 +1662,7 @@ var require_resolvers = __commonJS({
         }
         candidates = candidates.concat(lookupJsonMedia(res.text)).concat(collectMedia(res.text, embedUrl));
         var best = pickBest(candidates.filter(Boolean));
-        if (!best)
-          return null;
+        if (!best) return null;
         return {
           url: core2.absoluteUrl(embedUrl, best),
           quality: core2.qualityFromUrl(best),
@@ -1812,14 +1673,12 @@ var require_resolvers = __commonJS({
     }
     function resolveNetu(embedUrl) {
       return core2.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14e3 }).then(function(res) {
-        if (!res.ok || !res.text)
-          return null;
+        if (!res.ok || !res.text) return null;
         var text = res.text.replace(/\\\//g, "/");
         var m = text.match(/src\s*:\s*['"]([^'"]*\.m3u8[^'"]*)['"]/i) || text.match(/hls\s*:\s*['"]([^'"]*\.m3u8[^'"]*)['"]/i) || text.match(/['"](\/\/[^'"]*\.m3u8[^'"]*)['"]/i);
         if (!m) {
           var media = collectMedia(text, embedUrl);
-          if (!media.length)
-            return null;
+          if (!media.length) return null;
           return {
             url: media[0],
             quality: core2.qualityFromUrl(media[0]),
@@ -1838,14 +1697,12 @@ var require_resolvers = __commonJS({
     }
     function resolveVoe(embedUrl) {
       return core2.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14e3 }).then(function(res) {
-        if (!res.ok || !res.text)
-          return null;
+        if (!res.ok || !res.text) return null;
         var text = res.text.replace(/\\\//g, "/");
         var redirect = text.match(/window\.location\.href\s*=\s*['"]([^'"]+)['"]/i);
         if (redirect && redirect[1] !== embedUrl) {
           return core2.request(redirect[1], { headers: headersFor(embedUrl), timeout: 14e3 }).then(function(second) {
-            if (!second.ok || !second.text)
-              return null;
+            if (!second.ok || !second.text) return null;
             return pickVoeUrl(second.text.replace(/\\\//g, "/"), redirect[1]);
           });
         }
@@ -1859,14 +1716,11 @@ var require_resolvers = __commonJS({
       var url = m ? m[1] : null;
       if (!url) {
         var media = collectMedia(text, base);
-        if (!media.length)
-          return null;
+        if (!media.length) return null;
         url = media[0];
       }
-      if (url.indexOf("//") === 0)
-        url = "https:" + url;
-      else
-        url = core2.absoluteUrl(base, url);
+      if (url.indexOf("//") === 0) url = "https:" + url;
+      else url = core2.absoluteUrl(base, url);
       return {
         url,
         quality: core2.qualityFromUrl(url),
@@ -1877,8 +1731,7 @@ var require_resolvers = __commonJS({
     function resolveGeneric(embedUrl, depth) {
       var level = depth === void 0 ? 1 : depth;
       return core2.request(embedUrl, { headers: headersFor(embedUrl), timeout: 14e3 }).then(function(res) {
-        if (!res.ok || !res.text)
-          return null;
+        if (!res.ok || !res.text) return null;
         var html = res.text;
         var direct = pickBest(collectMedia(html, embedUrl).concat(lookupJsonMedia(html)));
         if (direct) {
@@ -1927,8 +1780,7 @@ var require_resolvers = __commonJS({
           var iframe = html.match(/<iframe[^>]+src=["']([^"']+)["']/i);
           if (iframe) {
             var nested = core2.absoluteUrl(embedUrl, iframe[1]);
-            if (nested && nested !== embedUrl)
-              return resolveGeneric(nested, level - 1);
+            if (nested && nested !== embedUrl) return resolveGeneric(nested, level - 1);
           }
         }
         return null;
@@ -1938,19 +1790,14 @@ var require_resolvers = __commonJS({
       var urls = (list || []).filter(function(u) {
         return u && typeof u === "string" && /^https?:\/\//i.test(u);
       });
-      if (!urls.length)
-        return null;
+      if (!urls.length) return null;
       var ranked = urls.slice().sort(function(a, b) {
         var score = function(u) {
           var s = 0;
-          if (/\.m3u8/i.test(u))
-            s += 100;
-          if (/master|playlist|\/hls\//i.test(u))
-            s += 10;
-          if (/(^|\D)(2160|1080)p?/i.test(u))
-            s += 8;
-          if (/\.(mp4|mkv)/i.test(u))
-            s += 3;
+          if (/\.m3u8/i.test(u)) s += 100;
+          if (/master|playlist|\/hls\//i.test(u)) s += 10;
+          if (/(^|\D)(2160|1080)p?/i.test(u)) s += 8;
+          if (/\.(mp4|mkv)/i.test(u)) s += 3;
           return s;
         };
         return score(b) - score(a);
@@ -1960,24 +1807,15 @@ var require_resolvers = __commonJS({
     function detectResolver(url) {
       var u = String(url || "");
       var serverParam = (u.match(/[?&]server=([^&]+)/i) || [])[1] || "";
-      if (/^videoapp/i.test(serverParam))
-        return resolveVideoApp;
-      if (/^vimeos/i.test(serverParam))
-        return resolveVimeos;
-      if (/videoapp\.(mov|zip|com\/e)/i.test(u))
-        return resolveVideoApp;
-      if (/unlimplay/i.test(u))
-        return resolveUnlimplay;
-      if (/vimeus/i.test(u))
-        return resolveVimeusPayload;
-      if (/vimeos/i.test(u))
-        return resolveVimeos;
-      if (/vidhide|minochinos|dintezuvio|dramiyos|hidephp|vhide/i.test(u))
-        return resolveVidhide;
-      if (/waaw|netu/i.test(u))
-        return resolveNetu;
-      if (/voe/i.test(u))
-        return resolveVoe;
+      if (/^videoapp/i.test(serverParam)) return resolveVideoApp;
+      if (/^vimeos/i.test(serverParam)) return resolveVimeos;
+      if (/videoapp\.(mov|zip|com\/e)/i.test(u)) return resolveVideoApp;
+      if (/unlimplay/i.test(u)) return resolveUnlimplay;
+      if (/vimeus/i.test(u)) return resolveVimeusPayload;
+      if (/vimeos/i.test(u)) return resolveVimeos;
+      if (/vidhide|minochinos|dintezuvio|dramiyos|hidephp|vhide/i.test(u)) return resolveVidhide;
+      if (/waaw|netu/i.test(u)) return resolveNetu;
+      if (/voe/i.test(u)) return resolveVoe;
       if (/filemoon|streamwish|hlswish|strwish|filelions|lulustream|luluvdo|vibuxer|byse|vidara|ghbrisk/i.test(u)) {
         return function(embed) {
           return resolvePacked(embed, serverLabel(embed));
@@ -1988,14 +1826,11 @@ var require_resolvers = __commonJS({
       };
     }
     function resolveOne(embedUrl) {
-      if (!embedUrl)
-        return Promise.resolve(null);
+      if (!embedUrl) return Promise.resolve(null);
       var resolver = detectResolver(embedUrl);
       return core2.withTimeout(resolver(embedUrl), 16e3, null).then(function(result) {
-        if (!result || !result.url)
-          return null;
-        if (!/^https?:\/\//i.test(result.url))
-          return null;
+        if (!result || !result.url) return null;
+        if (!/^https?:\/\//i.test(result.url)) return null;
         return result;
       }).catch(function() {
         return null;
@@ -2010,14 +1845,12 @@ var require_resolvers = __commonJS({
       return new Promise(function(resolve) {
         var finished = false;
         var timer = setTimeout(function() {
-          if (finished)
-            return;
+          if (finished) return;
           finished = true;
           resolve(results);
         }, budget);
         function done() {
-          if (finished)
-            return;
+          if (finished) return;
           if (!pending.length && !active) {
             finished = true;
             clearTimeout(timer);
@@ -2026,14 +1859,12 @@ var require_resolvers = __commonJS({
         }
         var active = 0;
         function launch() {
-          if (finished)
-            return;
+          if (finished) return;
           while (active < limit && pending.length) {
             var url = pending.shift();
             active += 1;
             resolveOne(url).then(function(result) {
-              if (result && !finished)
-                results.push(result);
+              if (result && !finished) results.push(result);
               active -= 1;
               launch();
               done();
@@ -2082,28 +1913,20 @@ var require_subs = __commonJS({
     var MAX = 12;
     function normLang(value) {
       var key = String(value || "").toLowerCase().trim();
-      if (!key || key === "und" || key === "unknown")
-        return "";
-      if (key === "es" || key === "esp" || key === "es-es" || key === "es-mx" || key === "spanish")
-        return "spa";
-      if (key === "en" || key === "english")
-        return "eng";
-      if (key === "pt" || key === "pob" || key === "pt-br" || key === "portuguese")
-        return "por";
-      if (/^[a-z]{2,3}$/.test(key))
-        return key;
+      if (!key || key === "und" || key === "unknown") return "";
+      if (key === "es" || key === "esp" || key === "es-es" || key === "es-mx" || key === "spanish") return "spa";
+      if (key === "en" || key === "english") return "eng";
+      if (key === "pt" || key === "pob" || key === "pt-br" || key === "portuguese") return "por";
+      if (/^[a-z]{2,3}$/.test(key)) return key;
       return "";
     }
     function labelOf(lang) {
       return LABELS[lang] || String(lang || "Sub").toUpperCase();
     }
     function iso2Of(lang) {
-      if (lang === "spa" || lang === "es")
-        return "es";
-      if (lang === "eng" || lang === "en")
-        return "en";
-      if (lang === "por" || lang === "pt")
-        return "pt";
+      if (lang === "spa" || lang === "es") return "es";
+      if (lang === "eng" || lang === "en") return "en";
+      if (lang === "por" || lang === "pt") return "pt";
       return String(lang || "");
     }
     function imdbFromId(id) {
@@ -2114,8 +1937,7 @@ var require_subs = __commonJS({
       var kind = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
       var url = "https://api.themoviedb.org/3/" + kind + "/" + encodeURIComponent(tmdbId) + "/external_ids?api_key=" + core2.tmdbKey();
       return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
-        if (!data)
-          return "";
+        if (!data) return "";
         return data.imdb_id || data.external_ids && data.external_ids.imdb_id || "";
       }).catch(function() {
         return "";
@@ -2129,38 +1951,30 @@ var require_subs = __commonJS({
       var season = parseInt(ctx.season, 10) || (embedded ? parseInt(embedded[1], 10) : 0);
       var episode = parseInt(ctx.episode, 10) || (embedded ? parseInt(embedded[2], 10) : 0);
       function withEpisode(imdb) {
-        if (isSeries && season && episode)
-          return imdb + ":" + season + ":" + episode;
+        if (isSeries && season && episode) return imdb + ":" + season + ":" + episode;
         return imdb;
       }
       var direct = imdbFromId(raw);
-      if (direct)
-        return Promise.resolve(withEpisode(direct));
-      if (ctx.imdbId && imdbFromId(ctx.imdbId))
-        return Promise.resolve(withEpisode(imdbFromId(ctx.imdbId)));
+      if (direct) return Promise.resolve(withEpisode(direct));
+      if (ctx.imdbId && imdbFromId(ctx.imdbId)) return Promise.resolve(withEpisode(imdbFromId(ctx.imdbId)));
       var tmdb = core2.tmdbIdOf(raw, ctx);
-      if (!tmdb)
-        return Promise.resolve("");
+      if (!tmdb) return Promise.resolve("");
       return imdbFromTmdb(tmdb, isSeries ? "tv" : "movie").then(function(imdb) {
         return imdb ? withEpisode(imdb) : "";
       });
     }
     function extraPath(context) {
       var parts = [];
-      if (context.filename)
-        parts.push("filename=" + encodeURIComponent(context.filename));
-      if (context.videoSize)
-        parts.push("videoSize=" + context.videoSize);
-      if (context.videoHash)
-        parts.push("videoHash=" + encodeURIComponent(context.videoHash));
+      if (context.filename) parts.push("filename=" + encodeURIComponent(context.filename));
+      if (context.videoSize) parts.push("videoSize=" + context.videoSize);
+      if (context.videoHash) parts.push("videoHash=" + encodeURIComponent(context.videoHash));
       return parts.length ? "/" + parts.join("&") : "";
     }
     function fetchSubtitles(type, id, context) {
       var ctx = context || {};
       var isSeries = type === "series" || type === "tv";
       return resolveVideoId(type, id, ctx).then(function(vid) {
-        if (!vid)
-          return [];
+        if (!vid) return [];
         var url = OS_BASE + "/subtitles/" + (isSeries ? "series" : "movie") + "/" + encodeURIComponent(vid) + extraPath(ctx) + ".json";
         return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
           var list = data && data.subtitles || [];
@@ -2169,13 +1983,10 @@ var require_subs = __commonJS({
           for (var i = 0; i < list.length; i++) {
             var item = list[i] || {};
             var lang = normLang(item.lang || item.language);
-            if (!item.url || !lang)
-              continue;
-            if (WANTED.indexOf(lang) === -1)
-              continue;
+            if (!item.url || !lang) continue;
+            if (WANTED.indexOf(lang) === -1) continue;
             var key = lang + "|" + item.url;
-            if (seen[key])
-              continue;
+            if (seen[key]) continue;
             seen[key] = true;
             var name = labelOf(lang) + " \xB7 " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles");
             out.push({
@@ -2189,8 +2000,7 @@ var require_subs = __commonJS({
           out.sort(function(a, b) {
             return WANTED.indexOf(a.lang) - WANTED.indexOf(b.lang);
           });
-          if (out.length > MAX)
-            out = out.slice(0, MAX);
+          if (out.length > MAX) out = out.slice(0, MAX);
           core2.log("[subs]", vid, out.length + "/" + list.length);
           return out;
         });
@@ -2204,16 +2014,13 @@ var require_subs = __commonJS({
     }
     function attach(streams, type, id, context, budgetMs) {
       var list = streams || [];
-      if (!list.length)
-        return Promise.resolve(list);
+      if (!list.length) return Promise.resolve(list);
       return core2.withTimeout(fetchSubtitles(type, id, context), budgetMs || 7e3, []).catch(function() {
         return [];
       }).then(function(subs2) {
-        if (!subs2 || !subs2.length)
-          return list;
+        if (!subs2 || !subs2.length) return list;
         for (var i = 0; i < list.length; i++) {
-          if (!list[i].subtitles)
-            list[i].subtitles = subs2.slice();
+          if (!list[i].subtitles) list[i].subtitles = subs2.slice();
         }
         return list;
       });
@@ -2243,14 +2050,12 @@ var HEADERS = {
 };
 function pageUrlFor(tmdbId, isMovie, season, episode) {
   var id = encodeURIComponent(String(tmdbId));
-  if (isMovie)
-    return BASE + "/pelicula/" + id + "-x/";
+  if (isMovie) return BASE + "/pelicula/" + id + "-x/";
   return BASE + "/serie/" + id + "-x/temporada-" + encodeURIComponent(String(season || 1)) + "/episodio-" + encodeURIComponent(String(episode || 1)) + "/";
 }
 function unlimplayUrlFor(tmdbId, isMovie, season, episode) {
   var id = encodeURIComponent(String(tmdbId));
-  if (isMovie)
-    return "https://unlimplay.com/f/embed/movie/" + id;
+  if (isMovie) return "https://unlimplay.com/f/embed/movie/" + id;
   return "https://unlimplay.com/f/embed/tv/" + id + "/" + encodeURIComponent(String(season || 1)) + "/" + encodeURIComponent(String(episode || 1));
 }
 function b64decode(text) {
@@ -2261,8 +2066,7 @@ function b64decode(text) {
   var raw = String(text || "");
   for (var i = 0; i < raw.length; i++) {
     var value = alphabet.indexOf(raw.charAt(i));
-    if (value < 0)
-      continue;
+    if (value < 0) continue;
     buffer = buffer << 6 | value;
     bits += 6;
     if (bits >= 8) {
@@ -2274,18 +2078,13 @@ function b64decode(text) {
 }
 function asUrl(value) {
   var raw = core.decodeEntities(String(value || "").trim());
-  if (!raw)
-    return "";
-  if (raw.indexOf("//") === 0)
-    raw = "https:" + raw;
-  if (/^https?:\/\//i.test(raw))
-    return raw;
+  if (!raw) return "";
+  if (raw.indexOf("//") === 0) raw = "https:" + raw;
+  if (/^https?:\/\//i.test(raw)) return raw;
   if (raw.length >= 16 && /^[A-Za-z0-9+/=]+$/.test(raw)) {
     var decoded = b64decode(raw).trim();
-    if (decoded.indexOf("//") === 0)
-      decoded = "https:" + decoded;
-    if (/^https?:\/\//i.test(decoded))
-      return decoded;
+    if (decoded.indexOf("//") === 0) decoded = "https:" + decoded;
+    if (/^https?:\/\//i.test(decoded)) return decoded;
   }
   return "";
 }
@@ -2295,14 +2094,10 @@ function embedsOf(html, pageUrl) {
   var text = String(html || "");
   var seen = {};
   function push(url2) {
-    if (!url2)
-      return;
-    if (SKIP.test(url2))
-      return;
-    if (/^https?:\/\/(?:www\.)?cinehax\.com/i.test(url2))
-      return;
-    if (seen[url2])
-      return;
+    if (!url2) return;
+    if (SKIP.test(url2)) return;
+    if (/^https?:\/\/(?:www\.)?cinehax\.com/i.test(url2)) return;
+    if (seen[url2]) return;
     seen[url2] = true;
     out.push(url2);
   }
@@ -2310,15 +2105,13 @@ function embedsOf(html, pageUrl) {
   var tag;
   while ((tag = iframeRe.exec(text)) !== null) {
     var src = (tag[0].match(/\bsrc=["']([^"']+)["']/i) || [])[1] || (tag[0].match(/\bdata-src=["']([^"']+)["']/i) || [])[1];
-    if (src)
-      push(asUrl(src) || core.absoluteUrl(pageUrl || BASE, src));
+    if (src) push(asUrl(src) || core.absoluteUrl(pageUrl || BASE, src));
   }
   var dataRe = /\bdata-[a-z0-9-]+=["']([^"']{12,})["']/gi;
   var attr;
   while ((attr = dataRe.exec(text)) !== null) {
     var url = asUrl(attr[1]);
-    if (url)
-      push(url);
+    if (url) push(url);
   }
   return out;
 }
@@ -2354,8 +2147,7 @@ function getStreams(tmdbId, mediaType, season, episode) {
     var ordered = core.sortByLang(list);
     for (var i = 0; i < ordered.length; i++) {
       var item = ordered[i];
-      if (!item || !item.url)
-        continue;
+      if (!item || !item.url) continue;
       var quality = item.quality || core.qualityFromUrl(item.url);
       var server = item.server || resolvers.serverLabel(item.url);
       streams.push(
@@ -2391,10 +2183,8 @@ function searchProbe(tmdb, isMovie, season, episode) {
   var id = core.tmdbIdOf("", tmdb) || tmdb && tmdb.id || "912649";
   var url = pageUrlFor(id, isMovie !== false, season, episode);
   return core.request(url, { headers: HEADERS, timeout: 15e3, retries: 0 }).then(function(res) {
-    if (!res)
-      return "sin respuesta";
-    if (!res.ok)
-      return "HTTP " + res.status + " (bloqueado o ca\xEDdo)";
+    if (!res) return "sin respuesta";
+    if (!res.ok) return "HTTP " + res.status + " (bloqueado o ca\xEDdo)";
     var html = res.text || "";
     if (/just a moment|cf-browser-verification|challenge-platform/i.test(html)) {
       return "HTTP " + res.status + " [WAF-Cloudflare]";

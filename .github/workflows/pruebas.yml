@@ -1,8 +1,8 @@
 name: Pruebas
 
 # Tres comprobaciones sobre nuvio-plugins/:
-#   build    — compila los 9 providers y falla si queda async/await (Hermes).
-#   test     — 42 pruebas + integraciones sin red, valida el manifest y ejecuta
+#   build    — compila los 13 providers y falla si queda async/await (Hermes).
+#   test     — 58 pruebas + integraciones sin red, valida el manifest y ejecuta
 #              cada provider dentro de QuickJS (el motor real de la app).
 #   publicar — solo en main: deja manifest.json + providers/ en GitHub Pages.
 #
@@ -57,6 +57,7 @@ jobs:
       - name: Ejecutar cada provider en QuickJS (sin atob/Buffer/process)
         working-directory: nuvio-plugins
         run: |
+          set -o pipefail
           npm run test:sandbox 2>&1 | tee sandbox.txt
           {
             echo "## Compilación y QuickJS"
@@ -96,7 +97,8 @@ jobs:
         working-directory: nuvio-plugins
         run: |
           # `tee` deja la salida en el resumen del run: al lanzarlo a mano se
-          # ve el resultado (42 pruebas...) sin abrir los logs.
+          # ve el resultado (58 pruebas...) sin abrir los logs.
+          set -o pipefail
           node dev/offline.test.js 2>&1 | tee salida.txt
           {
             echo "## Pruebas sin red"
@@ -161,7 +163,7 @@ jobs:
             {
               echo "## ⚠️ GitHub Pages no está habilitado"
               echo ""
-              echo "El addon de Nuvio **ya funciona** con la URL raw:"
+              echo "El repositorio de plugins se puede instalar con la URL raw:"
               echo ""
               echo '```'
               echo "https://raw.githubusercontent.com/${{ github.repository }}/main/nuvio-plugins/manifest.json"
@@ -199,7 +201,7 @@ jobs:
             echo "## ⚠️ No se publicó en GitHub Pages"
             echo ""
             echo "Motivo: Pages no está habilitado o la publicación falló."
-            echo "El addon sigue funcionando con la URL raw:"
+            echo "El repositorio de plugins se puede instalar con la URL raw:"
             echo ""
             echo '```'
             echo "https://raw.githubusercontent.com/${{ github.repository }}/main/nuvio-plugins/manifest.json"
