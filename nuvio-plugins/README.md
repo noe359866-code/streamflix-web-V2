@@ -98,6 +98,65 @@ Además, la clave de TMDB ahora se lee de `globalThis.TMDB_API_KEY` —la que
 inyecta la app— con la de reserva como respaldo, en lugar de una constante
 propia que tapaba la del usuario.
 
+## Diagnóstico: el plugin encuentra streams pero al reproducir da **403**
+
+Es el síntoma más reportado y **no es un fallo del scraping**. Son dos peticiones
+distintas y la segunda la hace la app, no el plugin:
+
+| Fase | Quién pide | Con qué cabeceras |
+|---|---|---|
+| Buscar | el plugin (`fetch` en QuickJS) | las que arma `core.request` / el resolver |
+| **Reproducir** | **el reproductor de Nuvio** (ExoPlayer/libmpv) | **sólo** `stream.headers` → `behaviorHints.proxyHeaders.request` |
+
+Si al resolver el `.m3u8` iba bien pero esas cabeceras se emiten mal, la lista
+de streams sale perfecta y el CDN contesta **403** en cuanto el reproductor pide
+el manifiesto o el primer segmento. Las tres causas que había en el código:
+
+1. **`Referer` de más.** `vimeos`/`vimeus` (el CDN de Cuevana, LaMovie,
+   Hackstore, Gnula, Cinecalidad, SoloLatino, ZonaLeRoS y VideoAPI) rechazan
+   cualquier `Referer`/`Origin`: la URL va firmada y el Referer la invalida.
+2. **`Referer` de menos.** VidHide, StreamWish, Filemoon, VOE y Netu lo exigen;
+   sin él, 403. Y los providers emitían un `User-Agent` duplicado (dos claves
+   con distinto *casing*), que algunos CDN también rechazan.
+3. **HLS sin extensión tratado como MP4.** Muchos manifiestos no acaban en
+   `.m3u8` (`/hls2/<id>/_h/index-v1-a1`, `?type=m3u8`, `/playlist/…`).
+   `makeStream` los marcaba `type: "mp4"` y la app los abría como MP4: el CDN
+   responde 403/404 y el reproductor se queda sin vídeo.
+
+Desde la **v0.0.3** la decisión vive en un solo sitio, `core.playbackHeaders()`,
+y `makeStream()` la aplica a **todos** los streams, así que ningún provider
+puede volver a emitir un `Referer` prohibido:
+
+| CDN | `Referer` | `Origin` | otras |
+|---|---|---|---|
+| vimeos / vimeus / `*.vimeos.zip` | **nunca** | nunca | `X-XVS-Playback: <credential>` cuando el player lo pide |
+| vidhide, streamwish, filemoon, voe, netu, streamtape… | **sí**, el del embed | — | — |
+| resto | el del embed | — | sólo un `User-Agent` |
+
+### Cómo saber cuál de las tres es en tu caso
+
+```bash
+cd nuvio-plugins
+npm run test:live -- --provider=cuevana --id=550 --type=movie --probe --headers
+```
+
+`--headers` imprime las cabeceras **exactas** que recibe el reproductor y
+`--probe` pide el manifiesto al CDN con ellas. Si da 403, prueba solo dos
+variantes y lo dice:
+
+```
+· Cuevana3 · Vimeos | 1080p · ... | ⚠️ HTTP 403 · sin Referer: HTTP 200 · solo User-Agent: HTTP 403
+```
+
+- **403 en todas**: URL caducada/firmada por sesión — vuelve a buscar el título
+  (el plugin no cachea los streams) o el CDN cambió su firma.
+- **200 al quitar el `Referer`** (o al añadirlo): es cabecera, no código — pasa
+  el `--headers` y se corrige en `core.playbackHeaders()`.
+- **200 aquí y 403 en el móvil**: el CDN está bien y es la app la que no manda
+  las cabeceras. Ocurre con **reproductor externo** (VLC, MX Player, Just
+  Player…: no reciben `proxyHeaders`) y con descargas; también si en Nuvio el
+  stream se abre como MP4 (revisa que salga `m3u8` en el listado).
+
 ### Cómo interpretar la prueba en vivo
 
 Los resultados de `Prueba en vivo` cambian entre ejecuciones porque dependen
@@ -347,6 +406,10 @@ puede romperse primero:
   reproducible); si no hay player, el provider devuelve los `.torrent` que la
   ficha publique. El gate de "desactive su ADBLOCK" solo esconde los botones de
   descarga: los datos siguen en el HTML/API.
+- **Todos**: si un CDN cambia de host o empieza a pedir otra cabecera, el único
+  punto a tocar es `core.playbackHeaders()` (`lib/core.js`): `NO_REFERER_HOSTS`
+  y `NEEDS_REFERER_HOSTS`. `npm run validate` falla si un provider emite un
+  `Referer` hacia vimeos o si un HLS sin extensión se marca como MP4.
 - **Todos**: si OpenSubtitles v3 cambia de host, se ajusta `OS_BASE` en
   `lib/subs.js`; el vídeo sigue funcionando sin subtítulos.
 - **VideoAPI**: el catálogo (`videoapp.mov`) está indexado por el id de TMDB, así

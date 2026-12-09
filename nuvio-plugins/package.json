@@ -1,6 +1,6 @@
 {
   "name": "nuvio-latam-plugins",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "Plugins (providers) de Nuvio en español latino para 13 sitios: FlixLatam, MovieMaster, PelisJuanita, VideoAPI, CineHax, SoloLatino, Cuevana 3, LatAnime, LaMovie, ZonaLeRoS, Hackstore, Gnula y Cinecalidad",
   "license": "MIT",

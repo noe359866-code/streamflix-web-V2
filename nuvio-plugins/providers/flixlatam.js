@@ -376,8 +376,51 @@ var require_core = __commonJS({
       if (s.indexOf("480") >= 0) return "480p";
       return "Auto";
     }
+    var NO_REFERER_HOSTS = /vimeos|vimeus|vms\.sh/i;
+    var NEEDS_REFERER_HOSTS = /vidhide|minochinos|dintezuvio|dramiyos|hidephp|vhide|streamwish|hlswish|strwish|hglink|ghbrisk|awish|flaswish|filemoon|moonplayer|filelions|lulustream|luluvdo|waaw|netu|voe|streamtape|strtape|goodstream|vidara/i;
+    function playbackHeaders(url, resolvedHeaders, fallback) {
+      var target = String(url || "");
+      var extra = fallback || {};
+      var source = resolvedHeaders || {};
+      var out = {};
+      var key;
+      var referer = "";
+      for (key in source) {
+        if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
+        var name = String(key).trim();
+        if (!name) continue;
+        if (/^origin$/i.test(name)) continue;
+        if (/^referer$/i.test(name)) {
+          if (!referer) referer = source[key];
+          continue;
+        }
+        if (/^user-agent$/i.test(name)) continue;
+        out[name] = source[key];
+      }
+      var ua = "";
+      for (key in source) {
+        if (Object.prototype.hasOwnProperty.call(source, key) && /^user-agent$/i.test(key)) {
+          ua = source[key];
+          break;
+        }
+      }
+      out["User-Agent"] = ua || UA;
+      if (!NO_REFERER_HOSTS.test(target)) {
+        if (!referer) referer = extra.referer || "";
+        if (referer) out.Referer = referer;
+      }
+      if (extra.cookie && !out.Cookie) out.Cookie = extra.cookie;
+      return out;
+    }
+    function rejectsReferer(url) {
+      return NO_REFERER_HOSTS.test(String(url || ""));
+    }
+    function needsReferer(url) {
+      return NEEDS_REFERER_HOSTS.test(String(url || ""));
+    }
     function isHls(url) {
-      return /\.m3u8(\?|$)/i.test(String(url || ""));
+      var u = String(url || "");
+      return /\.m3u8(\?|$)/i.test(u) || /\/(?:hls|hls2|hls3|playlist|master)(?:\/|\?|$)/i.test(u) || /(?:^|[?&])(?:type|format|ext)=m3u8(?:&|$)/i.test(u) || /index-v1-a1/i.test(u);
     }
     function tmdbIdOf(id, context) {
       var raw = String(context && context.tmdbId || id || "");
@@ -391,12 +434,13 @@ var require_core = __commonJS({
       if (isHls(url)) type = "m3u8";
       else if (/\.mkv(\?|$)/i.test(String(url || ""))) type = "mkv";
       else if (/^magnet:/i.test(String(url || "")) || /\.torrent(\?|$)/i.test(String(url || ""))) type = "torrent";
+      var playHeaders = headers && type !== "torrent" ? playbackHeaders(url, headers) : headers || {};
       var stream = {
         name,
         title,
         url,
         quality: quality || qualityFromUrl(url),
-        headers: headers || {},
+        headers: playHeaders,
         type
       };
       if (providerId) stream.provider = providerId;
@@ -447,6 +491,9 @@ var require_core = __commonJS({
       qualityFromUrl,
       isHls,
       makeStream,
+      playbackHeaders,
+      rejectsReferer,
+      needsReferer,
       dedupe
     };
   }
@@ -1127,6 +1174,9 @@ var require_resolvers = __commonJS({
     var core2 = require_core();
     var cryptoLib = require_crypto();
     var UA = core2.UA;
+    var playbackHeaders = core2.playbackHeaders;
+    var rejectsReferer = core2.rejectsReferer;
+    var needsReferer = core2.needsReferer;
     var HOST_LABELS = [
       [/unlimplay/i, "UnLimPlay"],
       [/vimeus/i, "Vimeus"],
@@ -1663,10 +1713,12 @@ var require_resolvers = __commonJS({
         candidates = candidates.concat(lookupJsonMedia(res.text)).concat(collectMedia(res.text, embedUrl));
         var best = pickBest(candidates.filter(Boolean));
         if (!best) return null;
+        var packedUrl = core2.absoluteUrl(embedUrl, best);
         return {
-          url: core2.absoluteUrl(embedUrl, best),
-          quality: core2.qualityFromUrl(best),
-          headers: { "User-Agent": UA, Referer: embedUrl },
+          url: packedUrl,
+          quality: core2.qualityFromUrl(packedUrl),
+          // El CDN de streamwish/filemoon/vidhide exige el Referer del embed.
+          headers: playbackHeaders(packedUrl, null, { referer: embedUrl }),
           server: label || serverLabel(embedUrl)
         };
       });
@@ -1682,7 +1734,7 @@ var require_resolvers = __commonJS({
           return {
             url: media[0],
             quality: core2.qualityFromUrl(media[0]),
-            headers: { "User-Agent": UA, Referer: embedUrl },
+            headers: playbackHeaders(media[0], null, { referer: embedUrl }),
             server: "Netu"
           };
         }
@@ -1690,7 +1742,7 @@ var require_resolvers = __commonJS({
         return {
           url,
           quality: core2.qualityFromUrl(url),
-          headers: { "User-Agent": UA, Referer: embedUrl },
+          headers: playbackHeaders(url, null, { referer: embedUrl }),
           server: "Netu"
         };
       });
@@ -1735,10 +1787,11 @@ var require_resolvers = __commonJS({
         var html = res.text;
         var direct = pickBest(collectMedia(html, embedUrl).concat(lookupJsonMedia(html)));
         if (direct) {
+          var directUrl = core2.absoluteUrl(embedUrl, direct);
           return {
-            url: core2.absoluteUrl(embedUrl, direct),
-            quality: core2.qualityFromUrl(direct),
-            headers: { "User-Agent": UA, Referer: embedUrl },
+            url: directUrl,
+            quality: core2.qualityFromUrl(directUrl),
+            headers: playbackHeaders(directUrl, null, { referer: embedUrl }),
             server: serverLabel(embedUrl)
           };
         }
@@ -1747,10 +1800,11 @@ var require_resolvers = __commonJS({
           for (var i = 0; i < blocks.length; i++) {
             var packed = pickBest(collectMedia(blocks[i], embedUrl));
             if (packed) {
+              var packedUrl = core2.absoluteUrl(embedUrl, packed);
               return {
-                url: core2.absoluteUrl(embedUrl, packed),
-                quality: core2.qualityFromUrl(packed),
-                headers: { "User-Agent": UA, Referer: embedUrl },
+                url: packedUrl,
+                quality: core2.qualityFromUrl(packedUrl),
+                headers: playbackHeaders(packedUrl, null, { referer: embedUrl }),
                 server: serverLabel(embedUrl)
               };
             }
@@ -1804,6 +1858,10 @@ var require_resolvers = __commonJS({
       });
       return ranked[0];
     }
+    function looksLikeHls(url) {
+      var u = String(url || "");
+      return /\.m3u8(\?|$)/i.test(u) || /\/(?:hls|hls2|hls3|playlist|master)(?:\/|\?|$)/i.test(u) || /(?:^|[?&])(?:type|format|ext)=m3u8(?:&|$)/i.test(u) || /index-v1-a1/i.test(u);
+    }
     function detectResolver(url) {
       var u = String(url || "");
       var serverParam = (u.match(/[?&]server=([^&]+)/i) || [])[1] || "";
@@ -1831,6 +1889,7 @@ var require_resolvers = __commonJS({
       return core2.withTimeout(resolver(embedUrl), 16e3, null).then(function(result) {
         if (!result || !result.url) return null;
         if (!/^https?:\/\//i.test(result.url)) return null;
+        result.headers = playbackHeaders(result.url, result.headers);
         return result;
       }).catch(function() {
         return null;
@@ -1876,6 +1935,9 @@ var require_resolvers = __commonJS({
       });
     }
     module2.exports = {
+      playbackHeaders,
+      rejectsReferer,
+      needsReferer,
       unpackAll,
       collectMedia,
       serverLabel,
@@ -1898,7 +1960,8 @@ var require_resolvers = __commonJS({
       normalizeVimeosHost,
       deriveKey,
       resolveOne,
-      resolveEmbedList
+      resolveEmbedList,
+      looksLikeHls
     };
   }
 });

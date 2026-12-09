@@ -1007,6 +1007,68 @@ test("makeStream añade provider y type para el reproductor de Nuvio", () => {
   assert.strictEqual(torrent.type, "torrent");
 });
 
+test("makeStream detecta HLS sin extensión (el CDN daría 403 al reproductor)", () => {
+  // vimeos/vimeus y otros CDN sirven el manifiesto en rutas sin .m3u8. Si se
+  // emite como `mp4`, Nuvio abre el manifiesto como MP4 y el CDN responde
+  // 403/404 aunque el scraping haya funcionado.
+  const rutes = [
+    "https://s1.vimeos.net/hls2/a/_h/index-v1-a1",
+    "https://cdn.example/playlist/abc",
+    "https://cdn.example/watch?type=m3u8&id=1",
+    "https://cdn.example/master/index-v1-a1",
+  ];
+  for (const url of rutes) {
+    assert.strictEqual(core.makeStream("P", "t", url, "1080p", {}).type, "m3u8", url);
+  }
+  assert.strictEqual(core.makeStream("P", "t", "https://cdn.example/v.mp4", "720p", {}).type, "mp4");
+});
+
+test("playbackHeaders: sin Referer en vimeos, con Referer en vidhide, UA único", () => {
+  // Lo que llega al reproductor es playbackHeaders(); éste es el punto donde
+  // se decide el 403. Se comprueba caso por caso lo que castiga cada CDN.
+  const vimeos = core.playbackHeaders(
+    "https://s12.vimeos.net/hls2/a/_h/index-v1-a1.m3u8",
+    { Referer: "https://cuevanas3.pro/", Origin: "https://cuevanas3.pro", "X-XVS-Playback": "abc", "User-Agent": "UA1" }
+  );
+  assert.deepStrictEqual(vimeos, { "X-XVS-Playback": "abc", "User-Agent": "UA1" }, "vimeos rechaza Referer y Origin");
+
+  // Un User-Agent duplicado (distinto casing) rompía la petición: queda uno.
+  const single = core.playbackHeaders("https://cdn.example/x.mp4", { "User-Agent": "A", "user-agent": "B", Referer: "https://site/" });
+  assert.strictEqual(
+    Object.keys(single).filter((k) => k.toLowerCase() === "user-agent").length,
+    1,
+    "un solo User-Agent: " + JSON.stringify(single)
+  );
+  assert.strictEqual(single.Referer, "https://site/", "un CDN normal sí recibe el Referer del embed");
+
+  assert.ok(core.rejectsReferer("https://p3.vimeos.zip/x"), "vimeos.zip también rechaza el Referer");
+  assert.ok(core.needsReferer("https://dintezuvio.com/e/abc"), "VidHide exige Referer");
+  // vimeus se sirve tras su propio subdominio: tampoco admite Referer.
+  assert.strictEqual(core.playbackHeaders("https://vimeus.com/x.m3u8", { Referer: "https://sitio/" }).Referer, undefined);
+});
+
+test("un provider que emite Referer hacia vimeos ya no llega al reproductor", async () => {
+  // Regresión del 403: los providers de la familia wp-api emitían
+  // `Referer: <sitio>` y la app lo reenviaba al CDN de vimeos.
+  const cred = "e".repeat(64);
+  const restore = mockFetch({
+    "videoapp.mov/e/movie/912649": '<html><iframe src="https://vimeos.net/embed-r.html"></iframe></html>',
+    "vimeos.net/embed-r.html": () =>
+      '<script>{"credential":"' + cred + '","url":"https:\\/\\/s4.vimeos.net\\/hls2\\/a\\/_h\\/index-v1-a1.m3u8"}</script>',
+  });
+  try {
+    const out = await resolvers.resolveOne("https://videoapp.mov/e/movie/912649");
+    assert.ok(out && out.url, "debe resolver");
+    assert.strictEqual(out.headers.Referer, undefined, "vimeos no debe recibir Referer");
+    assert.strictEqual(out.headers["X-XVS-Playback"], cred);
+    const stream = core.makeStream("P", "t", out.url, "1080p", { Referer: "https://sitio/", ...out.headers }, "p");
+    assert.strictEqual(stream.type, "m3u8");
+    assert.strictEqual(stream.headers.Referer, undefined, "tampoco al emitir el stream");
+  } finally {
+    restore();
+  }
+});
+
 /* ------------------------------------------- regresiones de la revisión 2026-12 */
 
 test("extractDataLink acepta las variantes reales de declaración", () => {
