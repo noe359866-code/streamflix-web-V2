@@ -1360,6 +1360,204 @@ test("core usa la TMDB_API_KEY que inyecta Nuvio y cae a la de reserva", () => {
   assert.ok(typeof key === "string" && key.length >= 32, "clave: " + key);
 });
 
+/* ---------------------------------------------------- familia wp-api (wpfamily) */
+
+const family = require("../lib/wpfamily.js");
+
+test("wpfamily: slugifica título + año como los sitios wp-api", () => {
+  assert.strictEqual(family.slugify("Alta Fidelidad", 2000), "alta-fidelidad-2000");
+  assert.strictEqual(family.slugify("El Club de la Pelea", 1999), "el-club-de-la-pelea-1999");
+  assert.strictEqual(family.slugify("Breaking Bad", null), "breaking-bad");
+});
+
+test("wpfamily: normaliza idioma y calidad del API", () => {
+  assert.strictEqual(family.langCode("Latino"), "LAT");
+  assert.strictEqual(family.langCode("Latino - Inglés"), "LAT");
+  assert.strictEqual(family.langCode("Subtitulado"), "SUB");
+  assert.strictEqual(family.langCode("Castellano"), "ESP");
+  assert.strictEqual(family.qualityFromText("Full HD"), "1080p");
+  assert.strictEqual(family.qualityFromText("Dual 1080p"), "1080p");
+  assert.strictEqual(family.qualityFromText("4K UHD"), "4K");
+  assert.strictEqual(family.qualityFromText("720p"), "720p");
+});
+
+const FAMILY_POSTS = {
+  posts: [
+    { _id: 1, title: "Alta Fidelidad (2000)", slug: "alta-fidelidad-2000", type: "movies", release_date: "2000-03-17" },
+    { _id: 2, title: "Alta Fidelidad (2020)", slug: "alta-fidelidad-2020", type: "movies", release_date: "2020-01-01" },
+    // Copia de episodio que el buscador devuelve mezclada: debe descartarse.
+    { _id: 3, title: "Breaking Bad: Temporada 5 Episodio 16", slug: "bb-s5e16", type: "episodes" },
+  ],
+};
+
+test("wpfamily: la búsqueda descarta fichas de episodios y puntúa por título+año", async () => {
+  const restore = mockFetch({ "wp-api/v1/search": JSON.stringify({ data: FAMILY_POSTS }) });
+  try {
+    const posts = await family.searchApi({ api: "https://sitio.test/wp-api/v1", headers: {} }, "alta fidelidad", "movies", 1);
+    assert.deepStrictEqual(posts.map((p) => p.id), ["1", "2"], "los episodios no son fichas");
+    const best = family.pickPost(posts, { titles: ["Alta Fidelidad"], year: 2000 }, true);
+    assert.strictEqual(best.id, "1", "debe preferir el año exacto");
+  } finally {
+    restore();
+  }
+});
+
+test("wpfamily.episodeIds devuelve todas las copias del episodio", async () => {
+  // Gnula duplica los capítulos y sólo una copia tiene servidores.
+  const restore = mockFetch({
+    "single/episodes/list": JSON.stringify({
+      data: {
+        posts: [
+          { _id: 41, season_number: 1, episode_number: 1 },
+          { _id: 42, season_number: 1, episode_number: 1 },
+          { _id: 43, season_number: 1, episode_number: 2 },
+        ],
+      },
+    }),
+  });
+  try {
+    const ids = await family.episodeIds({ api: "https://sitio.test/wp-api/v1", headers: {} }, "7", 1, 1);
+    assert.deepStrictEqual(ids, ["41", "42"]);
+  } finally {
+    restore();
+  }
+});
+
+test("cinecalidad: TMDB -> búsqueda -> player -> Vimeos -> HLS (y descarta embed.html)", async () => {
+  const restore = mockFetch({
+    // La ficha por slug directo falla a propósito: así se ejercita el buscador.
+    "single/movies?slug=": () => undefined,
+    "api.themoviedb.org/3/movie/550": JSON.stringify({
+      title: "El club de la pelea",
+      original_title: "Fight Club",
+      release_date: "1999-10-15",
+      external_ids: { imdb_id: "tt0137523" },
+    }),
+    "wp-api/v1/search": JSON.stringify({
+      data: {
+        posts: [
+          { _id: 47951, title: "Fight Club (1999)", slug: "fight-club-1999", type: "movies", release_date: "1999-10-15" },
+        ],
+      },
+    }),
+    "player?postId=47951": JSON.stringify({
+      data: {
+        embeds: [
+          { url: "https://vimeos.net/embed-abc123.html", server: "Online", language: "Latino", quality: "Full HD" },
+          // El «reproductor» interno del sitio no es un vídeo: debe descartarse.
+          { url: "https://cinecalidad.org/embed.html?id=47951", server: "Online", language: "Latino", quality: "Full HD" },
+        ],
+      },
+    }),
+    "vimeos.net/embed-abc123.html": () =>
+      '<script>{"credential":"' + "a".repeat(64) + '","url":"https:\\/\\/p3.vimeos.net\\/hls2\\/a\\/_h\\/index-v1-a1.m3u8?srv=s12"}</script>',
+  });
+  try {
+    const streams = await require("../plugins/cinecalidad.js").getStreams("550", "movie");
+    assert.strictEqual(streams.length, 1, "un solo stream (el embed.html se descarta)");
+    assert.ok(/\.m3u8/.test(streams[0].url), "debe ser HLS: " + streams[0].url);
+    assert.strictEqual(streams[0].provider, "cinecalidad");
+    assert.ok(/^Cinecalidad ·/.test(streams[0].name), streams[0].name);
+  } finally {
+    restore();
+  }
+});
+
+test("gnula: elige la copia del episodio que sí tiene servidores", async () => {
+  const restore = mockFetch({
+    "api.themoviedb.org/3/tv/1396": JSON.stringify({
+      name: "Breaking Bad",
+      original_name: "Breaking Bad",
+      first_air_date: "2008-01-20",
+    }),
+    "single/tvshows?slug=breaking-bad-2008": JSON.stringify({
+      data: { _id: 42836, title: "Breaking Bad (2008)", slug: "breaking-bad-2008", type: "tvshows", release_date: "2008-01-20" },
+    }),
+    "single/episodes/list": JSON.stringify({
+      data: {
+        posts: [
+          { _id: 42841, season_number: 1, episode_number: 1 },
+          { _id: 42842, season_number: 1, episode_number: 1 },
+        ],
+      },
+    }),
+    // La primera copia está vacía; la segunda trae el player.
+    "player?postId=42841": JSON.stringify({ data: { embeds: [] } }),
+    "player?postId=42842": JSON.stringify({
+      data: {
+        embeds: [{ url: "https://videoapp.zip/e/tv/1396/1/1", server: "Online", language: "Latino", quality: "Full HD" }],
+      },
+    }),
+    "videoapp.zip/e/tv/1396/1/1": '<html><iframe src="https://vimeos.net/embed-y.html"></iframe></html>',
+    "vimeos.net/embed-y.html": () =>
+      '<script>{"credential":"' + "b".repeat(64) + '","url":"https:\\/\\/vimeos.net\\/hls2\\/b\\/_h\\/index-v1-a1.m3u8"}</script>',
+  });
+  try {
+    const streams = await require("../plugins/gnula.js").getStreams("1396", "tv", 1, 1);
+    assert.strictEqual(streams.length, 1, "un stream (la copia vacía se salta)");
+    assert.ok(/\.m3u8/.test(streams[0].url), "debe ser HLS: " + streams[0].url);
+    assert.ok(/T1E1/.test(streams[0].title), streams[0].title);
+  } finally {
+    restore();
+  }
+});
+
+/* ------------------------------------------------------- plugins wp-api nuevos */
+
+test("los tres plugins nuevos existen, exportan y apuntan a su dominio", () => {
+  for (const [file, base, id] of [
+    ["hackstore", "https://hackstore.mx", "hackstore"],
+    ["gnula", "https://gnula.la", "gnula"],
+    ["cinecalidad", "https://cinecalidad.org", "cinecalidad"],
+  ]) {
+    const mod = require(`../plugins/${file}.js`);
+    assert.strictEqual(typeof mod.getStreams, "function", file + " getStreams");
+    assert.strictEqual(typeof mod.getSubtitles, "function", file + " getSubtitles");
+    assert.strictEqual(mod.__test.CFG.base, base, file + " base");
+    assert.strictEqual(mod.__test.CFG.api, base + "/wp-api/v1", file + " api");
+    assert.strictEqual(mod.__test.CFG.providerId, id, file + " providerId");
+  }
+});
+
+test("los tres plugins están en el manifest con su bundle", () => {
+  const manifest = require("../manifest.json");
+  const ids = manifest.scrapers.map((s) => s.id);
+  for (const id of ["hackstore", "gnula", "cinecalidad"]) {
+    assert.ok(ids.indexOf(id) !== -1, id + " no está en el manifest");
+    const scraper = manifest.scrapers.find((s) => s.id === id);
+    assert.ok(require("fs").existsSync(require("path").join(__dirname, "..", scraper.filename)), id + " sin bundle");
+    assert.deepStrictEqual(scraper.supportedTypes.sort(), ["movie", "tv"]);
+  }
+});
+
+test("hackstore resuelve una serie por la lista de episodios", async () => {
+  const restore = mockFetch({
+    "single/tvshows?slug=breaking-bad-2008": JSON.stringify({
+      data: { _id: 24993, title: "Breaking Bad (2008)", slug: "breaking-bad-2008", type: "tvshows", release_date: "2008-01-20" },
+    }),
+    "single/episodes/list": JSON.stringify({ data: { posts: [{ _id: 65368, season_number: 1, episode_number: 1 }] } }),
+    "player?postId=65368": JSON.stringify({
+      data: {
+        embeds: [
+          { url: "https://videoapp.zip/e/tv/1396/1/1", server: "Online", language: "Latino", quality: "Full HD" },
+        ],
+      },
+    }),
+    "videoapp.zip/e/tv/1396/1/1": '<html><iframe src="https://vimeos.net/embed-z.html"></iframe></html>',
+    "vimeos.net/embed-z.html": () =>
+      '<script>{"credential":"' + "b".repeat(64) + '","url":"https:\\/\\/vimeos.net\\/hls2\\/b\\/_h\\/index-v1-a1.m3u8"}</script>',
+  });
+  try {
+    const plugin = require("../plugins/hackstore.js");
+    const streams = await plugin.getStreams("1396", "tv", 1, 1);
+    assert.strictEqual(streams.length, 1, "debe devolver un stream");
+    assert.ok(/\.m3u8/.test(streams[0].url), "debe ser HLS: " + streams[0].url);
+    assert.strictEqual(streams[0].provider, "hackstore");
+  } finally {
+    restore();
+  }
+});
+
 runQueue()
   .then(() => integration())
   .then(() => {

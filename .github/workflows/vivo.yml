@@ -1,6 +1,6 @@
 name: Prueba en vivo
 
-# Ejecuta los 9 providers contra los sitios REALES desde un runner de GitHub
+# Ejecuta los 13 providers contra los sitios REALES desde un runner de GitHub
 # (que sí tiene red). Complementa a "Pruebas", que es offline con fetch simulado.
 #
 # Por qué un workflow aparte y no dentro de "Pruebas":
@@ -45,6 +45,11 @@ on:
           - zonaleros
           - flixlatam
           - moviemaster
+          - videoapp
+          - cinehax
+          - hackstore
+          - gnula
+          - cinecalidad
           - youplex
 
 concurrency:

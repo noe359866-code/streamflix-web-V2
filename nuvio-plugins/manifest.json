@@ -1,6 +1,6 @@
 {
   "name": "Nuvio Latam Plugins",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "scrapers": [
     {
       "id": "flixlatam",
@@ -282,7 +282,91 @@
       "limited": false,
       "disabledPlatforms": [],
       "supportsExternalPlayer": true
+    },
+    {
+      "id": "hackstore",
+      "name": "Hackstore",
+      "description": "Películas, series y anime en latino desde hackstore.mx (API wp-api/v1; players Vimeos, VideoApp, VOE, StreamWish).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/hackstore.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=hackstore.mx&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true,
+      "resources": [
+        "stream",
+        "subtitles"
+      ]
+    },
+    {
+      "id": "gnula",
+      "name": "Gnula",
+      "description": "Películas, series y anime en latino desde gnula.la (API wp-api/v1; players Vimeos, VideoApp).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/gnula.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=gnula.la&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true,
+      "resources": [
+        "stream",
+        "subtitles"
+      ]
+    },
+    {
+      "id": "cinecalidad",
+      "name": "Cinecalidad",
+      "description": "Películas, series y anime en latino/dual desde cinecalidad.org (API wp-api/v1; players Vimeos, VideoApp, VOE).",
+      "version": "1.0.0",
+      "author": "NuvioLatamPlugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/cinecalidad.js",
+      "enabled": true,
+      "logo": "https://www.google.com/s2/favicons?domain=cinecalidad.org&sz=128",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true,
+      "resources": [
+        "stream",
+        "subtitles"
+      ]
     }
   ],
-  "description": "10 plugins de Nuvio (películas, series y anime en español) con subtítulos automáticos."
+  "description": "13 plugins de Nuvio (películas, series y anime en español) con subtítulos automáticos."
 }

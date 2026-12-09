@@ -39,6 +39,9 @@ const PROVIDERS = {
   moviemaster: "../plugins/moviemaster.js",
   videoapp: "../plugins/videoapp.js",
   cinehax: "../plugins/cinehax.js",
+  hackstore: "../plugins/hackstore.js",
+  gnula: "../plugins/gnula.js",
+  cinecalidad: "../plugins/cinecalidad.js",
 };
 
 // Títulos estables y presentes en todos los catálogos (año + TMDB para series).

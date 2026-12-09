@@ -1,6 +1,6 @@
 # Nuvio Latam Plugins
 
-Plugins (providers) de **Nuvio** para diez webs en español. Cada provider corre
+Plugins (providers) de **Nuvio** para trece webs en español. Cada provider corre
 dentro de la app (QuickJS/Hermes), recibe el **TMDB ID** del título y devuelve
 los HLS listos para el reproductor nativo, **con subtítulos en español
 adjuntos** (OpenSubtitles v3, sin clave).
@@ -17,13 +17,16 @@ adjuntos** (OpenSubtitles v3, sin clave).
 | `latanime` | [latanime.org](https://latanime.org/) | Anime (películas y series) | LAT / ESP / SUB | `/buscar?q=` → `/anime/<slug>` → `/ver/…-episodio-n` → `data-player` (base64) → Filemoon/Dood/Lulu/MixDrop/VOE |
 | `lamovie` | [lamovie.org](https://lamovie.org/) | Películas y series | LAT | slug directo → `/wp-api/v1/single` → `player?postId=` → Vimeos/VideoApp |
 | `zonaleros` | [zona-leros.com](https://www.zona-leros.com/) | Películas, series y anime | LAT | `/search?q=` → ficha → `POST /api/calidades` (ROT13+Base64) → Vimeos/Netu → HLS; si no hay player, torrents y enlaces MEGA/1fichier |
+| `hackstore` | [hackstore.mx](https://hackstore.mx/) | Películas, series y anime | LAT | `/wp-api/v1/search` → `single` → `episodes/list` → `player?postId=` → Vimeos/VideoApp/VOE/StreamWish |
+| `gnula` | [gnula.la](https://gnula.la/) | Películas, series y anime | LAT | `/wp-api/v1/search` → `player?postId=` → Vimeos/VideoApp (duplica episodios: se prueba la copia con servidores) |
+| `cinecalidad` | [cinecalidad.org](https://cinecalidad.org/) | Películas, series y anime | LAT / dual | `/wp-api/v1/search` → `player?postId=` → Vimeos/VideoApp/VOE |
 
 > Los plugins solo **buscan streams y subtítulos**: no añaden catálogos, pósters
 > ni metadatos.
 
 ## Subtítulos (van con el vídeo)
 
-Los diez plugins devuelven, además de los streams, la lista de subtítulos:
+Los trece plugins devuelven, además de los streams, la lista de subtítulos:
 
 1. Cada stream lleva `subtitles: [{ url, language, name }]`, así el reproductor
    los ofrece aunque no tengas add-ons de subtítulos. (`name` es el campo que
@@ -38,7 +41,48 @@ resuelve desde `tmdb:<id>` con `external_ids` de TMDB (`lib/subs.js`). SoloLatin
 añade antes los `.vtt` que publique su propio player. Si OpenSubtitles no
 responde, el stream sale igual, sin subtítulos.
 
-## Diagnóstico: por qué "no funciona" (v2.2.0)
+## Familia `wp-api` (v2.3.0): seis sitios, un solo módulo
+
+Cuevana 3, LaMovie, Hackstore, Gnula, Cinecalidad y PelisJuanita salen del mismo
+tema de WordPress y exponen **la misma API**, así que la cadena vive una sola vez
+en `lib/wpfamily.js`:
+
+```
+/wp-api/v1/search?q=&page=&postType=movies|tvshows|animes   -> { posts:[…] }
+/wp-api/v1/single/<tipo>?slug=&postType=                     -> ficha con _id
+/wp-api/v1/single/episodes/list?_id=&season=&postsPerPage=60 -> episodios con _id
+/wp-api/v1/player?postId=&demo=0                             -> { embeds:[…] }
+```
+
+Cada plugin nuevo son ~50 líneas: dominio, cabeceras y llamada al módulo. Añadir
+otro sitio de la familia es copiar uno y cambiar `BASE`.
+
+Detalles que costaron un bug y ya están resueltos en el módulo:
+
+- La búsqueda devuelve fichas `type: "episodes"` mezcladas; sin filtrarlas,
+  «breaking bad» devolvía «Temporada 5 Episodio 16» en vez de la serie.
+- **Gnula duplica los episodios** («Temporada 1 Episodio 1» dos veces) y sólo una
+  copia tiene servidores: `episodeIds` devuelve todas y se prueba en orden hasta
+  que una responda.
+- El API lista su propio `BASE/embed.html?…` como si fuera un reproductor; sólo
+  devuelve otra página HTML, así que se descarta.
+- `vimeos` rechaza cualquier `Referer` (403): a sus streams se les quita.
+
+### Candidatos revisados y descartados
+
+| Sitio | Veredicto |
+|---|---|
+| hackstore.mx | **añadido** — películas, series y catálogo de anime aparte; `/player` da `vimeos` + `videoapp.zip` |
+| gnula.la | **añadido** — verificado en películas y T1E1 de Breaking Bad |
+| cinecalidad.org | **añadido** — verificado en películas y series |
+| pelisplushd.bz | no añadido: los enlaces sólo existen tras JS (`iframesOf` no los ve) y su reproductor es Embed69, que ya cubre FlixLatam |
+| cinecalidad.rs / .my | espejos con otra web (iframes, no API); la API vive en `.org` |
+| pelisplus.lat | retirado por ACE (página de copyright) |
+| pelisfox.tv · repelishd.tv · seriesmetro.net · pelispedia2.lat | no responden / 500 / muro anti-bot |
+| gnula.nu | anti-bot de un CDN; no es el mismo sitio que gnula.la |
+| zona-leros, latanime | ya estaban; sólo descargas/403 según el caso |
+
+## Diagnóstico: por qué "no funciona" (v2.2.0 → v2.3.0)
 
 Revisión de la cadena completa contra los sitios reales y contra el runtime de
 Nuvio (`NuvioMedia/NuvioMobile`). Tres fallos eran **nuestros** y están
@@ -112,7 +156,7 @@ npm install            # esbuild + quickjs-emscripten (ambos de desarrollo)
 npm run build          # plugins/*.js -> providers/*.js (transpila async/await)
 npm run build -- flixlatam
 npm run check          # falla si queda async/await en la salida
-npm test               # sin red: 49 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
+npm test               # sin red: 58 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
 npm run validate       # manifest + bundles: campos, exports y APIs prohibidas
 npm run test:sandbox   # ejecuta cada provider en QuickJS, sin atob/Buffer/process
 npm run test:all       # las tres cosas en orden (lo mismo que corre el CI)
@@ -239,6 +283,8 @@ lib/crypto.js          SHA-256, AES-256-CBC, HMAC, base64 (JS puro)
 lib/resolvers.js       embed69/vidurl (dataLink y video-page), P.A.C.K.E.R.,
                        VidHide, Vimeos/vimeus, videoapp.mov, VOE, netu
 lib/players.js         player de MovieMaster (PM_UI → /servers → /video)
+lib/wpfamily.js        cadena completa de los sitios WordPress + wp-api/v1
+                       (Hackstore, Gnula, Cinecalidad y compañía)
 lib/subs.js            subtítulos es/en de OpenSubtitles v3 + attach() a los streams
 build.js               esbuild CJS, target es2016 (generadores en vez de async/await)
 dev/test.js            prueba en vivo contra los sitios
