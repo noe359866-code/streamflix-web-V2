@@ -1233,6 +1233,133 @@ test("resolveVimeos reescribe el alias .zip del CDN al host real", async () => {
   }
 });
 
+/* ------------------------------------------------------------------ UnLimPlay */
+
+test("unlimplayApiFor traduce el embed a su endpoint JSON", () => {
+  assert.strictEqual(
+    resolvers.unlimplayApiFor("https://unlimplay.com/f/embed/movie/550"),
+    "https://unlimplay.com/api/v1/movie/550"
+  );
+  assert.strictEqual(
+    resolvers.unlimplayApiFor("https://unlimplay.com/f/embed/tv/1399/2/3"),
+    "https://unlimplay.com/api/v1/tv/1399/2/3"
+  );
+  // Sin ruta de embed reconocible no se inventa una URL.
+  assert.strictEqual(resolvers.unlimplayApiFor("https://unlimplay.com/img/x.png"), "");
+  assert.strictEqual(resolvers.unlimplayApiFor(""), "");
+});
+
+test("resolveUnlimplay saca el HLS de la lista de servidores de su API", async () => {
+  // UnLimPlay no publica el .m3u8 en el iframe (lo pinta por JS); la lista de
+  // servidores sí llega por /api/v1 y cada entrada es un embed resoluble.
+  const restore = mockFetch({
+    "unlimplay.com/f/embed/movie/912649": "<html><body>Espere, cargando lista de servidores…</body></html>",
+    "unlimplay.com/api/v1/movie/912649": JSON.stringify({
+      sources: [
+        { server: "VidHide", lang: "latino", type: "hls", url: "https://dintezuvio.com/e/abc123" },
+      ],
+    }),
+    "dintezuvio.com/e/abc123": 'var links={"hls4":"https://cdn.vidhide.example/master.m3u8"}',
+  });
+  try {
+    const out = await resolvers.resolveOne("https://unlimplay.com/f/embed/movie/912649");
+    assert.ok(out && out.url, "debe resolver un stream: " + JSON.stringify(out));
+    assert.ok(/\.m3u8/.test(out.url), "debe ser HLS: " + out.url);
+  } finally {
+    restore();
+  }
+});
+
+test("resolveUnlimplay no lanza si el player no responde", async () => {
+  const restore = mockFetch({
+    "unlimplay.com/f/embed/movie/550": "<html>sin nada útil</html>",
+  });
+  try {
+    assert.strictEqual(await resolvers.resolveOne("https://unlimplay.com/f/embed/movie/550"), null);
+  } finally {
+    restore();
+  }
+});
+
+/* ------------------------------------------------------- CineHax (formato nuevo) */
+
+test("CineHax ya no descarta UnLimPlay y lo usa como respaldo por TMDB", () => {
+  const cine = require("../plugins/cinehax.js").__test;
+  // El slug es decorativo: el sitio sólo mira el id.
+  assert.strictEqual(cine.pageUrlFor("550", true, null, null), "https://cinehax.com/pelicula/550-x/");
+  assert.strictEqual(
+    cine.pageUrlFor("1396", false, 2, 3),
+    "https://cinehax.com/serie/1396-x/temporada-2/episodio-3/"
+  );
+  assert.strictEqual(cine.unlimplayUrlFor("550", true, null, null), "https://unlimplay.com/f/embed/movie/550");
+  assert.strictEqual(
+    cine.unlimplayUrlFor("1396", false, 2, 3),
+    "https://unlimplay.com/f/embed/tv/1396/2/3"
+  );
+  // UnLimPlay es un reproductor: debe sobrevivir al filtro de publicidad.
+  const html = '<iframe src="https://unlimplay.com/f/embed/movie/550"></iframe>';
+  assert.deepStrictEqual(cine.embedsOf(html, "https://cinehax.com/pelicula/550-x/"), [
+    "https://unlimplay.com/f/embed/movie/550",
+  ]);
+  // …pero sus imágenes y el propio cinehax sí se descartan.
+  const ads =
+    '<img src="https://unlimplay.com/img/unlimplay-player.png">' +
+    '<iframe src="https://cinehax.com/ficha/550"></iframe>';
+  assert.deepStrictEqual(cine.embedsOf(ads, "https://cinehax.com/pelicula/550-x/"), []);
+});
+
+test("CineHax resuelve de punta a punta con el respaldo UnLimPlay", async () => {
+  const restore = mockFetch({
+    "cinehax.com/pelicula/912649-x": "<html><title>Venom: El último baile</title>Espere, cargando lista de servidores…</html>",
+    "unlimplay.com/f/embed/movie/912649": "<html>Espere, cargando lista de servidores…</html>",
+    "unlimplay.com/api/v1/movie/912649": JSON.stringify({
+      sources: [{ server: "VidHide", lang: "latino", type: "hls", url: "https://dintezuvio.com/e/abc123" }],
+    }),
+    "dintezuvio.com/e/abc123": 'var links={"hls4":"https://cdn.vidhide.example/master.m3u8"}',
+  });
+  try {
+    const cine = require("../plugins/cinehax.js");
+    const streams = await cine.getStreams("912649", "movie");
+    assert.ok(streams.length >= 1, "debe devolver al menos un stream");
+    assert.ok(/\.m3u8/.test(streams[0].url), "el stream debe ser HLS: " + streams[0].url);
+  } finally {
+    restore();
+  }
+});
+
+/* ------------------------------------------------------------------ subtítulos */
+
+test("los subtítulos emiten `name` (el campo que lee la app), no sólo `label`", async () => {
+  // El contrato de Nuvio (PluginSubtitleResult) es { url, language, name,
+  // headers }. `label` no se deserializa: sin `name`, el reproductor mostraba
+  // la pista sin nombre.
+  const subsLib = require("../lib/subs.js");
+  const restore = mockFetch({
+    "opensubtitles-v3.strem.io/subtitles/movie/tt0137523": JSON.stringify({
+      subtitles: [{ url: "https://subs5.strem.io/x/spa.srt", lang: "spa", releaseGroup: "LAT" }],
+    }),
+  });
+  try {
+    const list = await subsLib.getSubtitles("movie", "tt0137523", {});
+    assert.strictEqual(list.length, 1);
+    assert.strictEqual(list[0].language, "es");
+    assert.ok(/^Español/.test(list[0].name || ""), "name: " + list[0].name);
+    assert.strictEqual(list[0].name, list[0].label);
+  } finally {
+    restore();
+  }
+});
+
+/* ------------------------------------------------------------------ clave TMDB */
+
+test("core usa la TMDB_API_KEY que inyecta Nuvio y cae a la de reserva", () => {
+  // Nuvio define globalThis.TMDB_API_KEY antes de evaluar el bundle.
+  assert.strictEqual(typeof core.tmdbKey, "function");
+  assert.ok(core.FALLBACK_TMDB_API_KEY.length >= 32);
+  const key = core.tmdbKey();
+  assert.ok(typeof key === "string" && key.length >= 32, "clave: " + key);
+});
+
 runQueue()
   .then(() => integration())
   .then(() => {

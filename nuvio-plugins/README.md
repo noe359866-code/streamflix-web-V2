@@ -11,7 +11,7 @@ adjuntos** (OpenSubtitles v3, sin clave).
 | `moviemaster` | [demo.moviemaster.lat](https://demo.moviemaster.lat/) | Películas y series | LAT / ESP / SUB | `/search?q=` → `/movie` \| `/series` → `PM_UI` → `/servers` → `/video` → HLS |
 | `pelisjuanita` | [pelisjuanita.org](https://pelisjuanita.org/) | Películas y series | es | `/api/rest/v1/search` → `content` → `episodes` → player `videoapp.mov` → Vimeos/VideoAPI |
 | `videoapp` | [videoapp.mov](https://videoapp.mov/) | Películas y series | LAT | id de TMDB directo → `/e/movie/…` \| `/e/tv/…` → intersticial `#playback` → HLS (sin buscador ni sitio intermedio) |
-| `cinehax` | [cinehax.com](https://cinehax.com/) | Películas y series | LAT / ESP / SUB | id de TMDB directo → ficha → hasta 20 embeds (Vimeos, VidHide, StreamWish, VOE, FileMoon, StreamTape) → HLS |
+| `cinehax` | [cinehax.com](https://cinehax.com/) | Películas y series | LAT / ESP / SUB | id de TMDB directo → ficha → embeds del HTML **o** player UnLimPlay por id (formato nuevo) → HLS |
 | `sololatino` | [sololatino.net](https://sololatino.net/) | Películas y series | LAT / ESP / SUB | `/buscar?q=` → ficha → token de `server-btn` → `POST /api/player-url` (respaldo Embed69) |
 | `cuevana` | [cuevanas3.pro](https://cuevanas3.pro/) | Películas, series y anime | LAT / ESP / SUB | `/wp-api/v1/search` → `player?postId=` → `player.php` → Vimeos/VideoApp/VOE/StreamWish |
 | `latanime` | [latanime.org](https://latanime.org/) | Anime (películas y series) | LAT / ESP / SUB | `/buscar?q=` → `/anime/<slug>` → `/ver/…-episodio-n` → `data-player` (base64) → Filemoon/Dood/Lulu/MixDrop/VOE |
@@ -25,8 +25,9 @@ adjuntos** (OpenSubtitles v3, sin clave).
 
 Los diez plugins devuelven, además de los streams, la lista de subtítulos:
 
-1. Cada stream lleva `subtitles: [{ url, lang, label }]`, así el reproductor los
-   ofrece aunque no tengas add-ons de subtítulos.
+1. Cada stream lleva `subtitles: [{ url, language, name }]`, así el reproductor
+   los ofrece aunque no tengas add-ons de subtítulos. (`name` es el campo que
+   lee la app; `label` era nuestro y la app lo descartaba.)
 2. El manifest declara `"resources": ["stream", "subtitles"]`, por lo que Nuvio
    también llama a `getSubtitles(type, id, context)` y los muestra en la lista
    de subtítulos del reproductor (Android y Apple TV).
@@ -36,6 +37,52 @@ sin API key: se filtran `spa` (primero) e `eng`, máximo 12 por título, y el id
 resuelve desde `tmdb:<id>` con `external_ids` de TMDB (`lib/subs.js`). SoloLatino
 añade antes los `.vtt` que publique su propio player. Si OpenSubtitles no
 responde, el stream sale igual, sin subtítulos.
+
+## Diagnóstico: por qué "no funciona" (v2.2.0)
+
+Revisión de la cadena completa contra los sitios reales y contra el runtime de
+Nuvio (`NuvioMedia/NuvioMobile`). Tres fallos eran **nuestros** y están
+corregidos:
+
+| Síntoma | Causa | Arreglo |
+|---|---|---|
+| CineHax devuelve 0 streams | Desde finales de 2025 la ficha ya no publica la lista de servidores (se pinta por JS) y el **único** reproductor es UnLimPlay. Además `plugins/cinehax.js` descartaba `unlimplay.com` como si fuera publicidad. | `lib/resolvers.js` gana `resolveUnlimplay` (`/f/embed/…` → `/api/v1/…`), y CineHax cae a `unlimplay.com/f/embed/movie/<tmdb>` cuando el HTML no trae embeds. |
+| FlixLatam sale vacío en películas | Su reproductor es **Embed69**, que sirve dos formatos: `dataLink` cifrado (ya soportado) y la página `/video/<imdb>` con `playServerVast('<url>')` por servidor. `resolveGeneric` sólo entendía el primero. | `resolveGeneric` parsea también `playServerVast`/`SLD_*` con `parseVideoPage`. |
+| Los subtítulos salen sin nombre | `lib/subs.js` emitía `label`; el contrato de Nuvio es `PluginSubtitleResult{url, language, name, headers}`. | Se emite `name` (y se conserva `label`). |
+
+Además, la clave de TMDB ahora se lee de `globalThis.TMDB_API_KEY` —la que
+inyecta la app— con la de reserva como respaldo, en lugar de una constante
+propia que tapaba la del usuario.
+
+### Lo que NO es un fallo nuestro (SKIP del CI)
+
+`Prueba en vivo` da **9 PASS · 11 SKIP · 0 FAIL**. Los SKIP son bloqueos del
+sitio, no bugs:
+
+| Provider | Estado | Motivo |
+|---|---|---|
+| Cuevana 3, LaMovie, PelisJuanita, VideoAPI | PASS | resuelven HLS de punta a punta |
+| FlixLatam | PASS en series | en películas el WAF de Cloudflare cambia según IP |
+| CineHax, MovieMaster | SKIP | `HTTP 200 [WAF-Cloudflare]` |
+| SoloLatino, ZonaLeRoS, LatAnime | SKIP | `HTTP 403` al runner de GitHub |
+
+Esos sitios **sí** abren desde un navegador o un teléfono normal: el datacenter
+de GitHub está en listas de bloqueo. Si un provider falla sólo en la app, el
+sitio de referencia sigue siendo el run de `Prueba en vivo`.
+
+### Cómo instalar (la otra mitad del problema)
+
+Los plugins **sólo existen en el build sideloaded** de Nuvio, no en Play Store
+ni App Store. Y el `manifest.json` debe ser alcanzable **por HTTP** desde el
+teléfono:
+
+```
+https://raw.githubusercontent.com/noe359866-code/streamflix-web-V2/main/nuvio-plugins/manifest.json
+```
+
+GitHub Pages sigue **desactivado** en este repo (`noe359866-code.github.io/…`
+da 404), así que la URL `github.io` no sirve: usa la de `raw`. El repositorio es
+público, así que `raw` responde sin token.
 
 ## Instalación en Nuvio
 
@@ -65,7 +112,7 @@ npm install            # esbuild + quickjs-emscripten (ambos de desarrollo)
 npm run build          # plugins/*.js -> providers/*.js (transpila async/await)
 npm run build -- flixlatam
 npm run check          # falla si queda async/await en la salida
-npm test               # sin red: 42 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
+npm test               # sin red: 49 pruebas (crypto, base64, packer, dataLink, video-page, videoapp, subtítulos, presupuestos, path traversal) + integración con fetch simulado
 npm run validate       # manifest + bundles: campos, exports y APIs prohibidas
 npm run test:sandbox   # ejecuta cada provider en QuickJS, sin atob/Buffer/process
 npm run test:all       # las tres cosas en orden (lo mismo que corre el CI)
@@ -159,7 +206,7 @@ Cuando un provider da 0 streams, el SKIP dice **por qué** (TMDB respondió, el
 sitio devolvió 403, o sirvió una página de Cloudflare), así que se distingue un
 cambio de HTML —que sería un bug nuestro— de un bloqueo del sitio.
 
-Estado real en la última corrida desde Actions: **9 PASS · 11 SKIP · 0 FAIL**.
+Estado real en la última corrida desde Actions: **9 PASS · 11 SKIP · 0 FAIL** (v2.1.0; la v2.2.0 corrige CineHax y el Embed69 de FlixLatam, ver *Diagnóstico*).
 Cloudflare bloquea al runner en SoloLatino, ZonaLeRoS, LatAnime, MovieMaster y
 CineHax (estos sitios sí funcionan desde un navegador normal; en el caso de
 CineHax el run lo dice explícitamente: `HTTP 200 [WAF-Cloudflare]`). Los

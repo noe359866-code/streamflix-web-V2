@@ -18,6 +18,7 @@ var cryptoLib = require("./crypto.js");
 var UA = core.UA;
 
 var HOST_LABELS = [
+  [/unlimplay/i, "UnLimPlay"],
   [/vimeus/i, "Vimeus"],
   [/vimeos/i, "Vimeos"],
   [/mokame|mokahy/i, "Moka"],
@@ -442,6 +443,95 @@ function resolveVimeusPayload(embedUrl) {
 }
 
 /**
+ * UnLimPlay (unlimplay.com) — el reproductor que CineHax usa como ÚNICO
+ * player desde finales de 2025.
+ *
+ * Su iframe `/f/embed/movie/<tmdb>` no trae el .m3u8 en el HTML: pinta
+ * "Espere, cargando lista de servidores…" y luego inyecta una lista de
+ * servidores (MediaFire, VidHide, Vimeos, StreamWish…). Lo que sí es estable
+ * es que cada servidor de la lista es un embed de un host que ya sabemos
+ * resolver, así que se intentan dos caminos:
+ *
+ *   1. El HTML ya trae URLs de hosts conocidos (o un JSON `sources`).
+ *   2. La lista llega de `/api/v1/<movie|tv>/<id>` (público para la app;
+ *      con clave para terceros) → se resuelven sus `url` con la cadena normal.
+ *
+ * Nunca lanza: si no hay forma, devuelve null y el provider sigue con el resto.
+ */
+function resolveUnlimplay(embedUrl) {
+  var noRef = { "User-Agent": UA };
+  return core.request(embedUrl, { headers: noRef, timeout: 14000 }).then(function (res) {
+    if (!res.ok || !res.text) return null;
+    var html = res.text;
+
+    // Camino 1: el HTML ya publica el HLS o una lista de embeds.
+    var direct = pickBest(collectMedia(html, embedUrl).concat(lookupJsonMedia(html)));
+    if (direct && !/unlimplay\.com/i.test(direct)) {
+      return {
+        url: core.absoluteUrl(embedUrl, direct),
+        quality: core.qualityFromUrl(direct),
+        headers: { "User-Agent": UA, Referer: embedUrl },
+        server: "UnLimPlay",
+      };
+    }
+
+    var known = [];
+    var urlRe = /https?:\/\/(?:[a-z0-9-]+\.)*(?:vimeos|vimeus|vidhide|minochinos|streamwish|hglink|hlswish|embedwish|filemoon|voe|streamtape|goodstream|vidara|vibuxer)\.[a-z]+[^\s"'\\)<]*/gi;
+    var m;
+    while ((m = urlRe.exec(html)) !== null) {
+      var found = m[0].replace(/\\\//g, "/").replace(/[",]+$/, "");
+      if (known.indexOf(found) === -1) known.push(found);
+    }
+
+    // Camino 2: pedir la lista a la API del propio player.
+    var api = unlimplayApiFor(embedUrl);
+    var fromApi = api
+      ? core
+          .requestJson(api, { timeout: 9000, retries: 0, headers: { Accept: "application/json", "User-Agent": UA } })
+          .then(function (data) {
+            var out = [];
+            var list = (data && data.sources) || [];
+            for (var i = 0; i < list.length; i++) {
+              var item = list[i] || {};
+              if (item.url && /^https?:\/\//i.test(item.url) && out.indexOf(item.url) === -1) out.push(item.url);
+            }
+            return out;
+          })
+          .catch(function () {
+            return [];
+          })
+      : Promise.resolve([]);
+
+    return fromApi.then(function (apiLinks) {
+      var links = known.slice(0, 6);
+      for (var i = 0; i < apiLinks.length && links.length < 8; i++) {
+        if (links.indexOf(apiLinks[i]) === -1) links.push(apiLinks[i]);
+      }
+      if (!links.length) return null;
+      return resolveEmbedList(links, { concurrency: 3, budgetMs: 16000 }).then(function (resolved) {
+        var first = (resolved || [])[0];
+        if (!first) return null;
+        return {
+          url: first.url,
+          quality: first.quality || core.qualityFromUrl(first.url),
+          headers: first.headers || { "User-Agent": UA },
+          server: first.server || "UnLimPlay",
+        };
+      });
+    });
+  });
+}
+
+/** `/f/embed/movie/550` o `/f/embed/tv/1399/1/1` -> endpoint JSON de la API. */
+function unlimplayApiFor(embedUrl) {
+  var m = String(embedUrl || "").match(
+    /unlimplay\.[a-z]+\/(?:f\/)?embed\/(movie|tv|anime|novel|wwe)\/([^/?#]+)(?:\/(\d+)\/(\d+))?/i
+  );
+  if (!m) return "";
+  return "https://unlimplay.com/api/v1/" + m[1].toLowerCase() + "/" + m[2] + (m[3] && m[4] ? "/" + m[3] + "/" + m[4] : "");
+}
+
+/**
  * videoapp.mov (el player que usan PelisJuanita/LaMovie) no publica el m3u8:
  * devuelve un HTML con un iframe a vimeos.net, y vimeos puede responder con un
  * intersticial `#playback` que hay que enviar por POST para obtener el player.
@@ -726,6 +816,21 @@ function resolveGeneric(embedUrl, depth) {
           });
         }
       }
+      // embed69 /vidurl sirven dos formatos: `dataLink` cifrado (arriba) y la
+      // "video page" (`/video/<imdb>`) con `playServerVast('<url>')` por
+      // servidor. Sin esta rama, FlixLatam (cuyo único reproductor es Embed69)
+      // devolvía 0 streams aunque la página se descargara bien.
+      if (/playServerVast|SLD_[A-Z]/.test(html)) {
+        var videoEmbeds = parseVideoPage(html);
+        if (videoEmbeds.length) {
+          var videoLinks = videoEmbeds.map(function (item) {
+            return normalizeStreamwish(item.url);
+          });
+          return resolveEmbedList(videoLinks, { concurrency: 3, budgetMs: 16000 }).then(function (list) {
+            return list && list.length ? list[0] : null;
+          });
+        }
+      }
       var iframe = html.match(/<iframe[^>]+src=["']([^"']+)["']/i);
       if (iframe) {
         var nested = core.absoluteUrl(embedUrl, iframe[1]);
@@ -766,6 +871,8 @@ function detectResolver(url) {
   if (/^vimeos/i.test(serverParam)) return resolveVimeos;
   // videoapp.mov es el player-envoltorio de PelisJuanita/LaMovie.
   if (/videoapp\.(mov|zip|com\/e)/i.test(u)) return resolveVideoApp;
+  // UnLimPlay: player-envoltorio de CineHax (su único reproductor).
+  if (/unlimplay/i.test(u)) return resolveUnlimplay;
   // vimeus (host vivo) antes que vimeos: son dominios distintos.
   if (/vimeus/i.test(u)) return resolveVimeusPayload;
   if (/vimeos/i.test(u)) return resolveVimeos;
@@ -851,6 +958,8 @@ module.exports = {
   resolveVimeos: resolveVimeos,
   resolveVimeus: resolveVimeusPayload,
   resolveVideoApp: resolveVideoApp,
+  resolveUnlimplay: resolveUnlimplay,
+  unlimplayApiFor: unlimplayApiFor,
   resolveNetu: resolveNetu,
   resolveVoe: resolveVoe,
   resolvePacked: resolvePacked,

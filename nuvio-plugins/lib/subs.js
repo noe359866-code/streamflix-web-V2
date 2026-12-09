@@ -69,7 +69,7 @@ function imdbFromTmdb(tmdbId, mediaType) {
     "/" +
     encodeURIComponent(tmdbId) +
     "/external_ids?api_key=" +
-    core.TMDB_API_KEY;
+    core.tmdbKey();
   return core
     .requestJson(url, { timeout: 9000, retries: 0, headers: { Accept: "application/json" } })
     .then(function (data) {
@@ -123,7 +123,14 @@ function extraPath(context) {
   return parts.length ? "/" + parts.join("&") : "";
 }
 
-/** Descarga y filtra los subtítulos. Devuelve [{ url, lang, label }]. */
+/**
+ * Descarga y filtra los subtítulos. Devuelve [{ url, lang, language, name }].
+ *
+ * OJO: la app sólo lee `url`, `language`, `name` y `headers`
+ * (PluginSubtitleResult). `label` era un campo nuestro que Nuvio descartaba al
+ * deserializar, así que el reproductor mostraba subtítulos sin nombre: se emite
+ * `name` y se conserva `label` para las pruebas y para lectores antiguos.
+ */
 function fetchSubtitles(type, id, context) {
   var ctx = context || {};
   var isSeries = type === "series" || type === "tv";
@@ -151,11 +158,13 @@ function fetchSubtitles(type, id, context) {
         var key = lang + "|" + item.url;
         if (seen[key]) continue;
         seen[key] = true;
+        var name = labelOf(lang) + " · " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles");
         out.push({
           url: item.url,
           lang: lang,
           language: iso2Of(lang),
-          label: labelOf(lang) + " · " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles"),
+          name: name,
+          label: name,
         });
       }
 
