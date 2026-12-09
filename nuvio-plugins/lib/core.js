@@ -9,7 +9,21 @@
  *    `TextDecoder`, `AbortController` y `Headers` tampoco están.
  */
 
-var TMDB_API_KEY = "439c478a771f35c05022f9feabcca01c";
+/**
+ * Clave de TMDB.
+ *
+ * Nuvio inyecta `globalThis.TMDB_API_KEY` (la del usuario o la suya por
+ * defecto) ANTES de evaluar el bundle del plugin. Por eso la clave se lee en
+ * tiempo de ejecución y NO se declara con `var` aquí: una declaración local
+ * taparía la global y una clave revocada en la app dejaría al plugin sin
+ * metadatos. Si la app no define ninguna (Node, tests), se usa la de reserva.
+ */
+var FALLBACK_TMDB_API_KEY = "439c478a771f35c05022f9feabcca01c";
+
+function tmdbKey() {
+  var injected = typeof TMDB_API_KEY === "string" ? TMDB_API_KEY : "";
+  return injected || FALLBACK_TMDB_API_KEY;
+}
 var TMDB_BASE = "https://api.themoviedb.org/3";
 
 var UA =
@@ -364,7 +378,7 @@ function tmdbInfo(tmdbId, mediaType) {
     "/" +
     encodeURIComponent(tmdbId) +
     "?api_key=" +
-    TMDB_API_KEY +
+    tmdbKey() +
     "&language=es-MX&append_to_response=alternative_titles,external_ids";
 
   return requestJson(url, { timeout: 12000, retries: 0, headers: { Accept: "application/json" } })
@@ -541,7 +555,8 @@ function dedupe(streams) {
 }
 
 module.exports = {
-  TMDB_API_KEY: TMDB_API_KEY,
+  FALLBACK_TMDB_API_KEY: FALLBACK_TMDB_API_KEY,
+  tmdbKey: tmdbKey,
   UA: UA,
   DEFAULT_TIMEOUT: DEFAULT_TIMEOUT,
   log: log,

@@ -16,6 +16,13 @@
  * La ficha trae los enlaces en atributos `data-*` (algunos en base64) dentro
  * del HTML; se recogen tanto esos como los <iframe> directos y se resuelven
  * con la cadena normal.
+ *
+ * Desde finales de 2025 el sitio cambió: la lista de servidores ya NO viene en
+ * el HTML (se pinta con JS, "Espere, cargando lista de servidores…") y el único
+ * reproductor es UnLimPlay. Por eso el plugin:
+ *   1. busca igualmente iframes/data-* (por si vuelve el formato antiguo);
+ *   2. si no hay nada, cae al player por id de TMDB de UnLimPlay, que
+ *      `lib/resolvers.js` sabe abrir (ver resolveUnlimplay).
  */
 var core = require("../lib/core.js");
 var resolvers = require("../lib/resolvers.js");
@@ -42,6 +49,24 @@ function pageUrlFor(tmdbId, isMovie, season, episode) {
     "/episodio-" +
     encodeURIComponent(String(episode || 1)) +
     "/"
+  );
+}
+
+/**
+ * Player por id de TMDB de UnLimPlay, el que usa CineHax en su formato nuevo.
+ * Documentado por el propio sitio: `/f/embed/movie/<tmdb>` y
+ * `/f/embed/tv/<tmdb>/<temporada>/<episodio>`.
+ */
+function unlimplayUrlFor(tmdbId, isMovie, season, episode) {
+  var id = encodeURIComponent(String(tmdbId));
+  if (isMovie) return "https://unlimplay.com/f/embed/movie/" + id;
+  return (
+    "https://unlimplay.com/f/embed/tv/" +
+    id +
+    "/" +
+    encodeURIComponent(String(season || 1)) +
+    "/" +
+    encodeURIComponent(String(episode || 1))
   );
 }
 
@@ -85,7 +110,14 @@ function asUrl(value) {
   return "";
 }
 
-/** Hosts que son publicidad/analítica, no reproductores. */
+/**
+ * Hosts que son publicidad/analítica, no reproductores.
+ *
+ * OJO con unlimplay: es el ÚNICO reproductor que CineHax usa desde finales de
+ * 2025 (`unlimplay.com/f/embed/movie/<tmdb>`). Antes se descartaba entero con
+ * `unlimplay\.com` en esta lista, así que el provider devolvía 0 streams aunque
+ * la ficha se descargara bien. Ahora sólo se descarta su carpeta de imágenes.
+ */
 var SKIP = /(?:google|gstatic|facebook|twitter|adsanalytics|doubleclick|cloudflare|unlimplay\.com\/img|flagcdn|image\.tmdb|schema\.org|w3\.org)/i;
 
 /**
@@ -153,7 +185,13 @@ function getStreams(tmdbId, mediaType, season, episode) {
       }
       var embeds = embedsOf(res.text, pageUrl);
       core.log("[CineHax] embeds", embeds.length);
-      if (!embeds.length) return [];
+      // Formato nuevo: la ficha no publica los servidores (los pinta por JS) y
+      // el único reproductor es UnLimPlay. Se entra por su player por id.
+      if (!embeds.length) {
+        var unlim = unlimplayUrlFor(id, isMovie, season, episode);
+        core.log("[CineHax] respaldo UnLimPlay", unlim);
+        embeds = [unlim];
+      }
       return resolvers.resolveEmbedList(embeds, { concurrency: 4, budgetMs: 20000 });
     })
     .then(function (found) {
@@ -211,14 +249,20 @@ function searchProbe(tmdb, isMovie, season, episode) {
       }
       var embeds = embedsOf(html, url);
       var title = core.titleFromHtml(html);
+      // El formato nuevo no publica la lista: se informa de que se usa el
+      // respaldo UnLimPlay, para no leer "0 embeds" como un fallo del parser.
+      var mode = embeds.length
+        ? embeds.length + " embeds"
+        : /cargando lista de servidores|unlimplay/i.test(html)
+          ? "lista por JS -> respaldo UnLimPlay"
+          : "0 embeds";
       return (
         "HTTP 200, " +
         html.length +
         " bytes" +
         (title ? ", título '" + title + "'" : "") +
         ", " +
-        embeds.length +
-        " embeds"
+        mode
       );
     })
     .catch(function (e) {
@@ -231,6 +275,7 @@ module.exports = {
   getSubtitles: subs.getSubtitles,
   __test: {
     pageUrlFor: pageUrlFor,
+    unlimplayUrlFor: unlimplayUrlFor,
     b64decode: b64decode,
     asUrl: asUrl,
     embedsOf: embedsOf,

@@ -7,7 +7,11 @@ var __commonJS = (cb, mod) => function __require() {
 // lib/core.js
 var require_core = __commonJS({
   "lib/core.js"(exports2, module2) {
-    var TMDB_API_KEY = "439c478a771f35c05022f9feabcca01c";
+    var FALLBACK_TMDB_API_KEY = "439c478a771f35c05022f9feabcca01c";
+    function tmdbKey() {
+      var injected = typeof TMDB_API_KEY === "string" ? TMDB_API_KEY : "";
+      return injected || FALLBACK_TMDB_API_KEY;
+    }
     var TMDB_BASE = "https://api.themoviedb.org/3";
     var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
     var DEFAULT_TIMEOUT = 15e3;
@@ -294,7 +298,7 @@ var require_core = __commonJS({
       if (hit && Date.now() - hit.at < TMDB_CACHE_TTL) {
         return Promise.resolve(hit.info ? merge({}, hit.info, { titles: hit.info.titles.slice() }) : null);
       }
-      var url = TMDB_BASE + "/" + kind + "/" + encodeURIComponent(tmdbId) + "?api_key=" + TMDB_API_KEY + "&language=es-MX&append_to_response=alternative_titles,external_ids";
+      var url = TMDB_BASE + "/" + kind + "/" + encodeURIComponent(tmdbId) + "?api_key=" + tmdbKey() + "&language=es-MX&append_to_response=alternative_titles,external_ids";
       return requestJson(url, { timeout: 12e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
         if (!data) {
           TMDB_CACHE[cacheKey] = { at: Date.now(), info: null };
@@ -460,7 +464,8 @@ var require_core = __commonJS({
       return out;
     }
     module2.exports = {
-      TMDB_API_KEY,
+      FALLBACK_TMDB_API_KEY,
+      tmdbKey,
       UA,
       DEFAULT_TIMEOUT,
       log,
@@ -1189,6 +1194,7 @@ var require_resolvers = __commonJS({
     var cryptoLib2 = require_crypto();
     var UA = core2.UA;
     var HOST_LABELS = [
+      [/unlimplay/i, "UnLimPlay"],
       [/vimeus/i, "Vimeus"],
       [/vimeos/i, "Vimeos"],
       [/mokame|mokahy/i, "Moka"],
@@ -1589,6 +1595,72 @@ var require_resolvers = __commonJS({
         });
       });
     }
+    function resolveUnlimplay(embedUrl) {
+      var noRef = { "User-Agent": UA };
+      return core2.request(embedUrl, { headers: noRef, timeout: 14e3 }).then(function(res) {
+        if (!res.ok || !res.text)
+          return null;
+        var html = res.text;
+        var direct = pickBest(collectMedia(html, embedUrl).concat(lookupJsonMedia(html)));
+        if (direct && !/unlimplay\.com/i.test(direct)) {
+          return {
+            url: core2.absoluteUrl(embedUrl, direct),
+            quality: core2.qualityFromUrl(direct),
+            headers: { "User-Agent": UA, Referer: embedUrl },
+            server: "UnLimPlay"
+          };
+        }
+        var known = [];
+        var urlRe = /https?:\/\/(?:[a-z0-9-]+\.)*(?:vimeos|vimeus|vidhide|minochinos|streamwish|hglink|hlswish|embedwish|filemoon|voe|streamtape|goodstream|vidara|vibuxer)\.[a-z]+[^\s"'\\)<]*/gi;
+        var m;
+        while ((m = urlRe.exec(html)) !== null) {
+          var found = m[0].replace(/\\\//g, "/").replace(/[",]+$/, "");
+          if (known.indexOf(found) === -1)
+            known.push(found);
+        }
+        var api = unlimplayApiFor(embedUrl);
+        var fromApi = api ? core2.requestJson(api, { timeout: 9e3, retries: 0, headers: { Accept: "application/json", "User-Agent": UA } }).then(function(data) {
+          var out = [];
+          var list = data && data.sources || [];
+          for (var i = 0; i < list.length; i++) {
+            var item = list[i] || {};
+            if (item.url && /^https?:\/\//i.test(item.url) && out.indexOf(item.url) === -1)
+              out.push(item.url);
+          }
+          return out;
+        }).catch(function() {
+          return [];
+        }) : Promise.resolve([]);
+        return fromApi.then(function(apiLinks) {
+          var links = known.slice(0, 6);
+          for (var i = 0; i < apiLinks.length && links.length < 8; i++) {
+            if (links.indexOf(apiLinks[i]) === -1)
+              links.push(apiLinks[i]);
+          }
+          if (!links.length)
+            return null;
+          return resolveEmbedList(links, { concurrency: 3, budgetMs: 16e3 }).then(function(resolved) {
+            var first = (resolved || [])[0];
+            if (!first)
+              return null;
+            return {
+              url: first.url,
+              quality: first.quality || core2.qualityFromUrl(first.url),
+              headers: first.headers || { "User-Agent": UA },
+              server: first.server || "UnLimPlay"
+            };
+          });
+        });
+      });
+    }
+    function unlimplayApiFor(embedUrl) {
+      var m = String(embedUrl || "").match(
+        /unlimplay\.[a-z]+\/(?:f\/)?embed\/(movie|tv|anime|novel|wwe)\/([^/?#]+)(?:\/(\d+)\/(\d+))?/i
+      );
+      if (!m)
+        return "";
+      return "https://unlimplay.com/api/v1/" + m[1].toLowerCase() + "/" + m[2] + (m[3] && m[4] ? "/" + m[3] + "/" + m[4] : "");
+    }
     function resolveVideoApp(embedUrl) {
       var noRef = { "User-Agent": UA };
       return core2.request(embedUrl, { headers: noRef, timeout: 14e3 }).then(function(res) {
@@ -1841,6 +1913,17 @@ var require_resolvers = __commonJS({
               });
             }
           }
+          if (/playServerVast|SLD_[A-Z]/.test(html)) {
+            var videoEmbeds = parseVideoPage(html);
+            if (videoEmbeds.length) {
+              var videoLinks = videoEmbeds.map(function(item) {
+                return normalizeStreamwish(item.url);
+              });
+              return resolveEmbedList(videoLinks, { concurrency: 3, budgetMs: 16e3 }).then(function(list) {
+                return list && list.length ? list[0] : null;
+              });
+            }
+          }
           var iframe = html.match(/<iframe[^>]+src=["']([^"']+)["']/i);
           if (iframe) {
             var nested = core2.absoluteUrl(embedUrl, iframe[1]);
@@ -1883,6 +1966,8 @@ var require_resolvers = __commonJS({
         return resolveVimeos;
       if (/videoapp\.(mov|zip|com\/e)/i.test(u))
         return resolveVideoApp;
+      if (/unlimplay/i.test(u))
+        return resolveUnlimplay;
       if (/vimeus/i.test(u))
         return resolveVimeusPayload;
       if (/vimeos/i.test(u))
@@ -1968,6 +2053,8 @@ var require_resolvers = __commonJS({
       resolveVimeos,
       resolveVimeus: resolveVimeusPayload,
       resolveVideoApp,
+      resolveUnlimplay,
+      unlimplayApiFor,
       resolveNetu,
       resolveVoe,
       resolvePacked,
@@ -2127,7 +2214,7 @@ var require_subs = __commonJS({
     }
     function imdbFromTmdb(tmdbId, mediaType) {
       var kind = mediaType === "tv" || mediaType === "series" ? "tv" : "movie";
-      var url = "https://api.themoviedb.org/3/" + kind + "/" + encodeURIComponent(tmdbId) + "/external_ids?api_key=" + core2.TMDB_API_KEY;
+      var url = "https://api.themoviedb.org/3/" + kind + "/" + encodeURIComponent(tmdbId) + "/external_ids?api_key=" + core2.tmdbKey();
       return core2.requestJson(url, { timeout: 9e3, retries: 0, headers: { Accept: "application/json" } }).then(function(data) {
         if (!data)
           return "";
@@ -2192,11 +2279,13 @@ var require_subs = __commonJS({
             if (seen[key])
               continue;
             seen[key] = true;
+            var name = labelOf(lang) + " \xB7 " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles");
             out.push({
               url: item.url,
               lang,
               language: iso2Of(lang),
-              label: labelOf(lang) + " \xB7 " + (item.releaseGroup || item.releaseFormat || "OpenSubtitles")
+              name,
+              label: name
             });
           }
           out.sort(function(a, b) {
