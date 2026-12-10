@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 /**
- * dev/debug-vimeos.js — diagnóstico TEMPORAL (v2).
+ * dev/debug-vimeos.js — diagnóstico TEMPORAL (v3).
  *
- * Sospecha: `normalizeVimeosHost()` reescribe el host del grant
- * (`https://s10.vimeos.net/...`) a `https://vimeos.net/...` y el CDN responde
- * 403 porque el shard real es s10 (el parámetro `srv=direct` NO es un shard).
+ * v2 confirmó: el grant de vimeos apunta a un shard (`s10.vimeos.net`) y el
+ * plugin lo reescribe a `vimeos.net` -> 403. Con el host original + credential
+ * + User-Agent -> 200 #EXTM3U.
  *
- * Este script compara el grant ORIGINAL con la URL que emite el plugin.
+ * v3 mira el caso de serie (donde salió `s11.vimeos.net` y "fetch failed") y
+ * saca el grant completo de cualquier cuerpo de la traza.
  */
 const dns = require("dns").promises;
 
 const cases = [
-  ["videoapp", "550", "movie"],
   ["videoapp", "1399", "tv"],
-  ["cuevana", "550", "movie"],
+  ["videoapp", "550", "movie"],
+  ["cuevana", "1399", "tv"],
 ];
 
 const trace = [];
@@ -41,16 +42,20 @@ globalThis.fetch = function (url, init) {
   );
 };
 
-function grants(html) {
+/** Todos los pares credential+url que aparezcan en un texto (HTML o JSON). */
+function extractGrants(text) {
   const out = [];
-  const re = /XVSPlaybackGuard\.create\(\s*(\{[\s\S]*?\})\s*\)/g;
+  const re = /\{[^{}]*"credential"\s*:\s*"([0-9a-f]{64})"[^{}]*\}/gi;
   let m;
-  while ((m = re.exec(html)) !== null) {
-    try {
-      out.push(JSON.parse(m[1]));
-    } catch (e) {
-      out.push({ raw: m[1].slice(0, 400) });
-    }
+  while ((m = re.exec(text)) !== null) {
+    const blob = m[0];
+    const url = (blob.match(/"url"\s*:\s*"([^"]+)"/i) || [])[1];
+    out.push({ credential: m[1], url: url ? url.replace(/\\\//g, "/") : "", raw: blob.slice(0, 220) });
+  }
+  // Formato JSON sin credential pero con m3u8 (modo antiguo).
+  if (!out.length) {
+    const any = text.match(/https?:\/\/[^"'\s]*\.m3u8[^"'\s]*/g);
+    if (any) for (const u of any.slice(0, 2)) out.push({ credential: "", url: u, raw: "(sin credential)" });
   }
   return out;
 }
@@ -61,11 +66,10 @@ async function probe(url, headers, label) {
     const body = await res.text();
     const hls = body.indexOf("#EXTM3U") !== -1;
     console.log(`  · ${label}\n      -> HTTP ${res.status}${hls ? " · ✅ #EXTM3U" : ""} · ${body.length}b`);
-    if (res.status >= 400) console.log(`      cuerpo: ${body.replace(/\s+/g, " ").slice(0, 160)}`);
-    return { status: res.status, body: body };
+    return res.status;
   } catch (e) {
     console.log(`  · ${label}\n      -> ❌ ${e.message}`);
-    return { status: 0, body: "" };
+    return 0;
   }
 }
 
@@ -77,52 +81,55 @@ async function probe(url, headers, label) {
     bodies.clear();
     let streams = [];
     try {
-      const kwargs = type === "tv" ? ["1", "1"] : [];
-      streams = (await require(`../providers/${id}.js`).getStreams(tmdb, type, ...kwargs)) || [];
+      const extra = type === "tv" ? ["1", "1"] : [];
+      streams = (await require(`../providers/${id}.js`).getStreams(tmdb, type, ...extra)) || [];
     } catch (e) {
       console.log(`getStreams lanzó: ${e.message}`);
     }
 
-    // Todos los grants vistos en cualquier HTML de la traza.
     const seen = [];
     for (const t of trace) {
-      const html = bodies.get(t.url) || "";
-      for (const g of grants(html)) if (g && g.url) seen.push({ from: t.url, grant: g });
+      const text = bodies.get(t.url) || "";
+      for (const g of extractGrants(text)) seen.push({ from: t.url, g: g });
     }
     console.log(`grants encontrados: ${seen.length}`);
-    for (const s of seen) {
-      console.log(`  desde ${s.from.slice(0, 90)}`);
-      console.log(`    url: ${s.grant.url}`);
-      console.log(`    credential: ${s.grant.credential}`);
+    for (const s of seen.slice(0, 4)) {
+      console.log(`  desde ${s.from.slice(0, 100)}`);
+      console.log(`    url: ${s.g.url}`);
+      console.log(`    credential: ${s.g.credential}`);
     }
 
     console.log("streams que emite el plugin:");
-    for (const s of streams) console.log(`  · ${s.name} | ${s.quality} | ${s.url.slice(0, 140)}`);
+    for (const s of streams) console.log(`  · ${s.name} | ${s.url}`);
 
-    const grant = seen[0] && seen[0].grant;
-    if (grant) {
-      const host = grant.url.replace(/^https:\/\/([^/]+).*$/, "$1");
-      console.log(`host del grant: ${host}`);
+    const first = seen[0] && seen[0].g;
+    if (first && first.url) {
+      const host = first.url.replace(/^https:\/\/([^/]+).*$/, "$1");
       try {
         const addr = await dns.lookup(host);
-        console.log(`  DNS: ${JSON.stringify(addr)}`);
+        console.log(`DNS ${host}: ${JSON.stringify(addr)}`);
       } catch (e) {
-        console.log(`  DNS: ❌ ${e.code || e.message}`);
+        console.log(`DNS ${host}: ❌ ${e.code || e.message}`);
       }
-      console.log("pruebas sobre el grant ORIGINAL:");
-      await probe(grant.url, { "X-XVS-Playback": grant.credential }, "grant.url + credential");
-      await probe(
-        grant.url,
-        { "X-XVS-Playback": grant.credential, "User-Agent": "Mozilla/5.0" },
-        "grant.url + credential + UA"
-      );
-      const rewritten = grant.url.replace(/^https:\/\/[^/]+/, "https://vimeos.net");
-      await probe(rewritten, { "X-XVS-Playback": grant.credential }, "grant.url con host vimeos.net (lo que emite el plugin)");
+      const noRef = { "X-XVS-Playback": first.credential, "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131 Mobile" };
+      console.log("grant original:");
+      await probe(first.url, noRef, `host del grant (${host}) + credential + UA`);
+      console.log("variantes de host:");
+      await probe(first.url.replace(/^https:\/\/[^/]+/, "https://vimeos.net"), noRef, "host vimeos.net + credential + UA");
+      const srv = (first.url.match(/[?&]srv=(s\d+)/i) || [])[1];
+      if (srv) {
+        const shard = first.url.replace(/^https:\/\/[^/]+/, "https://" + srv.toLowerCase() + ".vimeos.net");
+        const shardHost = srv.toLowerCase() + ".vimeos.net";
+        try {
+          const a = await dns.lookup(shardHost);
+          console.log(`DNS ${shardHost}: ${JSON.stringify(a)}`);
+        } catch (e) {
+          console.log(`DNS ${shardHost}: ❌ ${e.code || e.message}`);
+        }
+        await probe(shard, noRef, `host ${shardHost} (srv=${srv}) + credential + UA`);
+      }
     }
-    if (streams[0]) {
-      console.log("prueba sobre la URL emitida:");
-      await probe(streams[0].url, streams[0].headers, "stream.url + stream.headers");
-    }
+    if (streams[0]) await probe(streams[0].url, streams[0].headers, "URL emitida por el plugin");
     console.log("");
   }
   console.log("fin");
