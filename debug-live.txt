@@ -1,308 +1,136 @@
-## movie 550 (El club de la pelea)
-
-=== flixlatam · movie 550
-[FlixLatam] petición movie 550 null null
-[FlixLatam] búsqueda El club de la pelea -> 1
-[FlixLatam] ficha https://flixlatam.com/pelicula/el-club-de-la-lucha El club de la pelea
-[FlixLatam] streams 0
-  (sin streams) · 1.3s
-
-=== moviemaster · movie 550
-[MovieMaster] petición movie 550 null null
-[MovieMaster] sin coincidencia
-[MovieMaster] streams 0
-  (sin streams) · 1.9s
-
-=== pelisjuanita · movie 550
-[PelisJuanita] petición movie 550 null null
-[PelisJuanita] streams 1
-[subs] tt0137523 11/35
-  · PelisJuanita · Vimeos | 1080p · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"e4954f3820bfd3a1165c9fc7856fb8b466ba2f5659393981431a4fdf8ec02aeb","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=2c18f2ca0640e68a8064be375e5504ce&s=1796936332&e=10800&v=487682950&sp=0&fr
-  1/1 streams con subtítulos adjuntos
-  1 streams · 3.0s
-
-=== videoapp · movie 550
-[VideoAPI] petición movie 550 null null
-[VideoAPI] resuelto https://videoapp.mov/e/movie/550 -> https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=eaa2c7b8b4d7aeb030320b7839645c90&s=1796936334&e=10800&v=487682950&sp=0&fr=w9bvt2hrk0b2&srv=direct&po=vimeos.net&ps=/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/~/hls2/pg/02/00006/w9bvt2hrk0b2_n/~/hls2/pg/02/00006/w9bvt2hrk0b2_h/&pt=qaZ4m1zoa5rdT4W9qQj8nT2rsALQTkp3X3bdS7IGsXE
-[subs] tt0137523 11/35
-  · VideoAPI · Latino | 1080p · Latino | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"2e661938bbd179ecd2af7f34e34664734d2ced366d07b4c9767503fde1ea287c","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=eaa2c7b8b4d7aeb030320b7839645c90&s=1796936334&e=10800&v=487682950&sp=0&fr
-  1/1 streams con subtítulos adjuntos
-  1 streams · 1.2s
-
-=== cinehax · movie 550
-[CineHax] petición movie 550 null null
-[CineHax] Cloudflare
-[CineHax] streams 0
-  (sin streams) · 2.5s
-
-=== sololatino · movie 550
-[SoloLatino] petición movie 550 null null
-[SoloLatino] sin coincidencia, se usa Embed69
-[SoloLatino] streams 0
-  (sin streams) · 3.0s
-
-=== cuevana · movie 550
-[Cuevana] petición movie 550 null null
-[Cuevana] ficha El Club de la Pelea (1999)
+TMDB: OK (Venom: El último baile 2024)
+[Cuevana] petición movie 912649 undefined undefined
+[Cuevana] ficha Venom: El último baile (2024)
 [Cuevana] streams 2
-[subs] tt0137523 11/35
-  · Cuevana3 · Vimeos | 1080p · Latino · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"8d0bedb6e8049c90c428e2f2aa75713bdb512b55430d44da59a304ccad917c61","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=04e655976d32d3cb9a0599ea72a9d154&s=1796936342&e=10800&v=487682950&sp=0&fr
-  · Cuevana3 · Vimeos | 1080p · Latino · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"16ffc8f36fe23f173285ba68acf4780e9dff3ec2b1401e248857cb387c2259b8","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=1f092bd9e6de3cacd77fe06a505cd2b7&s=1796936343&e=10800&v=487682950&sp=0&fr
-  2/2 streams con subtítulos adjuntos
-  2 streams · 2.5s
-
-=== latanime · movie 550
-[LatAnime] petición movie 550 null null
-[LatAnime] mejor null -9999
-[LatAnime] sin coincidencia
-[LatAnime] streams 0
-  (sin streams) · 0.7s
-
-=== lamovie · movie 550
-[LaMovie] petición movie 550 null null
-[LaMovie] ficha El Club de la Pelea (1999)
+[subs] tt16366836 11/98
+✔ cuevana       Venom: El último baile   PASS  2 streams (2435 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[Cuevana] petición tv 1396 1 1
+[Cuevana] ficha Breaking Bad (2008)
+[Cuevana] streams 2
+[subs] tt0903747:1:1 12/89
+✔ cuevana       Breaking Bad T1E1        PASS  2 streams (2353 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[LaMovie] petición movie 912649 undefined undefined
+[LaMovie] ficha Venom: El último baile (2024)
 [LaMovie] streams 2
-[subs] tt0137523 11/35
-  · LaMovie · Vimeos | 1080p · Latino · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"f74a2db586fa224cedf0d543ded6d80eb3c129b1832ea449c7deb4bbdccdc645","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=81c5fd728193efa6a9c549bc11c67658&s=1796936345&e=10800&v=487682950&sp=0&fr
-  · LaMovie · Vimeos | 1080p · Latino · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"7fa0fcbe2bc8189d2403276f86653923179dce40cc1738a697deba9e01153c08","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=e32fe30f693caaa1e92180c51ffb6b77&s=1796936346&e=10800&v=487682950&sp=0&fr
-  2/2 streams con subtítulos adjuntos
-  2 streams · 1.4s
-
-=== zonaleros · movie 550
-[ZonaLeRoS] petición movie 550 null null
-[ZonaLeRoS] sin coincidencia
-[ZonaLeRoS] streams 0
-  (sin streams) · 0.8s
-
-=== hackstore · movie 550
-[Hackstore] petición movie 550 null null
-[Hackstore] ficha El Club de la Pelea (1999)
-[Hackstore] streams 2
-[subs] tt0137523 11/35
-  · Hackstore · Vimeos | 1080p · Latino · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"37613b3ef7b43e69ab1b3d67cc946eccb3bc9d262167b11490757b25c020a716","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=81f184234eeef64f5534c625cd32306b&s=1796936349&e=10800&v=487682950&sp=0&fr
-  · Hackstore · Vimeos | 1080p · Latino · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"54e1a26256bb7db1322f1545036a40bd5dbe24d6595eaa4a34ac56bdc834cc14","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=918046c27be0973f287c2b7f8a1206b2&s=1796936349&e=10800&v=487682950&sp=0&fr
-  2/2 streams con subtítulos adjuntos
-  2 streams · 1.5s
-
-=== gnula · movie 550
-[Gnula] petición movie 550 null null
-[Gnula] ficha El Club de la Pelea (1999)
-[Gnula] streams 2
-[subs] tt0137523 11/35
-  · Gnula · Vimeos | 1080p · Latino · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"6f1a2fc48877659ef710209ef5bfd91dc2038576c0754c7b27b86330b72265b2","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=035377bf3d08c7cb2fb66d17e85b7e91&s=1796936351&e=10800&v=487682950&sp=0&fr
-  · Gnula · Vimeos | 1080p · Latino · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"544175d956dfa7d8f786e22f6e47aaa42930a1010899caf0f41356939d186436","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=00403744ab92cde1563cb850d5e73c7a&s=1796936351&e=10800&v=487682950&sp=0&fr
-  2/2 streams con subtítulos adjuntos
-  2 streams · 1.4s
-
-=== cinecalidad · movie 550
-[Cinecalidad] petición movie 550 null null
-[Cinecalidad] ficha El Club de la Pelea (1999)
-[Cinecalidad] streams 2
-[subs] tt0137523 11/35
-  · Cinecalidad · Vimeos | 1080p · Latino · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"ea998c98b80be7ef71c7bda33ad0508194b3c5380e04049ad775691a90646557","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=2e4ebefa3e9842c840ea9ebd6b1a1601&s=1796936353&e=10800&v=487682950&sp=0&fr
-  · Cinecalidad · Vimeos | 1080p · Latino · Vimeos | 1080p | m3u8 | ⚠️ HTTP 403 · solo User-Agent: HTTP 403
-    headers: {"X-XVS-Playback":"ee57735fd58711e5adf2f8fb7085cd7577b27c30889348cd3de9f68ce57a6036","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=7c62b41baf2c27f418deb29a823be2ed&s=1796936353&e=10800&v=487682950&sp=0&fr
-  2/2 streams con subtítulos adjuntos
-  2 streams · 1.6s
-
---- resumen
-  —   flixlatam 1.3s
-  —   moviemaster 1.9s
-  OK  pelisjuanita (1) 3.0s
-  OK  videoapp (1) 1.2s
-  —   cinehax 2.5s
-  —   sololatino 3.0s
-  OK  cuevana (2) 2.5s
-  —   latanime 0.7s
-  OK  lamovie (2) 1.4s
-  —   zonaleros 0.8s
-  OK  hackstore (2) 1.5s
-  OK  gnula (2) 1.4s
-  OK  cinecalidad (2) 1.6s
-
-## tv 1399 T1E1 (Breaking Bad)
-
-=== flixlatam · tv 1399 T1E1
-[FlixLatam] petición tv 1399 1 1
-[FlixLatam] búsqueda Juego De Tronos -> 2
-[FlixLatam] ficha https://flixlatam.com/serie/game-of-thrones Juego de tronos
-[FlixLatam] streams 1
-[subs] tt0944947:1:1 12/93
-  · FlixLatam · morencius | Auto · morencius · T1E1 | Auto | m3u8 | ✅ HTTP 200 · #EXTM3U
-    headers: {"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36","Referer":"https://morencius.com/embed/joa31h2z467m"}
-    https://morencius.com/stream/-SOl1Qvl_NYOV4eF4gDSfQ/hjkrhuihghfvu/1796979556/20230721/master.m3u8
-  1/1 streams con subtítulos adjuntos
-  1 streams · 2.8s
-
-=== moviemaster · tv 1399 T1E1
-[MovieMaster] petición tv 1399 1 1
-[MovieMaster] sin coincidencia
-[MovieMaster] streams 0
-  (sin streams) · 1.5s
-
-=== pelisjuanita · tv 1399 T1E1
-[PelisJuanita] petición tv 1399 1 1
-[PelisJuanita] streams 1
-[subs] tt0944947:1:1 12/93
-  · PelisJuanita · Vimeos | 1080p · Vimeos · T1E1 | 1080p | m3u8 | ❌ fetch failed
-    headers: {"X-XVS-Playback":"53b062442326433e231c2a04f2af9696ff8e37f782c4c360d687e4bbcb6793af","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=e9f1d6931b8d68f7c95de8f7e02d18c6&s=1796936361&e=10800&v=487683421&sp=
-  1/1 streams con subtítulos adjuntos
-  1 streams · 2.6s
-
-=== videoapp · tv 1399 T1E1
-[VideoAPI] petición tv 1399 1 1
-[VideoAPI] resuelto https://videoapp.mov/e/tv/1399/1/1 -> https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=fe96613b4777d159a4a0da4150ce3655&s=1796936362&e=10800&v=487683421&sp=0&fr=uh1n724ozegr&srv=s11&po=vimeos.net&ps=/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/~/hls2/pg/03/00003/uh1n724ozegr_n/~/hls2/pg/03/00003/uh1n724ozegr_h/&pt=2-OsVeppXFClXpxz3bx0qMec88VaS-JghUbBZS3F10Y
-[subs] tt0944947:1:1 12/93
-  · VideoAPI · Latino | 1080p · Latino · T1E1 | 1080p | m3u8 | ❌ fetch failed
-    headers: {"X-XVS-Playback":"906d4b516ee8958571e5c70ca259e818fb5a1f4a448158c0be6d501b2ce65164","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=fe96613b4777d159a4a0da4150ce3655&s=1796936362&e=10800&v=487683421&sp=
-  1/1 streams con subtítulos adjuntos
-  1 streams · 0.7s
-
-=== cinehax · tv 1399 T1E1
-[CineHax] petición tv 1399 1 1
-[CineHax] Cloudflare
-[CineHax] streams 0
-  (sin streams) · 3.1s
-
-=== sololatino · tv 1399 T1E1
-[SoloLatino] petición tv 1399 1 1
+[subs] tt16366836 11/98
+✔ lamovie       Venom: El último baile   PASS  2 streams (1433 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[LaMovie] petición tv 1396 1 1
+[LaMovie] ficha Breaking Bad (2008)
+[LaMovie] streams 2
+[subs] tt0903747:1:1 12/89
+✔ lamovie       Breaking Bad T1E1        PASS  2 streams (1561 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[SoloLatino] petición movie 912649 undefined undefined
 [SoloLatino] sin coincidencia, se usa Embed69
 [SoloLatino] streams 0
-  (sin streams) · 2.2s
-
-=== cuevana · tv 1399 T1E1
-[Cuevana] petición tv 1399 1 1
-[Cuevana] ficha Game of Thrones: Temporada 8
-[Cuevana] streams 0
-  (sin streams) · 2.0s
-
-=== latanime · tv 1399 T1E1
-[LatAnime] petición tv 1399 1 1
+· sololatino    Venom: El último baile   SKIP  0 streams (3354 ms) — TMDB OK (Venom: El último baile); HTTP 403 (bloqueado o caído)
+[SoloLatino] petición tv 1396 1 1
+[SoloLatino] sin coincidencia, se usa Embed69
+[SoloLatino] streams 0
+· sololatino    Breaking Bad T1E1        SKIP  0 streams (1737 ms) — TMDB OK (Breaking Bad); HTTP 403 (bloqueado o caído)
+[PelisJuanita] petición movie 912649 undefined undefined
+[PelisJuanita] streams 1
+[subs] tt16366836 11/98
+✔ pelisjuanita  Venom: El último baile   PASS  1 streams (1600 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[PelisJuanita] petición tv 1396 1 1
+[PelisJuanita] streams 1
+[subs] tt0903747:1:1 12/89
+✔ pelisjuanita  Breaking Bad T1E1        PASS  1 streams (1736 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[LatAnime] petición movie 912649 undefined undefined
 [LatAnime] mejor null -9999
 [LatAnime] sin coincidencia
 [LatAnime] streams 0
-  (sin streams) · 0.4s
-
-=== lamovie · tv 1399 T1E1
-[LaMovie] petición tv 1399 1 1
-[LaMovie] ficha Juego de Tronos (2011)
-[LaMovie] streams 2
-[subs] tt0944947:1:1 12/93
-  · LaMovie · Vimeos | 1080p · Latino · Vimeos · T1E1 | 1080p | m3u8 | ❌ fetch failed
-    headers: {"X-XVS-Playback":"1d93176f69833fba3e84ab9bbf6fee95fca992841c0fbd03edbcf4b2d1c82f44","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=1a3c6d93511e8b2d44fb237440c53341&s=1796936372&e=10800&v=487683421&sp=
-  · LaMovie · Vimeos | 1080p · Latino · Vimeos · T1E1 | 1080p | m3u8 | ❌ fetch failed
-    headers: {"X-XVS-Playback":"c3e72f295926bb938dc275da6ac2ea51e4451f7770997ea6416113c9c1d22776","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=babc21175a5f13efcf29918d072f83da&s=1796936372&e=10800&v=487683421&sp=
-  2/2 streams con subtítulos adjuntos
-  2 streams · 2.1s
-
-=== zonaleros · tv 1399 T1E1
-[ZonaLeRoS] petición tv 1399 1 1
+· latanime      Venom: El último baile   SKIP  0 streams (238 ms) — TMDB OK (Venom: El último baile); HTTP 403 (bloqueado o caído)
+[LatAnime] petición tv 1396 1 1
+[LatAnime] mejor null -9999
+[LatAnime] sin coincidencia
+[LatAnime] streams 0
+· latanime      Breaking Bad T1E1        SKIP  0 streams (211 ms) — TMDB OK (Breaking Bad); HTTP 403 (bloqueado o caído)
+[ZonaLeRoS] petición movie 912649 undefined undefined
 [ZonaLeRoS] sin coincidencia
 [ZonaLeRoS] streams 0
-  (sin streams) · 0.7s
-
-=== hackstore · tv 1399 T1E1
-[Hackstore] petición tv 1399 1 1
-[Hackstore] ficha Juego de Tronos (2011)
+· zonaleros     Venom: El último baile   SKIP  0 streams (319 ms) — TMDB OK (Venom: El último baile); HTTP 403 (bloqueado o caído)
+[ZonaLeRoS] petición tv 1396 1 1
+[ZonaLeRoS] sin coincidencia
+[ZonaLeRoS] streams 0
+· zonaleros     Breaking Bad T1E1        SKIP  0 streams (268 ms) — TMDB OK (Breaking Bad); HTTP 403 (bloqueado o caído)
+[FlixLatam] petición movie 912649 undefined undefined
+[FlixLatam] búsqueda Venom: El último baile -> 1
+[FlixLatam] ficha https://flixlatam.com/pelicula/venom-el-ultimo-baile Venom: El último baile
+[FlixLatam] streams 0
+· flixlatam     Venom: El último baile   SKIP  0 streams (860 ms) — TMDB OK (Venom: El último baile); HTTP 200, 2 enlaces [WAF]
+[FlixLatam] petición tv 1396 1 1
+[FlixLatam] búsqueda Breaking Bad -> 4
+[FlixLatam] ficha https://flixlatam.com/serie/breaking-bad Breaking Bad
+[FlixLatam] streams 1
+[subs] tt0903747:1:1 12/89
+✔ flixlatam     Breaking Bad T1E1        PASS  1 streams (2086 ms) · HI3THh5OxxWw.acek-cdn.com ·  morencius · ▶ reproducible
+[MovieMaster] petición movie 912649 undefined undefined
+[MovieMaster] sin coincidencia
+[MovieMaster] streams 0
+· moviemaster   Venom: El último baile   SKIP  0 streams (1832 ms) — TMDB OK (Venom: El último baile); HTTP 200, 1 URLs /movie|/series, 32166 bytes [WAF-Cloudflare,tiene-slug-venom]
+[MovieMaster] petición tv 1396 1 1
+[MovieMaster] sin coincidencia
+[MovieMaster] streams 0
+· moviemaster   Breaking Bad T1E1        SKIP  0 streams (1374 ms) — TMDB OK (Breaking Bad); HTTP 200, 3 URLs /movie|/series, 33693 bytes [WAF-Cloudflare]
+[VideoAPI] petición movie 912649 undefined undefined
+[VideoAPI] resuelto https://videoapp.mov/e/movie/912649 -> https://s9.vimeos.net/hls2/pg/03/00000/lpwv8g3bbezw_,n,h,.urlset/master.m3u8?pg=9259a4048b791ff9302b4237ee9c2a3e&s=1796937068&e=10800&v=487695507&sp=0&fr=lpwv8g3bbezw&srv=direct&po=vimeos.net&ps=/hls2/pg/03/00000/lpwv8g3bbezw_,n,h,.urlset/~/hls2/pg/03/00000/lpwv8g3bbezw_n/~/hls2/pg/03/00000/lpwv8g3bbezw_h/&pt=aHi-MuwtWQtROAm5zuirmNzcN5FyiA8I2qp5CM0-Xl8
+[subs] tt16366836 11/98
+✔ videoapp      Venom: El último baile   PASS  1 streams (887 ms) · s9.vimeos.net ·  Latino · ▶ reproducible
+[VideoAPI] petición tv 1396 1 1
+[VideoAPI] resuelto https://videoapp.mov/e/tv/1396/1/1 -> https://s9.vimeos.net/hls2/pg/02/00005/ccjygcfxujhd_,n,h,.urlset/master.m3u8?pg=d1acc5e9c318274e0129fa655e8f1c39&s=1796937069&e=10800&v=487695568&sp=0&fr=ccjygcfxujhd&srv=direct&po=vimeos.net&ps=/hls2/pg/02/00005/ccjygcfxujhd_,n,h,.urlset/~/hls2/pg/02/00005/ccjygcfxujhd_n/~/hls2/pg/02/00005/ccjygcfxujhd_h/&pt=554JDmkQNdqp1nUIkCZrHMfAgpTmWJC1GxlC33EQoq4
+[subs] tt0903747:1:1 12/89
+✔ videoapp      Breaking Bad T1E1        PASS  1 streams (785 ms) · s9.vimeos.net ·  Latino · ▶ reproducible
+[CineHax] petición movie 912649 undefined undefined
+[CineHax] Cloudflare
+[CineHax] streams 0
+· cinehax       Venom: El último baile   SKIP  0 streams (3277 ms) — TMDB OK (Venom: El último baile); HTTP 200 [WAF-Cloudflare]
+[CineHax] petición tv 1396 1 1
+[CineHax] Cloudflare
+[CineHax] streams 0
+· cinehax       Breaking Bad T1E1        SKIP  0 streams (787 ms) — TMDB OK (Breaking Bad); HTTP 200 [WAF-Cloudflare]
+[Hackstore] petición movie 912649 undefined undefined
+[Hackstore] ficha Venom: El último baile (2024)
 [Hackstore] streams 2
-[subs] tt0944947:1:1 12/93
-  · Hackstore · Vimeos | 1080p · Latino · Vimeos · T1E1 | 1080p | m3u8 | ❌ fetch failed
-    headers: {"X-XVS-Playback":"40ec30c9fb5a8186289b23fe166fcbc2e1c3c6acf7cf8399a351f3c3760be9e9","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=c723a9ae3223bb2cdf4a6572c61e644d&s=1796936375&e=10800&v=487683421&sp=
-  · Hackstore · Vimeos | 1080p · Latino · Vimeos · T1E1 | 1080p | m3u8 | ❌ fetch failed
-    headers: {"X-XVS-Playback":"fff79a877d69aa902e09f53902ae0d7ddbdbc74cb5bb35fef0847e5081bec79a","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=3aeee6f081f9017c4f7e7c07ef1b225e&s=1796936375&e=10800&v=487683421&sp=
-  2/2 streams con subtítulos adjuntos
-  2 streams · 1.6s
-
-=== gnula · tv 1399 T1E1
-[Gnula] petición tv 1399 1 1
-[Gnula] ficha Juego de Tronos (2011)
+[subs] tt16366836 11/98
+✔ hackstore     Venom: El último baile   PASS  2 streams (1410 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[Hackstore] petición tv 1396 1 1
+[Hackstore] ficha Breaking Bad (2008)
+[Hackstore] streams 2
+[subs] tt0903747:1:1 12/89
+✔ hackstore     Breaking Bad T1E1        PASS  2 streams (1401 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[Gnula] petición movie 912649 undefined undefined
+[Gnula] ficha Venom: El último baile (2024)
 [Gnula] streams 2
-[subs] tt0944947:1:1 12/93
-  · Gnula · Vimeos | 1080p · Latino · Vimeos · T1E1 | 1080p | m3u8 | ❌ fetch failed
-    headers: {"X-XVS-Playback":"02eafd5e0d942d33011d7f0487f479793a079e0957ec7b7c3726cdb19ed5ec51","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=5657de0ed82e411555db9b01f5d35e83&s=1796936377&e=10800&v=487683421&sp=
-  · Gnula · Vimeos | 1080p · Latino · Vimeos · T1E1 | 1080p | m3u8 | ❌ fetch failed
-    headers: {"X-XVS-Playback":"6e40eb70dac8ccf783e8dc6682458a3e458a57c3f5ee43678e5e4eec6a225d25","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=d4759dfa4348593a7d934f8bc8bb3304&s=1796936378&e=10800&v=487683421&sp=
-  2/2 streams con subtítulos adjuntos
-  2 streams · 1.6s
-
-=== cinecalidad · tv 1399 T1E1
-[Cinecalidad] petición tv 1399 1 1
-[Cinecalidad] ficha Game of Thrones (2011)
+[subs] tt16366836 11/98
+✔ gnula         Venom: El último baile   PASS  2 streams (1600 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[Gnula] petición tv 1396 1 1
+[Gnula] ficha Breaking Bad (2008)
+[Gnula] streams 2
+[subs] tt0903747:1:1 12/89
+✔ gnula         Breaking Bad T1E1        PASS  2 streams (1553 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[Cinecalidad] petición movie 912649 undefined undefined
+[Cinecalidad] ficha Venom: El último baile (2024)
 [Cinecalidad] streams 2
-[subs] tt0944947:1:1 12/93
-  · Cinecalidad · Vimeos | 1080p · Latino · Vimeos · T1E1 | 1080p | m3u8 | ❌ fetch failed
-    headers: {"X-XVS-Playback":"b69d84c3732f3ba5ed3a832796904156ad85440b3036a4db5905c9dfda60cecb","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=0255ad363b7709fe3a5e23f2958a53fd&s=1796936380&e=10800&v=487683421&sp=
-  · Cinecalidad · Vimeos | 1080p · Latino · Vimeos · T1E1 | 1080p | m3u8 | ❌ fetch failed
-    headers: {"X-XVS-Playback":"ecade446e7a3396837365dd4b49ee47833d4d62b5adb89eeb77974fb39f75488","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=19d53e11d617d9693a34c2fa42628e7a&s=1796936380&e=10800&v=487683421&sp=
-  2/2 streams con subtítulos adjuntos
-  2 streams · 1.7s
+[subs] tt16366836 11/98
+✔ cinecalidad   Venom: El último baile   PASS  2 streams (1312 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
+[Cinecalidad] petición tv 1396 1 1
+[Cinecalidad] ficha Breaking Bad (2008)
+[Cinecalidad] streams 2
+[subs] tt0903747:1:1 12/89
+✔ cinecalidad   Breaking Bad T1E1        PASS  2 streams (1478 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible
 
---- resumen
-  OK  flixlatam (1) 2.8s
-  —   moviemaster 1.5s
-  OK  pelisjuanita (1) 2.6s
-  OK  videoapp (1) 0.7s
-  —   cinehax 3.1s
-  —   sololatino 2.2s
-  —   cuevana 2.0s
-  —   latanime 0.4s
-  OK  lamovie (2) 2.1s
-  —   zonaleros 0.7s
-  OK  hackstore (2) 1.6s
-  OK  gnula (2) 1.6s
-  OK  cinecalidad (2) 1.7s
-
-## subs 1399 T1E1
-
-=== pelisjuanita · tv 1399 T1E1
-[PelisJuanita] petición tv 1399 1 1
-[PelisJuanita] streams 1
-[subs] tt0944947:1:1 12/93
-  · PelisJuanita · Vimeos | 1080p · Vimeos · T1E1 | 1080p | m3u8
-    https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=25eb7b7747a48a5ec431bea7d1c78ffd&s=1796936383&e=10800&v=487683421&sp=
-  1/1 streams con subtítulos adjuntos
-[subs] tt0944947:1:1 12/93
-  ¤ spa | Español · OpenSubtitles | https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/1952844800
-  ¤ spa | Español · OpenSubtitles | https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/1952844743
-  ¤ spa | Español · REWARD | https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/1953086898
-  ¤ spa | Español · OpenSubtitles | https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/1952931374
-  ¤ spa | Español · OpenSubtitles | https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/1953070651
-  ¤ spa | Español · OpenSubtitles | https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/1953019345
-  12 subtítulos · 0.0s
-  1 streams · 2.3s
-
---- resumen
-  OK  pelisjuanita (1) 2.3s
+15 PASS · 11 SKIP · 0 FAIL
+::notice title=cuevana 2PASS/0SKIP/0FAIL::Venom: El último baile: PASS (2 streams (2435 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible) | Breaking Bad T1E1: PASS (2 streams (2353 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible)
+::notice title=lamovie 2PASS/0SKIP/0FAIL::Venom: El último baile: PASS (2 streams (1433 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible) | Breaking Bad T1E1: PASS (2 streams (1561 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible)
+::warning title=sololatino 0PASS/2SKIP/0FAIL::Venom: El último baile: SKIP (0 streams (3354 ms) — TMDB OK (Venom: El último baile); HTTP 403 (bloqueado o caído)) | Breaking Bad T1E1: SKIP (0 streams (1737 ms) — TMDB OK (Breaking Bad); HTTP 403 (bloqueado o caído))
+::notice title=pelisjuanita 2PASS/0SKIP/0FAIL::Venom: El último baile: PASS (1 streams (1600 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible) | Breaking Bad T1E1: PASS (1 streams (1736 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible)
+::warning title=latanime 0PASS/2SKIP/0FAIL::Venom: El último baile: SKIP (0 streams (238 ms) — TMDB OK (Venom: El último baile); HTTP 403 (bloqueado o caído)) | Breaking Bad T1E1: SKIP (0 streams (211 ms) — TMDB OK (Breaking Bad); HTTP 403 (bloqueado o caído))
+::warning title=zonaleros 0PASS/2SKIP/0FAIL::Venom: El último baile: SKIP (0 streams (319 ms) — TMDB OK (Venom: El último baile); HTTP 403 (bloqueado o caído)) | Breaking Bad T1E1: SKIP (0 streams (268 ms) — TMDB OK (Breaking Bad); HTTP 403 (bloqueado o caído))
+::notice title=flixlatam 1PASS/1SKIP/0FAIL::Venom: El último baile: SKIP (0 streams (860 ms) — TMDB OK (Venom: El último baile); HTTP 200, 2 enlaces [WAF]) | Breaking Bad T1E1: PASS (1 streams (2086 ms) · HI3THh5OxxWw.acek-cdn.com ·  morencius · ▶ reproducible)
+::warning title=moviemaster 0PASS/2SKIP/0FAIL::Venom: El último baile: SKIP (0 streams (1832 ms) — TMDB OK (Venom: El último baile); HTTP 200, 1 URLs /movie|/series, 32166 bytes [WAF-Cloudflare,tiene-slug-venom]) | Breaking Bad T1E1: SKIP (0 streams (1374 ms) — TMDB OK (Breaking Bad); HTTP 200, 3 URLs /movie|/series, 33693 bytes [WAF-Cloudflare])
+::notice title=videoapp 2PASS/0SKIP/0FAIL::Venom: El último baile: PASS (1 streams (887 ms) · s9.vimeos.net ·  Latino · ▶ reproducible) | Breaking Bad T1E1: PASS (1 streams (785 ms) · s9.vimeos.net ·  Latino · ▶ reproducible)
+::warning title=cinehax 0PASS/2SKIP/0FAIL::Venom: El último baile: SKIP (0 streams (3277 ms) — TMDB OK (Venom: El último baile); HTTP 200 [WAF-Cloudflare]) | Breaking Bad T1E1: SKIP (0 streams (787 ms) — TMDB OK (Breaking Bad); HTTP 200 [WAF-Cloudflare])
+::notice title=hackstore 2PASS/0SKIP/0FAIL::Venom: El último baile: PASS (2 streams (1410 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible) | Breaking Bad T1E1: PASS (2 streams (1401 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible)
+::notice title=gnula 2PASS/0SKIP/0FAIL::Venom: El último baile: PASS (2 streams (1600 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible) | Breaking Bad T1E1: PASS (2 streams (1553 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible)
+::notice title=cinecalidad 2PASS/0SKIP/0FAIL::Venom: El último baile: PASS (2 streams (1312 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible) | Breaking Bad T1E1: PASS (2 streams (1478 ms) · s9.vimeos.net ·  Vimeos · ▶ reproducible)
+::notice title=Resumen::15 PASS · 11 SKIP · 0 FAIL
