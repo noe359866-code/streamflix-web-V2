@@ -1069,6 +1069,50 @@ test("un provider que emite Referer hacia vimeos ya no llega al reproductor", as
   }
 });
 
+test("el host del grant de vimeos se respeta (s10 / vimeos.zip, nunca vimeos.net)", async () => {
+  // El CDN de vimeos vive en el host que firma el grant. Reescribirlo a
+  // `vimeos.net` (o al shard que sugiera `srv`) devuelve 403 nginx en TODOS los
+  // streams y en todos los providers de la familia vimeos: era el motivo por el
+  // que la lista de fuentes salía bien y la reproducción fallaba.
+  assert.strictEqual(
+    resolvers.normalizeVimeosHost("https://s10.vimeos.net/hls2/pg/02/x.urlset/master.m3u8?srv=direct&po=vimeos.net"),
+    "https://s10.vimeos.net/hls2/pg/02/x.urlset/master.m3u8?srv=direct&po=vimeos.net"
+  );
+  assert.strictEqual(
+    resolvers.normalizeVimeosHost("https://vimeos.zip/hls2/pg/03/y.urlset/master.m3u8?srv=s11&po=vimeos.net"),
+    "https://vimeos.zip/hls2/pg/03/y.urlset/master.m3u8?srv=s11&po=vimeos.net",
+    "srv=sN no es una instrucción de host"
+  );
+  assert.strictEqual(
+    resolvers.normalizeVimeosHost("//s4.vimeos.net/hls2/a/_h/index-v1-a1"),
+    "https://s4.vimeos.net/hls2/a/_h/index-v1-a1",
+    "protocolo relativo -> https"
+  );
+
+  // De punta a punta: el resolver devuelve el mismo host que el grant.
+  const cred = "f".repeat(64);
+  const grantUrl = "https://s10.vimeos.net/hls2/pg/02/00006/abc.urlset/master.m3u8?pg=abc&srv=direct&po=vimeos.net";
+  const restore = mockFetch({
+    "videoapp.mov/e/movie/550": '<html><iframe src="https://vimeos.net/embed-h.html"></iframe></html>',
+    "vimeos.net/embed-h.html": () =>
+      "<script>XVSPlaybackGuard.create(" + JSON.stringify({ url: grantUrl, credential: cred }) + ");</script>",
+  });
+  try {
+    const out = await resolvers.resolveOne("https://videoapp.mov/e/movie/550");
+    assert.ok(out && out.url, "debe resolver");
+    assert.strictEqual(out.url, grantUrl, "la URL emitida es exactamente la del grant");
+    assert.strictEqual(out.headers["X-XVS-Playback"], cred);
+    // El CDN exige User-Agent: sin él responde 403 aunque la credencial sea buena.
+    assert.ok(out.headers["User-Agent"], "siempre viaja un User-Agent");
+    const stream = core.makeStream("P", "t", out.url, "1080p", out.headers, "videoapp");
+    assert.strictEqual(stream.url, grantUrl);
+    assert.strictEqual(stream.type, "m3u8");
+    assert.ok(stream.headers["User-Agent"], "el reproductor también recibe User-Agent");
+  } finally {
+    restore();
+  }
+});
+
 /* ------------------------------------------- regresiones de la revisión 2026-12 */
 
 test("extractDataLink acepta las variantes reales de declaración", () => {
