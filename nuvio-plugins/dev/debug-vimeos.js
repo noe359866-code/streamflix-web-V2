@@ -1,13 +1,20 @@
 #!/usr/bin/env node
 /**
- * dev/debug-vimeos.js — diagnóstico TEMPORAL de reproducción.
+ * dev/debug-vimeos.js — diagnóstico TEMPORAL (v2).
  *
- * Preguntas que responde:
- *   1. ¿Qué URL exacta y qué cabeceras emite el plugin para un título?
- *   2. ¿Qué contesta el CDN con cada combinación de cabeceras (y qué cuerpo)?
- *   3. ¿Qué cabeceras manda de verdad el player de vimeos? (su propio JS)
+ * Sospecha: `normalizeVimeosHost()` reescribe el host del grant
+ * (`https://s10.vimeos.net/...`) a `https://vimeos.net/...` y el CDN responde
+ * 403 porque el shard real es s10 (el parámetro `srv=direct` NO es un shard).
+ *
+ * Este script compara el grant ORIGINAL con la URL que emite el plugin.
  */
-const providers = ["videoapp", "cuevana", "flixlatam"];
+const dns = require("dns").promises;
+
+const cases = [
+  ["videoapp", "550", "movie"],
+  ["videoapp", "1399", "tv"],
+  ["cuevana", "550", "movie"],
+];
 
 const trace = [];
 const bodies = new Map();
@@ -34,98 +41,89 @@ globalThis.fetch = function (url, init) {
   );
 };
 
-function line() {
-  console.log("-".repeat(70));
+function grants(html) {
+  const out = [];
+  const re = /XVSPlaybackGuard\.create\(\s*(\{[\s\S]*?\})\s*\)/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    try {
+      out.push(JSON.parse(m[1]));
+    } catch (e) {
+      out.push({ raw: m[1].slice(0, 400) });
+    }
+  }
+  return out;
 }
 
-async function tryFetch(url, headers, label) {
+async function probe(url, headers, label) {
   try {
     const res = await realFetch(url, { headers: headers, redirect: "follow" });
     const body = await res.text();
-    const isHls = body.indexOf("#EXTM3U") !== -1;
-    console.log(
-      `  · ${label} -> HTTP ${res.status}${isHls ? " · #EXTM3U" : ""} · ${res.headers.get("content-type") || "?"} · ${body.length}b`
-    );
-    if (res.status >= 400) console.log(`      cuerpo: ${body.replace(/\s+/g, " ").slice(0, 220)}`);
+    const hls = body.indexOf("#EXTM3U") !== -1;
+    console.log(`  · ${label}\n      -> HTTP ${res.status}${hls ? " · ✅ #EXTM3U" : ""} · ${body.length}b`);
+    if (res.status >= 400) console.log(`      cuerpo: ${body.replace(/\s+/g, " ").slice(0, 160)}`);
     return { status: res.status, body: body };
   } catch (e) {
-    console.log(`  · ${label} -> ❌ ${e.message}`);
+    console.log(`  · ${label}\n      -> ❌ ${e.message}`);
     return { status: 0, body: "" };
   }
 }
 
 (async () => {
-  for (const id of providers) {
-    line();
-    console.log(`### ${id}`);
+  for (const [id, tmdb, type] of cases) {
+    console.log("=".repeat(72));
+    console.log(`### ${id} · ${type} ${tmdb}`);
     trace.length = 0;
+    bodies.clear();
     let streams = [];
     try {
-      streams = (await require(`../providers/${id}.js`).getStreams("550", "movie")) || [];
+      const kwargs = type === "tv" ? ["1", "1"] : [];
+      streams = (await require(`../providers/${id}.js`).getStreams(tmdb, type, ...kwargs)) || [];
     } catch (e) {
       console.log(`getStreams lanzó: ${e.message}`);
     }
-    console.log("traza de red:");
-    for (const t of trace) console.log(`  ${t.method} ${t.status} ${t.url.slice(0, 180)}`);
-    for (const s of streams) {
-      console.log(`stream: ${s.name} | ${s.quality} | ${s.type}`);
-      console.log(`  URL: ${s.url}`);
-      console.log(`  headers: ${JSON.stringify(s.headers)}`);
-    }
-    // Vuelca el HTML del embed de vimeos: cómo construye la petición el player.
+
+    // Todos los grants vistos en cualquier HTML de la traza.
+    const seen = [];
     for (const t of trace) {
-      if (!/vimeos|videoapp/.test(t.url) || !bodies.get(t.url)) continue;
-      const html = bodies.get(t.url);
-      if (!/credential|playback|EXTM3U/i.test(html)) continue;
-      const at = html.search(/credential|playback/i);
-      console.log(`HTML de ${t.url.slice(0, 100)} (alrededor de credential/playback):`);
-      console.log(html.slice(Math.max(0, at - 500), at + 1200).replace(/\s+/g, " "));
-      const hdrHints = html.match(/[^;{}]{0,120}(xhrSetup|X-XVS-Playback|x-xs-playback|xhr|headers)[^;{}]{0,200}/gi);
-      if (hdrHints) {
-        console.log("pistas de cabeceras en el player:");
-        for (const h of hdrHints.slice(0, 8)) console.log("  * " + h.replace(/\s+/g, " ").slice(0, 260));
+      const html = bodies.get(t.url) || "";
+      for (const g of grants(html)) if (g && g.url) seen.push({ from: t.url, grant: g });
+    }
+    console.log(`grants encontrados: ${seen.length}`);
+    for (const s of seen) {
+      console.log(`  desde ${s.from.slice(0, 90)}`);
+      console.log(`    url: ${s.grant.url}`);
+      console.log(`    credential: ${s.grant.credential}`);
+    }
+
+    console.log("streams que emite el plugin:");
+    for (const s of streams) console.log(`  · ${s.name} | ${s.quality} | ${s.url.slice(0, 140)}`);
+
+    const grant = seen[0] && seen[0].grant;
+    if (grant) {
+      const host = grant.url.replace(/^https:\/\/([^/]+).*$/, "$1");
+      console.log(`host del grant: ${host}`);
+      try {
+        const addr = await dns.lookup(host);
+        console.log(`  DNS: ${JSON.stringify(addr)}`);
+      } catch (e) {
+        console.log(`  DNS: ❌ ${e.code || e.message}`);
       }
+      console.log("pruebas sobre el grant ORIGINAL:");
+      await probe(grant.url, { "X-XVS-Playback": grant.credential }, "grant.url + credential");
+      await probe(
+        grant.url,
+        { "X-XVS-Playback": grant.credential, "User-Agent": "Mozilla/5.0" },
+        "grant.url + credential + UA"
+      );
+      const rewritten = grant.url.replace(/^https:\/\/[^/]+/, "https://vimeos.net");
+      await probe(rewritten, { "X-XVS-Playback": grant.credential }, "grant.url con host vimeos.net (lo que emite el plugin)");
     }
-    const stream = streams[0];
-    if (!stream) continue;
-    const ua = stream.headers["User-Agent"];
-    const cred = stream.headers["X-XVS-Playback"];
-    const matrix = [
-      ["como lo emite el plugin", stream.headers],
-      ["sin cabeceras", {}],
-      ["solo UA", { "User-Agent": ua }],
-      ["UA + Referer vimeos.net/", { "User-Agent": ua, Referer: "https://vimeos.net/" }],
-      ["UA + Referer + Origin vimeos.net", { "User-Agent": ua, Referer: "https://vimeos.net/", Origin: "https://vimeos.net" }],
-      ["UA + Referer del sitio del embed", { "User-Agent": ua, Referer: "https://videoapp.mov/" }],
-      ["UA + credential + Accept */*", { "User-Agent": ua, "X-XVS-Playback": cred, Accept: "*/*" }],
-      ["UA + credential + Referer vimeos.net/", {
-        "User-Agent": ua,
-        "X-XVS-Playback": cred,
-        Referer: "https://vimeos.net/",
-      }],
-      ["navegador completo (Sec-Fetch, Accept-Language)", {
-        "User-Agent": ua,
-        "X-XVS-Playback": cred,
-        Accept: "*/*",
-        "Accept-Language": "es-MX,es;q=0.9,en;q=0.6",
-        "Sec-Fetch-Dest": "empty",
-        "Sec-Fetch-Mode": "cors",
-        "Sec-Fetch-Site": "cross-site",
-        Origin: "https://vimeos.net",
-        Referer: "https://vimeos.net/",
-      }],
-    ];
-    console.log("matriz de cabeceras contra el master.m3u8:");
-    for (const [label, headers] of matrix) await tryFetch(stream.url, headers, label);
-    const hostSwap = stream.url.replace(/^https:\/\/[^/]+/, "https://vimeos.net");
-    if (hostSwap !== stream.url) {
-      console.log("mismo path en el host principal:");
-      await tryFetch(hostSwap, { "User-Agent": ua, "X-XVS-Playback": cred }, "vimeos.net + credential");
+    if (streams[0]) {
+      console.log("prueba sobre la URL emitida:");
+      await probe(streams[0].url, streams[0].headers, "stream.url + stream.headers");
     }
-    const noQuery = stream.url.split("?")[0];
-    console.log("sin query string:");
-    await tryFetch(noQuery, stream.headers, "sin ?pg=…");
+    console.log("");
   }
-  line();
   console.log("fin");
 })();
