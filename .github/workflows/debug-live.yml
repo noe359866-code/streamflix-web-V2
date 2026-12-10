@@ -38,16 +38,17 @@ jobs:
         working-directory: nuvio-plugins
         run: npm run build
 
-      - name: Diagnóstico de vimeos
+      - name: Prueba en vivo con sondeo del CDN
         working-directory: nuvio-plugins
         run: |
           set +e
-          node dev/debug-vimeos.js > ../debug-vimeos.txt 2>&1
+          node dev/live.js > ../debug-live.txt 2>&1
+          grep -E "^(✔|·|✖)|PASS|reproducible" ../debug-live.txt | tail -40
 
       - name: Guardar el reporte en la rama
         run: |
           git config user.name "debug-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add debug-vimeos.txt
+          git add debug-live.txt debug-vimeos.txt
           git commit -m "chore(debug): reporte en vivo [skip ci]" || echo "sin cambios"
           git push || echo "no se pudo empujar"
