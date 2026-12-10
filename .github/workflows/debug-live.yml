@@ -9,6 +9,7 @@ on:
   push:
     paths:
       - ".github/workflows/debug-live.yml"
+      - "nuvio-plugins/dev/debug-vimeos.js"
   workflow_dispatch:
 
 permissions:
