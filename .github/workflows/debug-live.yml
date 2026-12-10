@@ -37,25 +37,16 @@ jobs:
         working-directory: nuvio-plugins
         run: npm run build
 
-      - name: Prueba con probe y cabeceras
+      - name: Diagnóstico de vimeos
         working-directory: nuvio-plugins
         run: |
           set +e
-          {
-            echo "## movie 550 (El club de la pelea)"
-            node dev/test.js --all --id=550 --type=movie --probe --headers 2>&1
-            echo
-            echo "## tv 1399 T1E1 (Breaking Bad)"
-            node dev/test.js --all --id=1399 --type=tv --season=1 --episode=1 --probe --headers 2>&1
-            echo
-            echo "## subs 1399 T1E1"
-            node dev/test.js --provider=pelisjuanita --id=1399 --type=tv --season=1 --episode=1 --subs 2>&1
-          } > ../debug-live.txt
+          node dev/debug-vimeos.js > ../debug-vimeos.txt 2>&1
 
       - name: Guardar el reporte en la rama
         run: |
           git config user.name "debug-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add debug-live.txt
+          git add debug-vimeos.txt
           git commit -m "chore(debug): reporte en vivo [skip ci]" || echo "sin cambios"
           git push || echo "no se pudo empujar"
