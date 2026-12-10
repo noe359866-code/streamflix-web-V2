@@ -3,7 +3,8 @@
  *
  * Cadenas cubiertas, en orden de preferencia:
  *   vidhide / minochinos / dintezuvio · packer P.A.C.K.E.R. -> links.hls4|hls2
- *   vimeos.net                          · packer -> master .m3u8
+ *   vimeos.net / s*.vimeos.net / .zip    · grant {credential,url} -> master .m3u8
+ *                                         (el host del grant se respeta tal cual)
  *   streamwish / filemoon / filelions   · packer -> master .m3u8
  *   netu (waaw.to)                      · JS con src: '...m3u8'
  *   voe.sx                              · redirect + JSON con file/m3u8
@@ -653,21 +654,31 @@ function readGrant(html) {
 }
 
 /**
- * vimeos sirve el mismo CDN bajo alias `*.vimeos.zip`. El host real es
- * `.vimeos.net` y, si la URL lleva `?srv=sN`, ése es el subdominio firmado que
- * hay que usar (asi lo hace la referencia del stack). Sin esta reescritura el
- * player acaba pidiendo a un host que no responde al rango/segmentos.
+ * El host del grant es SAGRADO: se usa tal cual.
+ *
+ * Comprobado contra el CDN real (2026-12, mismo grant, mismas cabeceras
+ * `X-XVS-Playback` + `User-Agent`, sólo cambia el host):
+ *
+ *   grant  https://s10.vimeos.net/hls2/…/master.m3u8  -> 200 · #EXTM3U
+ *   grant  https://vimeos.zip/hls2/…/master.m3u8      -> 200 · #EXTM3U
+ *   el mismo path en https://vimeos.net/…             -> 403 nginx
+ *
+ * Antes esta función reescribía el host a `vimeos.net` (y, si la URL traía
+ * `?srv=sN`, a `sN.vimeos.net`). Ambas cosas rompían la reproducción:
+ *   · `srv=direct` no es un shard, así que `s10.vimeos.net` acababa en
+ *     `vimeos.net`, que no sirve el medio -> 403 en TODOS los streams;
+ *   · en series el grant venía en `vimeos.zip` con `srv=s11`, y el shard
+ *     `s11.vimeos.net` ni siquiera responde (ECONNREFUSED) mientras que el
+ *     host del grant sí daba 200.
+ *
+ * `srv` es metadato del emisor, no una instrucción de host. Se conserva la
+ * función (y su export) para no cambiar la API interna, pero es identidad.
  */
 function normalizeVimeosHost(url) {
-  var u = String(url || "");
-  // El subdominio es opcional: también llega `https://vimeos.zip/...` a secas.
-  var re = /https?:\/\/(?:[a-zA-Z0-9_.-]+\.)?vimeos\.(?:zip|net)/i;
-  if (!re.test(u)) return u;
-  var srv = (u.match(/[?&]srv=(s\d+)/i) || [])[1];
-  if (srv) {
-    return u.replace(re, "https://" + srv.toLowerCase() + ".vimeos.net");
-  }
-  return u.replace(re, "https://vimeos.net");
+  var u = String(url || "").trim();
+  // Protocolo relativo (`//host/…`) -> https absoluto.
+  if (/^\/\//.test(u)) return "https:" + u;
+  return u;
 }
 
 function videoAppStream(baseUrl, mediaUrl, credential) {

@@ -110,7 +110,7 @@ distintas y la segunda la hace la app, no el plugin:
 
 Si al resolver el `.m3u8` iba bien pero esas cabeceras se emiten mal, la lista
 de streams sale perfecta y el CDN contesta **403** en cuanto el reproductor pide
-el manifiesto o el primer segmento. Las tres causas que había en el código:
+el manifiesto o el primer segmento. Las cuatro causas que había en el código:
 
 1. **`Referer` de más.** `vimeos`/`vimeus` (el CDN de Cuevana, LaMovie,
    Hackstore, Gnula, Cinecalidad, SoloLatino, ZonaLeRoS y VideoAPI) rechazan
@@ -122,8 +122,27 @@ el manifiesto o el primer segmento. Las tres causas que había en el código:
    `.m3u8` (`/hls2/<id>/_h/index-v1-a1`, `?type=m3u8`, `/playlist/…`).
    `makeStream` los marcaba `type: "mp4"` y la app los abría como MP4: el CDN
    responde 403/404 y el reproductor se queda sin vídeo.
+4. **El host del grant reescrito (la causa de la v0.0.4).** vimeos firma la URL
+   en un host concreto —un shard (`s10.vimeos.net`), el principal o el alias
+   `vimeos.zip`— y sólo ese host entrega el medio. `resolveVideoApp()` pasaba la
+   URL por `normalizeVimeosHost()`, que la reescribía a `vimeos.net` (o a
+   `sN.vimeos.net` cuando veía `?srv=sN`); el CDN contestaba entonces
+   **403 de nginx** aunque la credencial fuera válida. Comprobado con el mismo
+   grant y las mismas cabeceras, cambiando sólo el host:
 
-Desde la **v0.0.3** la decisión vive en un solo sitio, `core.playbackHeaders()`,
+   | URL pedida | Resultado |
+   |---|---|
+   | `https://s10.vimeos.net/hls2/…/master.m3u8` (el grant) | **200** · `#EXTM3U` |
+   | `https://vimeos.zip/hls2/…/master.m3u8` (el grant) | **200** · `#EXTM3U` |
+   | el mismo path en `https://vimeos.net/…` | **403** nginx |
+   | `https://s11.vimeos.net/…` (lo que salía de `srv=s11`) | ni conecta |
+
+   `srv` es metadato del emisor, no una instrucción de host. Ahora
+   `normalizeVimeosHost()` no toca el host. Además el CDN **exige**
+   `User-Agent`: sin él responde 403 aunque la credencial sea correcta, y
+   `core.playbackHeaders()` siempre emite uno.
+
+Desde la **v0.0.3** la decisión de cabeceras vive en un solo sitio, `core.playbackHeaders()`,
 y `makeStream()` la aplica a **todos** los streams, así que ningún provider
 puede volver a emitir un `Referer` prohibido:
 
@@ -163,7 +182,14 @@ Los resultados de `Prueba en vivo` cambian entre ejecuciones porque dependen
 del catálogo, disponibilidad y filtros anti-bot de cada sitio. **SKIP** significa
 que el título no está disponible o que el sitio bloqueó al runner; no demuestra
 por sí solo un error del provider. **FAIL** indica una excepción o un stream
-mal formado y sí requiere revisar el código. Consulta el resumen del run más
+mal formado y sí requiere revisar el código.
+
+Cada fila con streams añade además un sondeo del CDN con las cabeceras exactas
+del reproductor: **▶ reproducible** (responde vídeo) o **⛔ no reproducible
+(HTTP 403/…)**, y al final se listan los casos con fuentes pero sin medio. No
+rompe el job —un CDN puede bloquear la IP del runner y servir bien en el móvil—,
+pero es la señal que delata un fallo como el del host de vimeos: la lista de
+fuentes se veía perfecta y ninguna URL se podía abrir. Consulta el resumen del run más
 reciente para ver el estado actual de cada sitio; no se mantienen cifras
 históricas como si fueran resultados vigentes.
 
@@ -385,6 +411,13 @@ puede romperse primero:
   el respaldo por iframes (`/vidurl/`, embed69, VOE, netu).
 - **MovieMaster**: el handshake `PM_UI → /servers → /video`. Los endpoints están
   en `lib/players.js`.
+- **El host del grant de vimeos** (`resolveVideoApp()` / `normalizeVimeosHost()`
+  en `lib/resolvers.js`): la URL firmada sólo se sirve desde el host exacto que
+  devuelve el player (`s*.vimeos.net`, `vimeos.net` o `vimeos.zip`). Nunca se
+  reescribe. Si vuelve a aparecer «la lista sale pero no reproduce», lo primero
+  es `npm run test:live -- --provider=videoapp --id=550 --probe --headers`:
+  `grant original -> 200` y `host vimeos.net -> 403` significa que alguien
+  volvió a tocar el host.
 - **PelisJuanita**: API REST estable, pero el `player_url` apunta a
   `videoapp.mov`, que a su vez embebe Vimeos/VideoAPI. Ese flujo (iframe →
   vimeos → formulario `#playback` por POST → m3u8, con la cabecera

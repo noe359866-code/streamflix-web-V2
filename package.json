@@ -1,6 +1,6 @@
 {
   "name": "nuvio-latam-plugins-workspace",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "Providers de Nuvio en español latino.",
   "scripts": {

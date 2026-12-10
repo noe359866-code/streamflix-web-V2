@@ -52,6 +52,8 @@ const CASES = [
 
 const results = [];
 let failed = 0;
+// Providers que devolvieron streams pero el CDN no los entrega al reproductor.
+const noPlay = [];
 
 function record(provider, label, status, detail) {
   results.push({ provider, label, status, detail });
@@ -70,6 +72,32 @@ function checkStream(stream) {
   // se acepta si el campo `type` lo declara explícitamente.
   if (stream.type === "m3u8" || stream.type === "mp4" || stream.type === "mkv") return "";
   return "no parece vídeo: " + stream.url.slice(0, 80);
+}
+
+/**
+ * Pide el medio con las cabeceras EXACTAS que recibe el reproductor.
+ *
+ * Hace falta porque tener streams con forma válida no significa que el CDN los
+ * entregue: el fallo de v0.0.3 fue justo eso (la URL se emitía con el host
+ * `vimeos.net` en vez del host del grant y el CDN contestaba 403 con la lista
+ * de fuentes perfecta). Este sondeo no rompe el job —un CDN puede bloquear al
+ * runner y funcionar en el móvil—, pero deja el dato en la tabla y avisa.
+ */
+async function probeStream(stream) {
+  if (/^magnet:/i.test(stream.url || "")) return { ok: true, status: "torrent" };
+  try {
+    const res = await fetch(stream.url, {
+      headers: { ...(stream.headers || {}), Range: "bytes=0-2047" },
+      redirect: "follow",
+    });
+    const body = await res.text();
+    const hls = body.indexOf("#EXTM3U") !== -1;
+    const media = hls || /\.(mp4|mkv)(\?|$)/i.test(stream.url) || /video\//i.test(res.headers.get("content-type") || "");
+    const ok = (res.status === 200 || res.status === 206 || res.status === 416) && media;
+    return { ok: ok, status: res.status, hls: hls, body: body.slice(0, 120) };
+  } catch (e) {
+    return { ok: false, status: 0, error: e.message };
+  }
 }
 
 async function runProvider(name) {
@@ -147,11 +175,26 @@ async function runProvider(name) {
       continue;
     }
     const langs = [...new Set(streams.map((s) => (s.name || "").split("·")[1] || "").filter(Boolean))].slice(0, 3);
+
+    // Sondear hasta 2 streams: la forma de la URL no garantiza que el CDN
+    // entregue el medio (fue el bug de v0.0.3: host reescrito -> 403).
+    const probed = [];
+    for (const s of streams.slice(0, 2)) {
+      const p = await probeStream(s);
+      probed.push(p);
+      if (p.ok) break;
+    }
+    const playable = probed.filter((p) => p.ok).length;
+    const playNote = playable
+      ? " · ▶ reproducible"
+      : ` · ⛔ no reproducible (${probed.map((p) => (p.status ? "HTTP " + p.status : p.error || "sin respuesta")).join(", ")})`;
+    if (!playable) noPlay.push(`${name} ${label} (${hosts.join(",")})`);
+
     record(
       name,
       label,
       "PASS",
-      `${streams.length} streams (${ms} ms) · ${hosts.join(", ")}${langs.length ? " · " + langs.join("/") : ""}`
+      `${streams.length} streams (${ms} ms) · ${hosts.join(", ")}${langs.length ? " · " + langs.join("/") : ""}${playNote}`
     );
   }
 }
@@ -184,6 +227,13 @@ async function main() {
   const fail = results.filter((r) => r.status === "FAIL").length;
   const line = `${pass} PASS · ${skip} SKIP · ${fail} FAIL`;
   console.log(`\n${line}`);
+  if (noPlay.length) {
+    // Aviso, no fallo: un CDN puede bloquear la IP del runner y servir bien en
+    // el móvil. Pero si NINGÚN provider reproduce, el problema es del plugin
+    // (host o cabeceras) y hay que mirarlo antes de publicar.
+    console.log(`\n⚠️ ${noPlay.length} caso(s) con lista de fuentes pero medio no reproducible:`);
+    for (const item of noPlay) console.log(`   · ${item}`);
+  }
 
   if (process.env.GITHUB_STEP_SUMMARY) {
     const fs = require("fs");
@@ -205,6 +255,10 @@ async function main() {
         "",
         "> SKIP = el sitio no tiene el título o bloqueó al runner (Cloudflare/403).",
         "> FAIL = error de nuestro código o stream mal formado.",
+        "> ▶/⛔ = el CDN entrega (o no) el medio con las cabeceras que emite el plugin.",
+        noPlay.length
+          ? "> ⚠️ Con lista de fuentes pero sin medio reproducible: " + noPlay.join(" · ")
+          : "> Todos los casos con streams respondieron con vídeo.",
         "",
       ].join("\n")
     );
@@ -226,6 +280,9 @@ async function main() {
     console.log(`::${level} title=${name} ${p}PASS/${s}SKIP/${f}FAIL::${detail}`);
   }
   console.log(`::notice title=Resumen::${line}`);
+  if (noPlay.length) {
+    console.log(`::warning title=Reproducción::${noPlay.length} caso(s) con streams que el CDN no entrega: ${noPlay.join(" · ")}`);
+  }
 
   // Sólo los fallos reales rompen el job.
   process.exit(failed ? 1 : 0);

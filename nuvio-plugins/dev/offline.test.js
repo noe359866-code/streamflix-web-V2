@@ -1069,6 +1069,50 @@ test("un provider que emite Referer hacia vimeos ya no llega al reproductor", as
   }
 });
 
+test("el host del grant de vimeos se respeta (s10 / vimeos.zip, nunca vimeos.net)", async () => {
+  // El CDN de vimeos vive en el host que firma el grant. Reescribirlo a
+  // `vimeos.net` (o al shard que sugiera `srv`) devuelve 403 nginx en TODOS los
+  // streams y en todos los providers de la familia vimeos: era el motivo por el
+  // que la lista de fuentes salía bien y la reproducción fallaba.
+  assert.strictEqual(
+    resolvers.normalizeVimeosHost("https://s10.vimeos.net/hls2/pg/02/x.urlset/master.m3u8?srv=direct&po=vimeos.net"),
+    "https://s10.vimeos.net/hls2/pg/02/x.urlset/master.m3u8?srv=direct&po=vimeos.net"
+  );
+  assert.strictEqual(
+    resolvers.normalizeVimeosHost("https://vimeos.zip/hls2/pg/03/y.urlset/master.m3u8?srv=s11&po=vimeos.net"),
+    "https://vimeos.zip/hls2/pg/03/y.urlset/master.m3u8?srv=s11&po=vimeos.net",
+    "srv=sN no es una instrucción de host"
+  );
+  assert.strictEqual(
+    resolvers.normalizeVimeosHost("//s4.vimeos.net/hls2/a/_h/index-v1-a1"),
+    "https://s4.vimeos.net/hls2/a/_h/index-v1-a1",
+    "protocolo relativo -> https"
+  );
+
+  // De punta a punta: el resolver devuelve el mismo host que el grant.
+  const cred = "f".repeat(64);
+  const grantUrl = "https://s10.vimeos.net/hls2/pg/02/00006/abc.urlset/master.m3u8?pg=abc&srv=direct&po=vimeos.net";
+  const restore = mockFetch({
+    "videoapp.mov/e/movie/550": '<html><iframe src="https://vimeos.net/embed-h.html"></iframe></html>',
+    "vimeos.net/embed-h.html": () =>
+      "<script>XVSPlaybackGuard.create(" + JSON.stringify({ url: grantUrl, credential: cred }) + ");</script>",
+  });
+  try {
+    const out = await resolvers.resolveOne("https://videoapp.mov/e/movie/550");
+    assert.ok(out && out.url, "debe resolver");
+    assert.strictEqual(out.url, grantUrl, "la URL emitida es exactamente la del grant");
+    assert.strictEqual(out.headers["X-XVS-Playback"], cred);
+    // El CDN exige User-Agent: sin él responde 403 aunque la credencial sea buena.
+    assert.ok(out.headers["User-Agent"], "siempre viaja un User-Agent");
+    const stream = core.makeStream("P", "t", out.url, "1080p", out.headers, "videoapp");
+    assert.strictEqual(stream.url, grantUrl);
+    assert.strictEqual(stream.type, "m3u8");
+    assert.ok(stream.headers["User-Agent"], "el reproductor también recibe User-Agent");
+  } finally {
+    restore();
+  }
+});
+
 /* ------------------------------------------- regresiones de la revisión 2026-12 */
 
 test("extractDataLink acepta las variantes reales de declaración", () => {
@@ -1259,37 +1303,38 @@ test("sortByLang prioriza Latino y es estable", () => {
   assert.deepStrictEqual(core.sortByLang(null), []);
 });
 
-test("normalizeVimeosHost reescribe *.vimeos.zip a .net y respeta ?srv=", () => {
+test("normalizeVimeosHost no toca el host del grant (ni .zip ni ?srv=)", () => {
   const n = resolvers.normalizeVimeosHost;
-  // Los alias .zip son el mismo CDN; el host que responde es .net.
-  assert.strictEqual(n("https://p3.vimeos.zip/hls2/a/master.m3u8"), "https://vimeos.net/hls2/a/master.m3u8");
-  assert.strictEqual(n("https://vimeos.zip/x.m3u8"), "https://vimeos.net/x.m3u8");
-  // Con ?srv=sN, ése es el subdominio firmado.
-  assert.strictEqual(n("https://p3.vimeos.zip/x/index.m3u8?srv=s12&t=1"), "https://s12.vimeos.net/x/index.m3u8?srv=s12&t=1");
-  // Un subdominio sin `?srv=` no está firmado: se usa el host canónico.
-  assert.strictEqual(n("https://s9.vimeos.net/a.m3u8"), "https://vimeos.net/a.m3u8");
-  // Con `?srv=` ese subdominio sí se respeta (compone s9.vimeos.net).
-  assert.strictEqual(n("https://s9.vimeos.net/a.m3u8?srv=s9"), "https://s9.vimeos.net/a.m3u8?srv=s9");
+  // El CDN responde SÓLO en el host que firma el grant. Reescribir .zip -> .net
+  // o `srv=sN` -> sN.vimeos.net devolvía 403 nginx con la lista de fuentes
+  // perfecta (regresión de la v0.0.4). El helper es identidad.
+  assert.strictEqual(n("https://p3.vimeos.zip/hls2/a/master.m3u8"), "https://p3.vimeos.zip/hls2/a/master.m3u8");
+  assert.strictEqual(n("https://vimeos.zip/x.m3u8"), "https://vimeos.zip/x.m3u8");
+  assert.strictEqual(n("https://p3.vimeos.zip/x/index.m3u8?srv=s12&t=1"), "https://p3.vimeos.zip/x/index.m3u8?srv=s12&t=1");
+  assert.strictEqual(n("https://s9.vimeos.net/a.m3u8"), "https://s9.vimeos.net/a.m3u8");
+  assert.strictEqual(n("https://s10.vimeos.net/a.m3u8?srv=direct"), "https://s10.vimeos.net/a.m3u8?srv=direct");
   assert.strictEqual(n("https://cdn.otro.com/a.m3u8"), "https://cdn.otro.com/a.m3u8");
+  assert.strictEqual(n("//s4.vimeos.net/a.m3u8"), "https://s4.vimeos.net/a.m3u8");
   assert.strictEqual(n(""), "");
 });
 
-test("resolveVimeos reescribe el alias .zip del CDN al host real", async () => {
-  // En producción los embeds devuelven hosts *.vimeos.zip (alias del mismo CDN).
-  // El stream final debe apuntar a .vimeos.net, o el player pide a un host que
-  // no responde a los segmentos. Este test cubre el flujo, no sólo el helper.
+test("resolveVimeos conserva el host del grant (.zip incluido)", async () => {
+  // Flujo completo: el grant llega con host p3.vimeos.zip y ?srv=s12; la URL
+  // emitida debe ser exactamente la del grant, porque es la única que el CDN
+  // entrega (p3.vimeos.zip -> 200, s12.vimeos.net -> ni conecta).
   const cred = "d".repeat(64);
+  const grantUrl = "https://p3.vimeos.zip/hls2/a/_h/index-v1-a1.m3u8?srv=s12";
   const restore = mockFetch({
     "videoapp.mov/e/movie/912649": '<html><iframe src="https://vimeos.net/embed-z.html"></iframe></html>',
     "vimeos.net/embed-z.html": () =>
-      '<script>{"credential":"' + cred + '","url":"https:\\/\\/p3.vimeos.zip\\/hls2\\/a\\/_h\\/index-v1-a1.m3u8?srv=s12"}</script>',
+      "<script>XVSPlaybackGuard.create(" + JSON.stringify({ url: grantUrl, credential: cred }) + ");</script>",
   });
   try {
     const out = await resolvers.resolveOne("https://videoapp.mov/e/movie/912649");
     assert.ok(out && out.url, "debe resolver");
-    assert.ok(!/\.vimeos\.zip/.test(out.url), "no debe quedar el alias .zip: " + out.url);
-    assert.ok(/s12\.vimeos\.net/.test(out.url), "debe usar el subdominio firmado por ?srv=: " + out.url);
+    assert.strictEqual(out.url, grantUrl, "la URL emitida es la del grant");
     assert.strictEqual(out.headers["X-XVS-Playback"], cred);
+    assert.ok(out.headers["User-Agent"], "el CDN exige User-Agent");
   } finally {
     restore();
   }
