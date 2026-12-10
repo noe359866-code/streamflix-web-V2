@@ -1,0 +1,61 @@
+name: Debug en vivo (temporal)
+
+# Workflow TEMPORAL de diagnóstico: ejecuta dev/test.js con --probe y --headers
+# contra los sitios reales desde un runner y deja el reporte en debug-live.txt
+# dentro de la propia rama, para poder leerlo sin acceso a los logs.
+# Se borra cuando termine el diagnóstico.
+
+on:
+  push:
+    paths:
+      - ".github/workflows/debug-live.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Node 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nuvio-plugins/package-lock.json
+
+      - name: Dependencias
+        working-directory: nuvio-plugins
+        run: npm ci
+
+      - name: Compilar
+        working-directory: nuvio-plugins
+        run: npm run build
+
+      - name: Prueba con probe y cabeceras
+        working-directory: nuvio-plugins
+        run: |
+          set +e
+          {
+            echo "## movie 550 (El club de la pelea)"
+            node dev/test.js --all --id=550 --type=movie --probe --headers 2>&1
+            echo
+            echo "## tv 1399 T1E1 (Breaking Bad)"
+            node dev/test.js --all --id=1399 --type=tv --season=1 --episode=1 --probe --headers 2>&1
+            echo
+            echo "## subs 1399 T1E1"
+            node dev/test.js --provider=pelisjuanita --id=1399 --type=tv --season=1 --episode=1 --subs 2>&1
+          } > ../debug-live.txt
+
+      - name: Guardar el reporte en la rama
+        run: |
+          git config user.name "debug-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add debug-live.txt
+          git commit -m "chore(debug): reporte en vivo [skip ci]" || echo "sin cambios"
+          git push || echo "no se pudo empujar"
