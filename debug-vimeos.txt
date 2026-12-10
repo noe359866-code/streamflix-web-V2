@@ -1,58 +1,60 @@
 ========================================================================
-### videoapp · movie 550
-[VideoAPI] petición movie 550 undefined undefined
-[VideoAPI] resuelto https://videoapp.mov/e/movie/550 -> https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=c9afc269e9d64e6b2961530b0e0c1b35&s=1796936686&e=10800&v=487689123&sp=0&fr=w9bvt2hrk0b2&srv=direct&po=vimeos.net&ps=/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/~/hls2/pg/02/00006/w9bvt2hrk0b2_n/~/hls2/pg/02/00006/w9bvt2hrk0b2_h/&pt=yAZ87Vj-ddnUDiRNG-yyyNpZEnUpyZ8MMfDJaoYqSrI
-[subs] tt0137523 11/35
-grants encontrados: 0
-streams que emite el plugin:
-  · VideoAPI · Latino | 1080p | https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=c9afc269e9d64e6b2961530b0e0c1b35&s=1796936686&e=10800&v=4876891
-prueba sobre la URL emitida:
-  · stream.url + stream.headers
-      -> HTTP 403 · 146b
-      cuerpo: <html> <head><title>403 Forbidden</title></head> <body> <center><h1>403 Forbidden</h1></center> <hr><center>nginx</center> </body> </html> 
-
-========================================================================
 ### videoapp · tv 1399
 [VideoAPI] petición tv 1399 1 1
-[VideoAPI] resuelto https://videoapp.mov/e/tv/1399/1/1 -> https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=a8ac6376032dc0bbba2dade79c313ab7&s=1796936688&e=10800&v=487689154&sp=0&fr=uh1n724ozegr&srv=s11&po=vimeos.net&ps=/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/~/hls2/pg/03/00003/uh1n724ozegr_n/~/hls2/pg/03/00003/uh1n724ozegr_h/&pt=UO0-4mQI3xkrX4ZxMZjhs1J9Mb-awJLdaAokorEnlQk
+[VideoAPI] resuelto https://videoapp.mov/e/tv/1399/1/1 -> https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=333cce3eb63de479ffdf68fb64b098dc&s=1796936756&e=10800&v=487690399&sp=0&fr=uh1n724ozegr&srv=s11&po=vimeos.net&ps=/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/~/hls2/pg/03/00003/uh1n724ozegr_n/~/hls2/pg/03/00003/uh1n724ozegr_h/&pt=SPOWVd7evDlvWJdszU091nKuAAL8RE0ZLsm7gH7WVuI
 [subs] tt0944947:1:1 12/93
-grants encontrados: 0
+grants encontrados: 2
+  desde https://vimeos.net/embed-uh1n724ozegr.html?cf=eyJhbGciOiJIUzI1NiIsImtpZCI6Im1haW4iLCJ0eXAiOiJWSURBUE
+    url: https://vimeos.zip/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=333cce3eb63de479ffdf68fb64b098dc&s=1796936756&e=10800&v=487690399&sp=0&fr=uh1n724ozegr&srv=s11&po=vimeos.net&ps=/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/~/hls2/pg/03/00003/uh1n724ozegr_n/~/hls2/pg/03/00003/uh1n724ozegr_h/&pt=SPOWVd7evDlvWJdszU091nKuAAL8RE0ZLsm7gH7WVuI
+    credential: 5c3aa3880690a34427c04b9170befd2f004ead5bb5cd1fc64c00ea1904a44612
+  desde https://vimeos.net/embed-uh1n724ozegr.html?cf=eyJhbGciOiJIUzI1NiIsImtpZCI6Im1haW4iLCJ0eXAiOiJWSURBUE
+    url: https://vimeos.zip/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=333cce3eb63de479ffdf68fb64b098dc&s=1796936756&e=10800&v=487690399&sp=0&fr=uh1n724ozegr&srv=s11&po=vimeos.net&ps=/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/~/hls2/pg/03/00003/uh1n724ozegr_n/~/hls2/pg/03/00003/uh1n724ozegr_h/&pt=SPOWVd7evDlvWJdszU091nKuAAL8RE0ZLsm7gH7WVuI
+    credential: 5c3aa3880690a34427c04b9170befd2f004ead5bb5cd1fc64c00ea1904a44612
 streams que emite el plugin:
-  · VideoAPI · Latino | 1080p | https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=a8ac6376032dc0bbba2dade79c313ab7&s=1796936688&e=10800&v=487
-prueba sobre la URL emitida:
-  · stream.url + stream.headers
+  · VideoAPI · Latino | https://s11.vimeos.net/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/master.m3u8?pg=333cce3eb63de479ffdf68fb64b098dc&s=1796936756&e=10800&v=487690399&sp=0&fr=uh1n724ozegr&srv=s11&po=vimeos.net&ps=/hls2/pg/03/00003/uh1n724ozegr_,n,h,.urlset/~/hls2/pg/03/00003/uh1n724ozegr_n/~/hls2/pg/03/00003/uh1n724ozegr_h/&pt=SPOWVd7evDlvWJdszU091nKuAAL8RE0ZLsm7gH7WVuI
+DNS vimeos.zip: {"address":"91.211.90.221","family":4}
+grant original:
+  · host del grant (vimeos.zip) + credential + UA
+      -> HTTP 200 · ✅ #EXTM3U · 1796b
+variantes de host:
+  · host vimeos.net + credential + UA
+      -> HTTP 403 · 146b
+DNS s11.vimeos.net: {"address":"45.156.158.234","family":4}
+  · host s11.vimeos.net (srv=s11) + credential + UA
+      -> ❌ fetch failed
+  · URL emitida por el plugin
       -> ❌ fetch failed
 
 ========================================================================
-### cuevana · movie 550
-[Cuevana] petición movie 550 undefined undefined
-[Cuevana] ficha El Club de la Pelea (1999)
-[Cuevana] streams 2
+### videoapp · movie 550
+[VideoAPI] petición movie 550 undefined undefined
+[VideoAPI] resuelto https://videoapp.mov/e/movie/550 -> https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=174c1e6030965c8cf44e1038b3a9512a&s=1796936759&e=10800&v=487690454&sp=0&fr=w9bvt2hrk0b2&srv=direct&po=vimeos.net&ps=/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/~/hls2/pg/02/00006/w9bvt2hrk0b2_n/~/hls2/pg/02/00006/w9bvt2hrk0b2_h/&pt=zoi5ArT6P0Wx4RmYmKuooqU-9pQ1id19_knAbwpAqRQ
 [subs] tt0137523 11/35
 grants encontrados: 2
-  desde https://vimeos.net/embed-w9bvt2hrk0b2.html
-    url: https://s10.vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=fdfafc6bc1741defd9434d6276c6b0c7&s=1796936690&e=10800&v=487689123&sp=0&fr=w9bvt2hrk0b2&srv=direct&po=vimeos.net&ps=/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/~/hls2/pg/02/00006/w9bvt2hrk0b2_n/~/hls2/pg/02/00006/w9bvt2hrk0b2_h/&pt=799NkQ8vgAUUiFgyGyfD2ZD_8IPNsySOLCZDBPyR2aI
-    credential: 9a0aeed4737439fd75fa2c431c1a56bab74345782936b9ac5e7ad0622bf78e80
-  desde https://vimeos.net/embed-w9bvt2hrk0b2.html
-    url: https://s10.vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=fdfafc6bc1741defd9434d6276c6b0c7&s=1796936690&e=10800&v=487689123&sp=0&fr=w9bvt2hrk0b2&srv=direct&po=vimeos.net&ps=/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/~/hls2/pg/02/00006/w9bvt2hrk0b2_n/~/hls2/pg/02/00006/w9bvt2hrk0b2_h/&pt=799NkQ8vgAUUiFgyGyfD2ZD_8IPNsySOLCZDBPyR2aI
-    credential: 9a0aeed4737439fd75fa2c431c1a56bab74345782936b9ac5e7ad0622bf78e80
+  desde https://vimeos.net/embed-w9bvt2hrk0b2.html?cf=eyJhbGciOiJIUzI1NiIsImtpZCI6Im1haW4iLCJ0eXAiOiJWSURBUE
+    url: https://s10.vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=174c1e6030965c8cf44e1038b3a9512a&s=1796936759&e=10800&v=487690454&sp=0&fr=w9bvt2hrk0b2&srv=direct&po=vimeos.net&ps=/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/~/hls2/pg/02/00006/w9bvt2hrk0b2_n/~/hls2/pg/02/00006/w9bvt2hrk0b2_h/&pt=zoi5ArT6P0Wx4RmYmKuooqU-9pQ1id19_knAbwpAqRQ
+    credential: ad63e4d3d7ca4e79d83d6fa9e32e216485b19dc48ee8e64b8778bac17e066703
+  desde https://vimeos.net/embed-w9bvt2hrk0b2.html?cf=eyJhbGciOiJIUzI1NiIsImtpZCI6Im1haW4iLCJ0eXAiOiJWSURBUE
+    url: https://s10.vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=174c1e6030965c8cf44e1038b3a9512a&s=1796936759&e=10800&v=487690454&sp=0&fr=w9bvt2hrk0b2&srv=direct&po=vimeos.net&ps=/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/~/hls2/pg/02/00006/w9bvt2hrk0b2_n/~/hls2/pg/02/00006/w9bvt2hrk0b2_h/&pt=zoi5ArT6P0Wx4RmYmKuooqU-9pQ1id19_knAbwpAqRQ
+    credential: ad63e4d3d7ca4e79d83d6fa9e32e216485b19dc48ee8e64b8778bac17e066703
 streams que emite el plugin:
-  · Cuevana3 · Vimeos | 1080p | https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=fdfafc6bc1741defd9434d6276c6b0c7&s=1796936690&e=10800&v=4876891
-  · Cuevana3 · Vimeos | 1080p | https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=1c63e710bc9488165ca399e618026865&s=1796936690&e=10800&v=4876891
-host del grant: s10.vimeos.net
-  DNS: {"address":"94.131.217.160","family":4}
-pruebas sobre el grant ORIGINAL:
-  · grant.url + credential
-      -> HTTP 403 · 146b
-      cuerpo: <html> <head><title>403 Forbidden</title></head> <body> <center><h1>403 Forbidden</h1></center> <hr><center>nginx</center> </body> </html> 
-  · grant.url + credential + UA
+  · VideoAPI · Latino | https://vimeos.net/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/master.m3u8?pg=174c1e6030965c8cf44e1038b3a9512a&s=1796936759&e=10800&v=487690454&sp=0&fr=w9bvt2hrk0b2&srv=direct&po=vimeos.net&ps=/hls2/pg/02/00006/w9bvt2hrk0b2_,n,h,.urlset/~/hls2/pg/02/00006/w9bvt2hrk0b2_n/~/hls2/pg/02/00006/w9bvt2hrk0b2_h/&pt=zoi5ArT6P0Wx4RmYmKuooqU-9pQ1id19_knAbwpAqRQ
+DNS s10.vimeos.net: {"address":"94.131.217.160","family":4}
+grant original:
+  · host del grant (s10.vimeos.net) + credential + UA
       -> HTTP 200 · ✅ #EXTM3U · 2848b
-  · grant.url con host vimeos.net (lo que emite el plugin)
+variantes de host:
+  · host vimeos.net + credential + UA
       -> HTTP 403 · 146b
-      cuerpo: <html> <head><title>403 Forbidden</title></head> <body> <center><h1>403 Forbidden</h1></center> <hr><center>nginx</center> </body> </html> 
-prueba sobre la URL emitida:
-  · stream.url + stream.headers
+  · URL emitida por el plugin
       -> HTTP 403 · 146b
-      cuerpo: <html> <head><title>403 Forbidden</title></head> <body> <center><h1>403 Forbidden</h1></center> <hr><center>nginx</center> </body> </html> 
+
+========================================================================
+### cuevana · tv 1399
+[Cuevana] petición tv 1399 1 1
+[Cuevana] ficha Game of Thrones: Temporada 8
+[Cuevana] streams 0
+grants encontrados: 0
+streams que emite el plugin:
 
 fin
